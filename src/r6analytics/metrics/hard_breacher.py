@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from statistics import mean
 
 from ..model.entities import Side
-from ..model.events import ClockPhase, EventKind
+from ..model.events import ClockPhase, EventKind, death_times
 from ..model.facts import Confidence
 from .base import (
     MetricContext,
@@ -63,17 +63,14 @@ class BreacherSurvival:
                 reason="no hard breacher assigned in this round",
                 requires=self.requires,
             )
-        deaths = {
-            e.player_id
-            for e in ctx.events
-            if e.kind is EventKind.DEATH and e.player_id
-        }
+        deaths = death_times(ctx.events)
         breacher_ids = tuple(a.player_id for a in assignments)
         survived = tuple(pid for pid in breacher_ids if pid not in deaths)
         evidence = tuple(
             e.event_id
             for e in ctx.events
-            if e.kind is EventKind.DEATH and e.player_id in breacher_ids
+            if e.kind is EventKind.KILL
+            and any(pid in e.related_player_ids for pid in breacher_ids)
         )
         return MetricResult(
             name=self.name,
@@ -100,10 +97,9 @@ class BreacherDeathTiming:
     def compute(self, ctx: MetricContext) -> MetricResult:
         assignments = hard_breacher_assignments(ctx)
         breacher_ids = {a.player_id for a in assignments}
+        death_clocks = death_times(ctx.events)
         deaths = [
-            e
-            for e in ctx.events
-            if e.kind is EventKind.DEATH and e.player_id in breacher_ids
+            pid for pid in breacher_ids if pid in death_clocks
         ]
         if not assignments:
             return MetricResult(
@@ -119,20 +115,36 @@ class BreacherDeathTiming:
                 confidence=Confidence.HIGH,
                 reason="breacher survived; no death event", requires=self.requires,
             )
-        death = deaths[0]
+        dead_pid = deaths[0]
+        clock = death_clocks[dead_pid]
+        phase = next(
+            (
+                e.phase
+                for e in ctx.events
+                if e.kind is EventKind.KILL
+                and dead_pid in e.related_player_ids
+                and e.clock_seconds_remaining == clock
+            ),
+            ClockPhase.UNKNOWN,
+        )
+        evidence = tuple(
+            e.event_id
+            for e in ctx.events
+            if e.kind is EventKind.KILL and dead_pid in e.related_player_ids
+        )
         return MetricResult(
             name=self.name,
             status=MetricStatus.IMPLEMENTED,
             definition=self.definition,
             value={
-                "clock_seconds_remaining": death.clock_seconds_remaining,
-                "phase": str(death.phase),
-                "died_before_action_phase": death.phase is ClockPhase.PREPARATION,
-                "player_id": death.player_id,
+                "clock_seconds_remaining": clock,
+                "phase": str(phase),
+                "died_before_action_phase": phase is ClockPhase.PREPARATION,
+                "player_id": dead_pid,
             },
             confidence=Confidence.HIGH,
             requires=self.requires,
-            evidence=(death.event_id,),
+            evidence=evidence,
         )
 
 

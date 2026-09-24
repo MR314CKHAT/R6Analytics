@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-09-24T01:03:53+00:00",
+  "generated_at": "2026-09-24T01:13:59+00:00",
   "provenance": {
     "parser": {
       "name": "r6-dissect",
@@ -2803,7 +2803,7 @@
           "provisional": true,
           "evidence": [
             "operator:Ace",
-            "survived_round_from_kill_feed"
+            "death_observed:clock=152s"
           ],
           "note": "provisional: operator prior only; breach execution is not observable in this replay build"
         }
@@ -2813,9 +2813,12 @@
           "name": "breacher_survival",
           "status": "implemented",
           "definition": "Share of rounds in which an assigned hard breacher was still alive at round end. Source: kill-feed deaths (capability kill_feed = verified); a player with no death event is treated as survived.",
-          "value": true,
+          "value": false,
           "unit": "bool",
           "confidence": "high",
+          "evidence": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0001"
+          ],
           "requires": [
             "kill_feed",
             "round_winner_from_score_delta"
@@ -2825,9 +2828,16 @@
           "name": "breacher_death_timing",
           "status": "implemented",
           "definition": "Clock seconds remaining when the assigned hard breacher died, plus the phase classification from the round clock model. Absent (value=None) when the breacher survived.",
-          "value": null,
-          "unit": "seconds_remaining",
+          "value": {
+            "clock_seconds_remaining": 152.0,
+            "phase": "action",
+            "died_before_action_phase": false,
+            "player_id": "player_10"
+          },
           "confidence": "high",
+          "evidence": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0001"
+          ],
           "requires": [
             "kill_feed"
           ]

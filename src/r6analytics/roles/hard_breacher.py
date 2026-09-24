@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..model.entities import Side
-from ..model.events import EventKind
+from ..model.events import death_times
 from ..model.facts import Confidence
 from .base import ATTACK_ROLES, RoleAssignment, RoleContext, RoleId
 
@@ -42,12 +42,7 @@ class HardBreacherRole:
         round_info = ctx.round_info
         assignments: list[RoleAssignment] = []
 
-        deaths_by_player: dict[str, float] = {}
-        for event in ctx.events:
-            if event.kind is EventKind.DEATH and event.player_id:
-                clock = event.clock_seconds_remaining
-                if clock is not None:
-                    deaths_by_player[event.player_id] = clock
+        deaths_by_player = death_times(ctx.events)
 
         for player in round_info.players:
             if player.side is not Side.ATTACK:

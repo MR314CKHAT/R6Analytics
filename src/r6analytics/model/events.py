@@ -88,6 +88,27 @@ class NormalizedEvent:
         return out
 
 
+def death_times(events: "tuple[NormalizedEvent, ...]") -> dict[str, float]:
+    """Clock value at which each player died, from EVERY available instrument.
+
+    On this build `death_events` is unavailable (version rule for CodeVersion >=
+    Y9S1), so deaths normally come from the KILL feed: `player_id` is the killer
+    and `related_player_ids[0]` is the victim. Standalone DEATH events are still
+    honoured when a future build emits them. Survivors are simply absent - never
+    given a sentinel time.
+    """
+    out: dict[str, float] = {}
+    for event in events:
+        if event.clock_seconds_remaining is None:
+            continue
+        if event.kind is EventKind.KILL:
+            for victim in event.related_player_ids:
+                out.setdefault(victim, event.clock_seconds_remaining)
+        elif event.kind is EventKind.DEATH and event.player_id:
+            out.setdefault(event.player_id, event.clock_seconds_remaining)
+    return out
+
+
 #: Events whose underlying instrument is deliberately not implemented yet.
 #: Kept as explicit vocabulary so findings can say *why* something is missing.
 UNIMPLEMENTED_EVENT_KINDS: dict[str, str] = {
