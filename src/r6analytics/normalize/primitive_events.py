@@ -162,9 +162,9 @@ def build_feedback_events(
         clock_value = float(clock) if isinstance(clock, (int, float)) else None
         username = str(update.get("username") or "")
         target = str(update.get("target") or "")
-        player = by_username.get(username)
+        player_id = by_username.get(username)
         related = (by_username[target],) if target in by_username else ()
-        if username and player is None:
+        if username and player_id is None:
             unresolved.append(username)
         if target and target not in by_username:
             unresolved.append(target)
@@ -186,7 +186,7 @@ def build_feedback_events(
                 value = {"credited_username": username}
             else:
                 value = {"credited_username_ignored": username, "attribution": str(attribution)}
-                player = None
+                player_id = None
                 confidence = Confidence.LOW
                 detail = (
                     "completion time is verified; the credited player is not - the parser "
@@ -215,7 +215,7 @@ def build_feedback_events(
                 confidence=confidence,
                 capability=capability,
                 clock_seconds_remaining=clock_value,
-                player_id=(related[0] if kind is EventKind.DEATH and related else (player.player_id if player else None)),
+                player_id=(related[0] if kind is EventKind.DEATH and related else player_id),
                 related_player_ids=related,
                 value=value,
                 detail=detail,

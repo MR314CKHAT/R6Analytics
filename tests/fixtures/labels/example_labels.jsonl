@@ -1,0 +1,5 @@
+# Example validation labels: one JSON object per line, human-observed facts.
+# `round_file` matches the round_id fragment of an analysis document.
+# Lines starting with # are comments.
+{"round_file": "R02", "fact": "winner_side", "value": "defense"}
+{"round_file": "R03", "fact": "winner_side", "value": "attack"}

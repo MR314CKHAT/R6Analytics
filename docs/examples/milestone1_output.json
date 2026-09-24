@@ -1,0 +1,4161 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-09-24T01:03:53+00:00",
+  "provenance": {
+    "parser": {
+      "name": "r6-dissect",
+      "version": "v0.24.0",
+      "kind": "oracle",
+      "sha256": "00a6f61b7093eb764af06c8086666a04ac107789c6a7a10c48cd201277e711ea",
+      "note": "dev-time oracle; validates our own decoder, never shipped"
+    },
+    "config_hash": "32bbe95aa2e13a97de92a3c8ff373d5545ef4967517fdba749a733d04b4208b5",
+    "thresholds_used": {
+      "clock.action_clock_seconds": 180,
+      "clock.prep_clock_seconds": 45,
+      "clock.phase_jump_threshold_seconds": 40,
+      "clock.round_end_clock_seconds": 0,
+      "trade.window_seconds": 8.0,
+      "trade.require_same_round": true,
+      "trade.max_trade_chain_length": 2,
+      "breach.min_round_coverage_for_rate": 0.3,
+      "breach.effective_breach_requires_team_use": true,
+      "quality.expected_players_per_round": 10,
+      "quality.trust_team_won_flag": false,
+      "quality.trust_win_condition": false
+    },
+    "capabilities": {
+      "code_version": 9000883,
+      "build_note": "Y10S1_Alpha02 | version rules: Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear.",
+      "capabilities": {
+        "aim_direction": {
+          "status": "unavailable",
+          "note": "Aim/bone data is not decoded."
+        },
+        "battleye_events": {
+          "status": "unavailable",
+          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+        },
+        "damage_events": {
+          "status": "unavailable",
+          "note": "Health/damage stream is not decoded."
+        },
+        "dbno_events": {
+          "status": "unavailable",
+          "note": "DBNO state is not decoded."
+        },
+        "death_events": {
+          "status": "unavailable",
+          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+        },
+        "defuser_attribution": {
+          "status": "unreliable",
+          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+        },
+        "defuser_event_timing": {
+          "status": "verified",
+          "note": "6 plant + 2 defuse completions, consistent with the 6 rounds whose win condition implies a plant."
+        },
+        "free_text_messages": {
+          "status": "unavailable",
+          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+        },
+        "hit_events": {
+          "status": "unavailable",
+          "note": "Bullet hits/misses are not decoded."
+        },
+        "kill_feed": {
+          "status": "verified",
+          "note": "199 kills with killer, victim, headshot flag and clock; matches stats[] on all rounds."
+        },
+        "match_metadata": {
+          "status": "verified",
+          "note": "Map id, mode id, match id, round number, timestamps: all 27 files."
+        },
+        "movement_rotation": {
+          "status": "unavailable",
+          "note": "Rotation/quaternion data is not decoded."
+        },
+        "objective_located": {
+          "status": "unavailable",
+          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+        },
+        "operator_swap": {
+          "status": "verified",
+          "note": "29 events with the new operator; all inside the preparation window."
+        },
+        "plant_start_events": {
+          "status": "unavailable",
+          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+        },
+        "player_leave": {
+          "status": "unavailable",
+          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+        },
+        "positions": {
+          "status": "unavailable",
+          "note": "No coordinate is exposed. 119886 FC-UPDATE packets per round prove the data exists in the payload, but decoding it is a separate research stage."
+        },
+        "roster_and_operators": {
+          "status": "verified",
+          "note": "10 players per round with profileID, team index, operator name+id: 270/270 entries."
+        },
+        "round_winner_from_score_delta": {
+          "status": "derived",
+          "note": "Every round exactly one team's cumulative score rises by 1; used as the primary outcome source."
+        },
+        "scoreboard_stats": {
+          "status": "verified",
+          "note": "Per-round per-player kills/died/assists/headshots/1vX; 0 mismatches against the kill feed."
+        },
+        "spawn_points": {
+          "status": "verified",
+          "note": "Populated 270/270. Attackers give a spawn label, defenders repeat the site label."
+        },
+        "team_sides": {
+          "status": "verified",
+          "note": "teams[].role is derived upstream from operator ids and alternates per round."
+        },
+        "team_won_flag": {
+          "status": "unreliable",
+          "note": "4/27 rounds flag BOTH teams as won. Never a verdict on its own."
+        },
+        "utility_events": {
+          "status": "unavailable",
+          "note": "No gadget deployment, reinforcement or breach-tool event is exposed."
+        },
+        "wall_destruction": {
+          "status": "unavailable",
+          "note": "Destruction events are not decoded, so a breach cannot be observed directly."
+        },
+        "win_condition": {
+          "status": "partial",
+          "note": "Present on the winning team in only 6/27 rounds (DefusedBomb, DisabledDefuser)."
+        }
+      }
+    },
+    "quality": {
+      "issue_count": 9,
+      "codes": [
+        "clock_unknown_phase",
+        "outcome_from_score_delta",
+        "win_condition_missing"
+      ],
+      "worst_severity": "warning",
+      "issues": [
+        {
+          "code": "win_condition_missing",
+          "message": "no win condition reported for this round",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00"
+        },
+        {
+          "code": "win_condition_missing",
+          "message": "no win condition reported for this round",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01"
+        },
+        {
+          "code": "win_condition_missing",
+          "message": "no win condition reported for this round",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02"
+        },
+        {
+          "code": "win_condition_missing",
+          "message": "no win condition reported for this round",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03"
+        },
+        {
+          "code": "outcome_from_score_delta",
+          "message": "round winner derived from the cumulative match score delta (not from the won flag)",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00"
+        },
+        {
+          "code": "outcome_from_score_delta",
+          "message": "round winner derived from the cumulative match score delta (not from the won flag)",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01"
+        },
+        {
+          "code": "outcome_from_score_delta",
+          "message": "round winner derived from the cumulative match score delta (not from the won flag)",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02"
+        },
+        {
+          "code": "outcome_from_score_delta",
+          "message": "round winner derived from the cumulative match score delta (not from the won flag)",
+          "severity": "info",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03"
+        },
+        {
+          "code": "clock_unknown_phase",
+          "message": "clock phase could not be established or the sequence is out of order",
+          "severity": "warning",
+          "scope": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "detail": {
+            "note": "phase not determinable: no preparation->action jump and values are within the preparation range"
+          }
+        }
+      ]
+    },
+    "player_id_policy": "pseudonymized (player_1..n)"
+  },
+  "match": {
+    "match_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2",
+    "map": "Skyscraper",
+    "gamemode": "Bomb",
+    "match_type": "Ranked",
+    "timestamp": "2025-06-04T00:05:09Z",
+    "game_version": "Y10S1_Alpha02",
+    "code_version": 9000883,
+    "team_names": [
+      "OPPONENTS",
+      "YOUR TEAM"
+    ],
+    "rounds": 4
+  },
+  "roles": [
+    {
+      "role": "anchor",
+      "side": "defense",
+      "status": "declared_only",
+      "objective": "hold the site and convert utility into site survival in the execute",
+      "reason": "needs utility and damage events on site"
+    },
+    {
+      "role": "connector_player",
+      "side": "defense",
+      "status": "declared_only",
+      "objective": "link sites and rotations so info and support can flow during the defense",
+      "reason": "needs positions to evaluate connectivity between sites and lanes"
+    },
+    {
+      "role": "execute_util",
+      "side": "attack",
+      "status": "declared_only",
+      "objective": "deliver execute utility (smoke/flash/fire) onto site in the execute window",
+      "reason": "needs utility usage events (capability utility_events unavailable)"
+    },
+    {
+      "role": "extended_roamer",
+      "side": "defense",
+      "status": "declared_only",
+      "objective": "stretch the attack by holding extended map control outside the site",
+      "reason": "needs positions and map control over time (capability positions unavailable)"
+    },
+    {
+      "role": "hard_breacher",
+      "side": "attack",
+      "status": "implemented",
+      "objective": "",
+      "reason": ""
+    },
+    {
+      "role": "lurk",
+      "side": "attack",
+      "status": "declared_only",
+      "objective": "deny defender rotations and gather flank information away from the main push",
+      "reason": "needs positions, map control and utility events (capabilities unavailable)"
+    },
+    {
+      "role": "lurk_roamer",
+      "side": "defense",
+      "status": "declared_only",
+      "objective": "delay and gather info from close-to-site roaming positions",
+      "reason": "needs positions and map control over time (capability positions unavailable)"
+    },
+    {
+      "role": "power_position",
+      "side": "defense",
+      "status": "declared_only",
+      "objective": "make a position itself costly to contest through placed utility",
+      "reason": "needs utility placement events and position data"
+    },
+    {
+      "role": "shield_cheese",
+      "side": "attack",
+      "status": "declared_only",
+      "objective": "create safe space and information for the team by being the first contact",
+      "reason": "needs damage/DBNO and utility events to score space creation"
+    },
+    {
+      "role": "space_taker",
+      "side": "attack",
+      "status": "declared_only",
+      "objective": "convert operator kit into controllable map space for the team",
+      "reason": "needs positions, map control and utility events (capabilities unavailable)"
+    }
+  ],
+  "rounds": [
+    {
+      "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+      "round_number": 0,
+      "overtime_round_number": 0,
+      "map": "Skyscraper",
+      "site": "2F Karaoke, 2F Tea Room",
+      "teams": [
+        {
+          "index": 0,
+          "name": "OPPONENTS",
+          "side": "attack",
+          "score_after_round": 0,
+          "win_condition": null
+        },
+        {
+          "index": 1,
+          "name": "YOUR TEAM",
+          "side": "defense",
+          "score_after_round": 1,
+          "win_condition": null
+        }
+      ],
+      "outcome": {
+        "winner_team_index": 1,
+        "winner_side": "defense",
+        "source": "score_delta",
+        "confident": true,
+        "note": "first observed round: derived from the cumulative score split"
+      },
+      "events": [
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 0,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 0
+          },
+          "player_id": "player_1",
+          "value": {
+            "operator": "Bandit",
+            "operator_id": 92270642526,
+            "side": "defense",
+            "effective_operator": "Bandit"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 1,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 1
+          },
+          "player_id": "player_2",
+          "value": {
+            "operator": "Kapkan",
+            "operator_id": 92270641980,
+            "side": "defense",
+            "effective_operator": "Kapkan"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 2,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 2
+          },
+          "player_id": "player_3",
+          "value": {
+            "operator": "Thorn",
+            "operator_id": 373711624351,
+            "side": "defense",
+            "effective_operator": "Thorn"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 3,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 3
+          },
+          "player_id": "player_4",
+          "value": {
+            "operator": "Mute",
+            "operator_id": 92270642318,
+            "side": "defense",
+            "effective_operator": "Mute"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 4,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 4
+          },
+          "player_id": "player_5",
+          "value": {
+            "operator": "Solis",
+            "operator_id": 391752120891,
+            "side": "defense",
+            "effective_operator": "Solis"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 5,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 5
+          },
+          "player_id": "player_6",
+          "value": {
+            "operator": "Amaru",
+            "operator_id": 104189663607,
+            "side": "attack",
+            "effective_operator": "Amaru"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0006",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 6,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 6
+          },
+          "player_id": "player_7",
+          "value": {
+            "operator": "Nomad",
+            "operator_id": 161289666248,
+            "side": "attack",
+            "effective_operator": "Nomad"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0007",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 7,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 7
+          },
+          "player_id": "player_8",
+          "value": {
+            "operator": "Buck",
+            "operator_id": 92270642474,
+            "side": "attack",
+            "effective_operator": "Buck"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0008",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 8,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 8
+          },
+          "player_id": "player_9",
+          "value": {
+            "operator": "Iana",
+            "operator_id": 104189664038,
+            "side": "attack",
+            "effective_operator": "Iana"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:operator_selected#0009",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "operator_selected",
+          "sequence": 9,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 9
+          },
+          "player_id": "player_10",
+          "value": {
+            "operator": "Osa",
+            "operator_id": 288200867444,
+            "side": "attack",
+            "effective_operator": "Osa"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0010",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 10,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 0
+          },
+          "player_id": "player_1",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0011",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 11,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 1
+          },
+          "player_id": "player_2",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0012",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 12,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 2
+          },
+          "player_id": "player_3",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0013",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 13,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 3
+          },
+          "player_id": "player_4",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0014",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 14,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 4
+          },
+          "player_id": "player_5",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0015",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 15,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 5
+          },
+          "player_id": "player_6",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0016",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 16,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 6
+          },
+          "player_id": "player_7",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0017",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 17,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 7
+          },
+          "player_id": "player_8",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0018",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 18,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 8
+          },
+          "player_id": "player_9",
+          "value": {
+            "spawn": "RANDOM",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:spawn_selected#0019",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "spawn_selected",
+          "sequence": 19,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 9
+          },
+          "player_id": "player_10",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "kill",
+          "sequence": 20,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[0]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 0
+          },
+          "clock_seconds_remaining": 144.0,
+          "player_id": "player_5",
+          "related_player_ids": [
+            "player_6"
+          ],
+          "value": {
+            "killer_username": "player_5",
+            "victim_username": "player_6",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "kill",
+          "sequence": 21,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[1]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 1
+          },
+          "clock_seconds_remaining": 139.0,
+          "player_id": "player_3",
+          "related_player_ids": [
+            "player_7"
+          ],
+          "value": {
+            "killer_username": "player_3",
+            "victim_username": "player_7",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "kill",
+          "sequence": 22,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[2]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 2
+          },
+          "clock_seconds_remaining": 84.0,
+          "player_id": "player_8",
+          "related_player_ids": [
+            "player_1"
+          ],
+          "value": {
+            "killer_username": "player_8",
+            "victim_username": "player_1",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "kill",
+          "sequence": 23,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[3]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 3
+          },
+          "clock_seconds_remaining": 39.0,
+          "player_id": "player_3",
+          "related_player_ids": [
+            "player_9"
+          ],
+          "value": {
+            "killer_username": "player_3",
+            "victim_username": "player_9",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "kill",
+          "sequence": 24,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[4]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 4
+          },
+          "clock_seconds_remaining": 22.0,
+          "player_id": "player_5",
+          "related_player_ids": [
+            "player_10"
+          ],
+          "value": {
+            "killer_username": "player_5",
+            "victim_username": "player_10",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "kill",
+          "sequence": 25,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[5]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 5
+          },
+          "clock_seconds_remaining": 18.0,
+          "player_id": "player_5",
+          "related_player_ids": [
+            "player_8"
+          ],
+          "value": {
+            "killer_username": "player_5",
+            "victim_username": "player_8",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:round_outcome#0026",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "round_outcome",
+          "sequence": 26,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "high",
+          "capability": "derived",
+          "source": {
+            "kind": "derived",
+            "detail": "score_delta"
+          },
+          "value": {
+            "winner_side": "defense",
+            "winner_team_index": 1,
+            "win_condition": null,
+            "source": "score_delta"
+          },
+          "detail": "first observed round: derived from the cumulative score split"
+        }
+      ],
+      "role_assignments": [],
+      "metrics": [
+        {
+          "name": "breacher_survival",
+          "status": "implemented",
+          "definition": "Share of rounds in which an assigned hard breacher was still alive at round end. Source: kill-feed deaths (capability kill_feed = verified); a player with no death event is treated as survived.",
+          "value": null,
+          "requires": [
+            "kill_feed",
+            "round_winner_from_score_delta"
+          ]
+        },
+        {
+          "name": "breacher_death_timing",
+          "status": "implemented",
+          "definition": "Clock seconds remaining when the assigned hard breacher died, plus the phase classification from the round clock model. Absent (value=None) when the breacher survived.",
+          "value": null,
+          "requires": [
+            "kill_feed"
+          ]
+        },
+        {
+          "name": "breach_to_plant_relationship",
+          "status": "implemented",
+          "definition": "Whether a defuser plant completion was observed in a round where a hard breacher was assigned, and whether that round was won. The planter's identity is EXCLUDED (capability defuser_attribution = unreliable).",
+          "value": null,
+          "requires": [
+            "defuser_event_timing",
+            "round_winner_from_score_delta"
+          ]
+        },
+        {
+          "name": "role_confidence",
+          "status": "implemented",
+          "definition": "Mean confidence score over this round's hard-breacher assignments, with the share still marked provisional (operator prior only).",
+          "value": null,
+          "requires": [
+            "roster_and_operators"
+          ]
+        },
+        {
+          "name": "breach_success_rate",
+          "status": "unimplemented",
+          "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "effective_breach_rate",
+          "status": "unimplemented",
+          "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_timing",
+          "status": "unimplemented",
+          "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_to_execute_delay",
+          "status": "unimplemented",
+          "definition": "Seconds between breach completion and the first execute-entry event.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "team_utilization_of_breach",
+          "status": "unimplemented",
+          "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_failure_context",
+          "status": "unimplemented",
+          "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breacher_pressure_context",
+          "status": "unimplemented",
+          "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
+          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "requires": [
+            "damage_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "damage_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        }
+      ]
+    },
+    {
+      "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+      "round_number": 1,
+      "overtime_round_number": 0,
+      "map": "Skyscraper",
+      "site": "2F Exhibition Room, 2F Office",
+      "teams": [
+        {
+          "index": 0,
+          "name": "OPPONENTS",
+          "side": "attack",
+          "score_after_round": 0,
+          "win_condition": null
+        },
+        {
+          "index": 1,
+          "name": "YOUR TEAM",
+          "side": "defense",
+          "score_after_round": 2,
+          "win_condition": null
+        }
+      ],
+      "outcome": {
+        "winner_team_index": 1,
+        "winner_side": "defense",
+        "source": "score_delta",
+        "confident": true,
+        "note": ""
+      },
+      "events": [
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 0,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 0
+          },
+          "player_id": "player_1",
+          "value": {
+            "operator": "Kaid",
+            "operator_id": 161289666230,
+            "side": "defense",
+            "effective_operator": "Kaid"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 1,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 1
+          },
+          "player_id": "player_2",
+          "value": {
+            "operator": "Kapkan",
+            "operator_id": 92270641980,
+            "side": "defense",
+            "effective_operator": "Kapkan"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 2,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 2
+          },
+          "player_id": "player_3",
+          "value": {
+            "operator": "Thorn",
+            "operator_id": 373711624351,
+            "side": "defense",
+            "effective_operator": "Thorn"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 3,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 3
+          },
+          "player_id": "player_4",
+          "value": {
+            "operator": "Frost",
+            "operator_id": 92270642500,
+            "side": "defense",
+            "effective_operator": "Frost"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 4,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 4
+          },
+          "player_id": "player_5",
+          "value": {
+            "operator": "Pulse",
+            "operator_id": 92270642708,
+            "side": "defense",
+            "effective_operator": "Pulse"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 5,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 5
+          },
+          "player_id": "player_6",
+          "value": {
+            "operator": "Buck",
+            "operator_id": 92270642474,
+            "side": "attack",
+            "effective_operator": "Buck"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0006",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 6,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 6
+          },
+          "player_id": "player_7",
+          "value": {
+            "operator": "Zofia",
+            "operator_id": 92270644189,
+            "side": "attack",
+            "effective_operator": "Zofia"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0007",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 7,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 7
+          },
+          "player_id": "player_8",
+          "value": {
+            "operator": "Capitao",
+            "operator_id": 92270644215,
+            "side": "attack",
+            "effective_operator": "Capitao"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0008",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 8,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 8
+          },
+          "player_id": "player_9",
+          "value": {
+            "operator": "Lion",
+            "operator_id": 104189661861,
+            "side": "attack",
+            "effective_operator": "Lion"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_selected#0009",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_selected",
+          "sequence": 9,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 9
+          },
+          "player_id": "player_10",
+          "value": {
+            "operator": "Dokkaebi",
+            "operator_id": 92270644267,
+            "side": "attack",
+            "effective_operator": "Dokkaebi"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0010",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 10,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 0
+          },
+          "player_id": "player_1",
+          "value": {
+            "spawn": "2F Exhibition Room, 2F Office",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0011",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 11,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 1
+          },
+          "player_id": "player_2",
+          "value": {
+            "spawn": "2F Exhibition Room, 2F Office",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0012",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 12,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 2
+          },
+          "player_id": "player_3",
+          "value": {
+            "spawn": "2F Exhibition Room, 2F Office",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0013",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 13,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 3
+          },
+          "player_id": "player_4",
+          "value": {
+            "spawn": "2F Exhibition Room, 2F Office",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0014",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 14,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 4
+          },
+          "player_id": "player_5",
+          "value": {
+            "spawn": "2F Exhibition Room, 2F Office",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0015",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 15,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 5
+          },
+          "player_id": "player_6",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0016",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 16,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 6
+          },
+          "player_id": "player_7",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0017",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 17,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 7
+          },
+          "player_id": "player_8",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0018",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 18,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 8
+          },
+          "player_id": "player_9",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:spawn_selected#0019",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "spawn_selected",
+          "sequence": 19,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 9
+          },
+          "player_id": "player_10",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_swap#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "operator_swap",
+          "sequence": 20,
+          "phase": "preparation",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[0]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 0
+          },
+          "clock_seconds_remaining": 3.0,
+          "player_id": "player_8",
+          "value": {
+            "operator": "Capitao"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "kill",
+          "sequence": 21,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[1]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 1
+          },
+          "clock_seconds_remaining": 169.0,
+          "elapsed_action_seconds": 11.0,
+          "player_id": "player_5",
+          "related_player_ids": [
+            "player_9"
+          ],
+          "value": {
+            "killer_username": "player_5",
+            "victim_username": "player_9",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "kill",
+          "sequence": 22,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[2]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 2
+          },
+          "clock_seconds_remaining": 154.0,
+          "elapsed_action_seconds": 26.0,
+          "player_id": "player_5",
+          "related_player_ids": [
+            "player_6"
+          ],
+          "value": {
+            "killer_username": "player_5",
+            "victim_username": "player_6",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "kill",
+          "sequence": 23,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[3]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 3
+          },
+          "clock_seconds_remaining": 135.0,
+          "elapsed_action_seconds": 45.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_7"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_7",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "kill",
+          "sequence": 24,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[4]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 4
+          },
+          "clock_seconds_remaining": 134.0,
+          "elapsed_action_seconds": 46.0,
+          "player_id": "player_3",
+          "related_player_ids": [
+            "player_8"
+          ],
+          "value": {
+            "killer_username": "player_3",
+            "victim_username": "player_8",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "kill",
+          "sequence": 25,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[5]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R02.rec",
+            "index": 5
+          },
+          "clock_seconds_remaining": 103.0,
+          "elapsed_action_seconds": 77.0,
+          "player_id": "player_1",
+          "related_player_ids": [
+            "player_10"
+          ],
+          "value": {
+            "killer_username": "player_1",
+            "victim_username": "player_10",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:round_outcome#0026",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "kind": "round_outcome",
+          "sequence": 26,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "high",
+          "capability": "derived",
+          "source": {
+            "kind": "derived",
+            "detail": "score_delta"
+          },
+          "value": {
+            "winner_side": "defense",
+            "winner_team_index": 1,
+            "win_condition": null,
+            "source": "score_delta"
+          }
+        }
+      ],
+      "role_assignments": [],
+      "metrics": [
+        {
+          "name": "breacher_survival",
+          "status": "implemented",
+          "definition": "Share of rounds in which an assigned hard breacher was still alive at round end. Source: kill-feed deaths (capability kill_feed = verified); a player with no death event is treated as survived.",
+          "value": null,
+          "requires": [
+            "kill_feed",
+            "round_winner_from_score_delta"
+          ]
+        },
+        {
+          "name": "breacher_death_timing",
+          "status": "implemented",
+          "definition": "Clock seconds remaining when the assigned hard breacher died, plus the phase classification from the round clock model. Absent (value=None) when the breacher survived.",
+          "value": null,
+          "requires": [
+            "kill_feed"
+          ]
+        },
+        {
+          "name": "breach_to_plant_relationship",
+          "status": "implemented",
+          "definition": "Whether a defuser plant completion was observed in a round where a hard breacher was assigned, and whether that round was won. The planter's identity is EXCLUDED (capability defuser_attribution = unreliable).",
+          "value": null,
+          "requires": [
+            "defuser_event_timing",
+            "round_winner_from_score_delta"
+          ]
+        },
+        {
+          "name": "role_confidence",
+          "status": "implemented",
+          "definition": "Mean confidence score over this round's hard-breacher assignments, with the share still marked provisional (operator prior only).",
+          "value": null,
+          "requires": [
+            "roster_and_operators"
+          ]
+        },
+        {
+          "name": "breach_success_rate",
+          "status": "unimplemented",
+          "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "effective_breach_rate",
+          "status": "unimplemented",
+          "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_timing",
+          "status": "unimplemented",
+          "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_to_execute_delay",
+          "status": "unimplemented",
+          "definition": "Seconds between breach completion and the first execute-entry event.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "team_utilization_of_breach",
+          "status": "unimplemented",
+          "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_failure_context",
+          "status": "unimplemented",
+          "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breacher_pressure_context",
+          "status": "unimplemented",
+          "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
+          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "requires": [
+            "damage_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "damage_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        }
+      ]
+    },
+    {
+      "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+      "round_number": 2,
+      "overtime_round_number": 0,
+      "map": "Skyscraper",
+      "site": "1F Bathroom, 1F Bedroom",
+      "teams": [
+        {
+          "index": 0,
+          "name": "OPPONENTS",
+          "side": "attack",
+          "score_after_round": 0,
+          "win_condition": null
+        },
+        {
+          "index": 1,
+          "name": "YOUR TEAM",
+          "side": "defense",
+          "score_after_round": 3,
+          "win_condition": null
+        }
+      ],
+      "outcome": {
+        "winner_team_index": 1,
+        "winner_side": "defense",
+        "source": "score_delta",
+        "confident": true,
+        "note": ""
+      },
+      "events": [
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 0,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 0
+          },
+          "player_id": "player_1",
+          "value": {
+            "operator": "Valkyrie",
+            "operator_id": 92270642188,
+            "side": "defense",
+            "effective_operator": "Valkyrie"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 1,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 1
+          },
+          "player_id": "player_2",
+          "value": {
+            "operator": "Vigil",
+            "operator_id": 92270644293,
+            "side": "defense",
+            "effective_operator": "Vigil"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 2,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 2
+          },
+          "player_id": "player_3",
+          "value": {
+            "operator": "Thorn",
+            "operator_id": 373711624351,
+            "side": "defense",
+            "effective_operator": "Thorn"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 3,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 3
+          },
+          "player_id": "player_4",
+          "value": {
+            "operator": "Mira",
+            "operator_id": 92270644319,
+            "side": "defense",
+            "effective_operator": "Mira"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 4,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 4
+          },
+          "player_id": "player_5",
+          "value": {
+            "operator": "Mute",
+            "operator_id": 92270642318,
+            "side": "defense",
+            "effective_operator": "Mute"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 5,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 5
+          },
+          "player_id": "player_6",
+          "value": {
+            "operator": "Sledge",
+            "operator_id": 92270642344,
+            "side": "attack",
+            "effective_operator": "Sledge"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0006",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 6,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 6
+          },
+          "player_id": "player_7",
+          "value": {
+            "operator": "Fuze",
+            "operator_id": 92270642032,
+            "side": "attack",
+            "effective_operator": "Fuze"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0007",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 7,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 7
+          },
+          "player_id": "player_8",
+          "value": {
+            "operator": "Dokkaebi",
+            "operator_id": 92270644267,
+            "side": "attack",
+            "effective_operator": "Dokkaebi"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0008",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 8,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 8
+          },
+          "player_id": "player_9",
+          "value": {
+            "operator": "Ash",
+            "operator_id": 92270642656,
+            "side": "attack",
+            "effective_operator": "Ash"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_selected#0009",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_selected",
+          "sequence": 9,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 9
+          },
+          "player_id": "player_10",
+          "value": {
+            "operator": "Ace",
+            "operator_id": 104189664390,
+            "side": "attack",
+            "effective_operator": "Ace"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0010",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 10,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 0
+          },
+          "player_id": "player_1",
+          "value": {
+            "spawn": "1F Bathroom, 1F Bedroom",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0011",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 11,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 1
+          },
+          "player_id": "player_2",
+          "value": {
+            "spawn": "1F Bathroom, 1F Bedroom",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0012",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 12,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 2
+          },
+          "player_id": "player_3",
+          "value": {
+            "spawn": "1F Bathroom, 1F Bedroom",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0013",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 13,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 3
+          },
+          "player_id": "player_4",
+          "value": {
+            "spawn": "1F Bathroom, 1F Bedroom",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0014",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 14,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 4
+          },
+          "player_id": "player_5",
+          "value": {
+            "spawn": "1F Bathroom, 1F Bedroom",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0015",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 15,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 5
+          },
+          "player_id": "player_6",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0016",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 16,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 6
+          },
+          "player_id": "player_7",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0017",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 17,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 7
+          },
+          "player_id": "player_8",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0018",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 18,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 8
+          },
+          "player_id": "player_9",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:spawn_selected#0019",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "spawn_selected",
+          "sequence": 19,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 9
+          },
+          "player_id": "player_10",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_swap#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "operator_swap",
+          "sequence": 20,
+          "phase": "preparation",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[0]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 0
+          },
+          "clock_seconds_remaining": 37.0,
+          "player_id": "player_8",
+          "value": {
+            "operator": "Dokkaebi"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 21,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[1]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 1
+          },
+          "clock_seconds_remaining": 152.0,
+          "elapsed_action_seconds": 28.0,
+          "player_id": "player_3",
+          "related_player_ids": [
+            "player_10"
+          ],
+          "value": {
+            "killer_username": "player_3",
+            "victim_username": "player_10",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 22,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[2]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 2
+          },
+          "clock_seconds_remaining": 117.0,
+          "elapsed_action_seconds": 63.0,
+          "player_id": "player_9",
+          "related_player_ids": [
+            "player_1"
+          ],
+          "value": {
+            "killer_username": "player_9",
+            "victim_username": "player_1",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 23,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[3]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 3
+          },
+          "clock_seconds_remaining": 113.0,
+          "elapsed_action_seconds": 67.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_6"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_6",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 24,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[4]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 4
+          },
+          "clock_seconds_remaining": 106.0,
+          "elapsed_action_seconds": 74.0,
+          "player_id": "player_9",
+          "related_player_ids": [
+            "player_3"
+          ],
+          "value": {
+            "killer_username": "player_9",
+            "victim_username": "player_3",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 25,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[5]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 5
+          },
+          "clock_seconds_remaining": 105.0,
+          "elapsed_action_seconds": 75.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_7"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_7",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0006",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 26,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[6]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 6
+          },
+          "clock_seconds_remaining": 68.0,
+          "elapsed_action_seconds": 112.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_8"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_8",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0007",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 27,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[7]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 7
+          },
+          "clock_seconds_remaining": 65.0,
+          "elapsed_action_seconds": 115.0,
+          "player_id": "player_5",
+          "related_player_ids": [
+            "player_9"
+          ],
+          "value": {
+            "killer_username": "player_5",
+            "victim_username": "player_9",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:round_outcome#0028",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "round_outcome",
+          "sequence": 28,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "high",
+          "capability": "derived",
+          "source": {
+            "kind": "derived",
+            "detail": "score_delta"
+          },
+          "value": {
+            "winner_side": "defense",
+            "winner_team_index": 1,
+            "win_condition": null,
+            "source": "score_delta"
+          }
+        }
+      ],
+      "role_assignments": [
+        {
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "player_id": "player_10",
+          "role": "hard_breacher",
+          "side": "attack",
+          "confidence": "low",
+          "provisional": true,
+          "evidence": [
+            "operator:Ace",
+            "survived_round_from_kill_feed"
+          ],
+          "note": "provisional: operator prior only; breach execution is not observable in this replay build"
+        }
+      ],
+      "metrics": [
+        {
+          "name": "breacher_survival",
+          "status": "implemented",
+          "definition": "Share of rounds in which an assigned hard breacher was still alive at round end. Source: kill-feed deaths (capability kill_feed = verified); a player with no death event is treated as survived.",
+          "value": true,
+          "unit": "bool",
+          "confidence": "high",
+          "requires": [
+            "kill_feed",
+            "round_winner_from_score_delta"
+          ]
+        },
+        {
+          "name": "breacher_death_timing",
+          "status": "implemented",
+          "definition": "Clock seconds remaining when the assigned hard breacher died, plus the phase classification from the round clock model. Absent (value=None) when the breacher survived.",
+          "value": null,
+          "unit": "seconds_remaining",
+          "confidence": "high",
+          "requires": [
+            "kill_feed"
+          ]
+        },
+        {
+          "name": "breach_to_plant_relationship",
+          "status": "implemented",
+          "definition": "Whether a defuser plant completion was observed in a round where a hard breacher was assigned, and whether that round was won. The planter's identity is EXCLUDED (capability defuser_attribution = unreliable).",
+          "value": {
+            "plant_observed": false,
+            "plant_clock_seconds_remaining": null,
+            "attack_won": false,
+            "causal_link_established": false
+          },
+          "confidence": "medium",
+          "requires": [
+            "defuser_event_timing",
+            "round_winner_from_score_delta"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "role_confidence",
+          "status": "implemented",
+          "definition": "Mean confidence score over this round's hard-breacher assignments, with the share still marked provisional (operator prior only).",
+          "value": {
+            "mean_confidence": 0.35,
+            "provisional_share": 1.0,
+            "assignments": 1
+          },
+          "confidence": "medium",
+          "requires": [
+            "roster_and_operators"
+          ]
+        },
+        {
+          "name": "breach_success_rate",
+          "status": "unimplemented",
+          "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "effective_breach_rate",
+          "status": "unimplemented",
+          "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_timing",
+          "status": "unimplemented",
+          "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_to_execute_delay",
+          "status": "unimplemented",
+          "definition": "Seconds between breach completion and the first execute-entry event.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "team_utilization_of_breach",
+          "status": "unimplemented",
+          "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_failure_context",
+          "status": "unimplemented",
+          "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breacher_pressure_context",
+          "status": "unimplemented",
+          "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
+          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "requires": [
+            "damage_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "damage_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        }
+      ]
+    },
+    {
+      "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+      "round_number": 3,
+      "overtime_round_number": 0,
+      "map": "Skyscraper",
+      "site": "2F Karaoke, 2F Tea Room",
+      "teams": [
+        {
+          "index": 0,
+          "name": "OPPONENTS",
+          "side": "defense",
+          "score_after_round": 0,
+          "win_condition": null
+        },
+        {
+          "index": 1,
+          "name": "YOUR TEAM",
+          "side": "attack",
+          "score_after_round": 4,
+          "win_condition": null
+        }
+      ],
+      "outcome": {
+        "winner_team_index": 1,
+        "winner_side": "attack",
+        "source": "score_delta",
+        "confident": true,
+        "note": ""
+      },
+      "events": [
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 0,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 0
+          },
+          "player_id": "player_6",
+          "value": {
+            "operator": "Kaid",
+            "operator_id": 161289666230,
+            "side": "defense",
+            "effective_operator": "Kaid"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 1,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 1
+          },
+          "player_id": "player_7",
+          "value": {
+            "operator": "Frost",
+            "operator_id": 92270642500,
+            "side": "defense",
+            "effective_operator": "Frost"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 2,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 2
+          },
+          "player_id": "player_8",
+          "value": {
+            "operator": "Vigil",
+            "operator_id": 92270644293,
+            "side": "defense",
+            "effective_operator": "Vigil"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 3,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 3
+          },
+          "player_id": "player_9",
+          "value": {
+            "operator": "Oryx",
+            "operator_id": 104189664155,
+            "side": "defense",
+            "effective_operator": "Oryx"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 4,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 4
+          },
+          "player_id": "player_10",
+          "value": {
+            "operator": "Ela",
+            "operator_id": 92270644163,
+            "side": "defense",
+            "effective_operator": "Ela"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 5,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 5
+          },
+          "player_id": "player_1",
+          "value": {
+            "operator": "Ram",
+            "operator_id": 395943091136,
+            "side": "attack",
+            "effective_operator": "Ram"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0006",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 6,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 6
+          },
+          "player_id": "player_2",
+          "value": {
+            "operator": "Finka",
+            "operator_id": 104189661965,
+            "side": "attack",
+            "effective_operator": "Finka"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0007",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 7,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 7
+          },
+          "player_id": "player_3",
+          "value": {
+            "operator": "Thermite",
+            "operator_id": 92270642760,
+            "side": "attack",
+            "effective_operator": "Thermite"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0008",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 8,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 8
+          },
+          "player_id": "player_4",
+          "value": {
+            "operator": "Ash",
+            "operator_id": 92270642656,
+            "side": "attack",
+            "effective_operator": "Ash"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_selected#0009",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_selected",
+          "sequence": 9,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].operator",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 9
+          },
+          "player_id": "player_5",
+          "value": {
+            "operator": "Buck",
+            "operator_id": 92270642474,
+            "side": "attack",
+            "effective_operator": "Buck"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0010",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 10,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[0].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 0
+          },
+          "player_id": "player_6",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0011",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 11,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[1].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 1
+          },
+          "player_id": "player_7",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0012",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 12,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[2].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 2
+          },
+          "player_id": "player_8",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0013",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 13,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[3].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 3
+          },
+          "player_id": "player_9",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0014",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 14,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[4].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 4
+          },
+          "player_id": "player_10",
+          "value": {
+            "spawn": "2F Karaoke, 2F Tea Room",
+            "side": "defense"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0015",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 15,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[5].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 5
+          },
+          "player_id": "player_1",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0016",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 16,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[6].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 6
+          },
+          "player_id": "player_2",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0017",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 17,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[7].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 7
+          },
+          "player_id": "player_3",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0018",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 18,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[8].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 8
+          },
+          "player_id": "player_4",
+          "value": {
+            "spawn": "Tower",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:spawn_selected#0019",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "spawn_selected",
+          "sequence": 19,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "players[9].spawn",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 9
+          },
+          "player_id": "player_5",
+          "value": {
+            "spawn": "Ventilation Units",
+            "side": "attack"
+          },
+          "detail": "attackers report a spawn point; defenders repeat their site label"
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_swap#0000",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_swap",
+          "sequence": 20,
+          "phase": "preparation",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[0]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 0
+          },
+          "clock_seconds_remaining": 16.0,
+          "player_id": "player_5",
+          "value": {
+            "operator": "Buck"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_swap#0001",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_swap",
+          "sequence": 21,
+          "phase": "preparation",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[1]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 1
+          },
+          "clock_seconds_remaining": 11.0,
+          "player_id": "player_5",
+          "value": {
+            "operator": "Nomad"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_swap#0002",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "operator_swap",
+          "sequence": 22,
+          "phase": "preparation",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[2]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 2
+          },
+          "clock_seconds_remaining": 5.0,
+          "player_id": "player_5",
+          "value": {
+            "operator": "Buck"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0003",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 23,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[3]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 3
+          },
+          "clock_seconds_remaining": 142.0,
+          "elapsed_action_seconds": 38.0,
+          "player_id": "player_8",
+          "related_player_ids": [
+            "player_5"
+          ],
+          "value": {
+            "killer_username": "player_8",
+            "victim_username": "player_5",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0004",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 24,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[4]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 4
+          },
+          "clock_seconds_remaining": 138.0,
+          "elapsed_action_seconds": 42.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_8"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_8",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0005",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 25,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[5]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 5
+          },
+          "clock_seconds_remaining": 121.0,
+          "elapsed_action_seconds": 59.0,
+          "player_id": "player_7",
+          "related_player_ids": [
+            "player_1"
+          ],
+          "value": {
+            "killer_username": "player_7",
+            "victim_username": "player_1",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0006",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 26,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[6]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 6
+          },
+          "clock_seconds_remaining": 96.0,
+          "elapsed_action_seconds": 84.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_6"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_6",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0007",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 27,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[7]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 7
+          },
+          "clock_seconds_remaining": 85.0,
+          "elapsed_action_seconds": 95.0,
+          "player_id": "player_3",
+          "related_player_ids": [
+            "player_7"
+          ],
+          "value": {
+            "killer_username": "player_3",
+            "victim_username": "player_7",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0008",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 28,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[8]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 8
+          },
+          "clock_seconds_remaining": 70.0,
+          "elapsed_action_seconds": 110.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_10"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_10",
+            "headshot": true
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0009",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 29,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[9]",
+            "path": "C:\\Levi\\r6 games kaosx\\Match-2025-06-04_00-03-19-16660 sky\\Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 9
+          },
+          "clock_seconds_remaining": 66.0,
+          "elapsed_action_seconds": 114.0,
+          "player_id": "player_4",
+          "related_player_ids": [
+            "player_9"
+          ],
+          "value": {
+            "killer_username": "player_4",
+            "victim_username": "player_9",
+            "headshot": false
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:round_outcome#0030",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "round_outcome",
+          "sequence": 30,
+          "phase": "unknown",
+          "provenance": "real_replay",
+          "confidence": "high",
+          "capability": "derived",
+          "source": {
+            "kind": "derived",
+            "detail": "score_delta"
+          },
+          "value": {
+            "winner_side": "attack",
+            "winner_team_index": 1,
+            "win_condition": null,
+            "source": "score_delta"
+          }
+        }
+      ],
+      "role_assignments": [
+        {
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "player_id": "player_3",
+          "role": "hard_breacher",
+          "side": "attack",
+          "confidence": "low",
+          "provisional": true,
+          "evidence": [
+            "operator:Thermite",
+            "survived_round_from_kill_feed"
+          ],
+          "note": "provisional: operator prior only; breach execution is not observable in this replay build"
+        }
+      ],
+      "metrics": [
+        {
+          "name": "breacher_survival",
+          "status": "implemented",
+          "definition": "Share of rounds in which an assigned hard breacher was still alive at round end. Source: kill-feed deaths (capability kill_feed = verified); a player with no death event is treated as survived.",
+          "value": true,
+          "unit": "bool",
+          "confidence": "high",
+          "requires": [
+            "kill_feed",
+            "round_winner_from_score_delta"
+          ]
+        },
+        {
+          "name": "breacher_death_timing",
+          "status": "implemented",
+          "definition": "Clock seconds remaining when the assigned hard breacher died, plus the phase classification from the round clock model. Absent (value=None) when the breacher survived.",
+          "value": null,
+          "unit": "seconds_remaining",
+          "confidence": "high",
+          "requires": [
+            "kill_feed"
+          ]
+        },
+        {
+          "name": "breach_to_plant_relationship",
+          "status": "implemented",
+          "definition": "Whether a defuser plant completion was observed in a round where a hard breacher was assigned, and whether that round was won. The planter's identity is EXCLUDED (capability defuser_attribution = unreliable).",
+          "value": {
+            "plant_observed": false,
+            "plant_clock_seconds_remaining": null,
+            "attack_won": true,
+            "causal_link_established": false
+          },
+          "confidence": "medium",
+          "requires": [
+            "defuser_event_timing",
+            "round_winner_from_score_delta"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "role_confidence",
+          "status": "implemented",
+          "definition": "Mean confidence score over this round's hard-breacher assignments, with the share still marked provisional (operator prior only).",
+          "value": {
+            "mean_confidence": 0.35,
+            "provisional_share": 1.0,
+            "assignments": 1
+          },
+          "confidence": "medium",
+          "requires": [
+            "roster_and_operators"
+          ]
+        },
+        {
+          "name": "breach_success_rate",
+          "status": "unimplemented",
+          "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "effective_breach_rate",
+          "status": "unimplemented",
+          "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_timing",
+          "status": "unimplemented",
+          "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_to_execute_delay",
+          "status": "unimplemented",
+          "definition": "Seconds between breach completion and the first execute-entry event.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "team_utilization_of_breach",
+          "status": "unimplemented",
+          "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
+          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "requires": [
+            "utility_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breach_failure_context",
+          "status": "unimplemented",
+          "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "requires": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "missing_capabilities": [
+            "utility_events",
+            "wall_destruction"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        },
+        {
+          "name": "breacher_pressure_context",
+          "status": "unimplemented",
+          "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
+          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "requires": [
+            "damage_events",
+            "positions"
+          ],
+          "missing_capabilities": [
+            "damage_events",
+            "positions"
+          ],
+          "thresholds_used": {
+            "clock.action_clock_seconds": 180,
+            "clock.prep_clock_seconds": 45,
+            "clock.phase_jump_threshold_seconds": 40,
+            "clock.round_end_clock_seconds": 0,
+            "trade.window_seconds": 8.0,
+            "trade.require_same_round": true,
+            "trade.max_trade_chain_length": 2,
+            "breach.min_round_coverage_for_rate": 0.3,
+            "breach.effective_breach_requires_team_use": true,
+            "quality.expected_players_per_round": 10,
+            "quality.trust_team_won_flag": false,
+            "quality.trust_win_condition": false
+          }
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "interpretation_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:interp:breacher_survival_observed#0000",
+      "kind": "breacher_survival_observed",
+      "statement": "Hard-breacher survival is observable from the kill feed; values refer to assigned candidates, whose assignment itself is provisional (operator prior only).",
+      "supporting": [],
+      "confidence": "medium",
+      "thresholds": {
+        "quality.expected_players_per_round": 10,
+        "quality.trust_team_won_flag": false,
+        "quality.trust_win_condition": false
+      },
+      "caveats": [
+        "assignment rests on operator prior; breach execution is not observable",
+        "survival = absence of a death event in the kill feed"
+      ]
+    },
+    {
+      "interpretation_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:interp:breach_effectiveness_unmeasurable#0001",
+      "kind": "breach_effectiveness_unmeasurable",
+      "statement": "Breach effectiveness (success, timing, team usage, execute integration) cannot be measured on this replay build: the engine reports UNIMPLEMENTED for those metrics rather than a number.",
+      "supporting": [],
+      "confidence": "high",
+      "thresholds": {},
+      "caveats": [
+        "capabilities utility_events, wall_destruction and positions are unavailable"
+      ]
+    }
+  ],
+  "metric_summary": {
+    "total": 44,
+    "implemented": 16,
+    "unimplemented": 28,
+    "unimplemented_names": [
+      "breach_failure_context",
+      "breach_success_rate",
+      "breach_timing",
+      "breach_to_execute_delay",
+      "breacher_pressure_context",
+      "effective_breach_rate",
+      "team_utilization_of_breach"
+    ]
+  },
+  "notes": [
+    "UNIMPLEMENTED metrics carry a reason and required capabilities but no value.",
+    "Role assignments marked provisional rest on the operator prior only.",
+    "Round outcomes come from the score delta, never from the payload's won flag.",
+    "findings[] are interpretations; events[] and metrics[] stay factual."
+  ]
+}

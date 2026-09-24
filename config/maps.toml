@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+# Map registry - MEASURED site and spawn labels only, no invented geometry.
+# ---------------------------------------------------------------------------
+# Every label below was observed in the 27-round corpus (Y10S1_Alpha02). Labels
+# come straight from the replay payload (`site` and `players[].spawn`); nothing
+# is taken from a wiki. Maps without corpus rounds are deliberately absent.
+#
+# Region/geometry modelling (floors, rooms, choke points, rotations) is the
+# `maps` abstraction's future work; it stays UNIMPLEMENTED until coordinates are
+# decoded (capability `positions` = unavailable, see docs/KNOWN_LIMITATIONS.md).
+
+[schema]
+version = 1
+measured_on = "27 rounds / 5 maps (Y10S1_Alpha02)"
+
+[[map]]
+id = "skyscraper"
+payload_name = "Skyscraper"
+rounds_seen = 4
+sites = [
+  "2F Karaoke, 2F Tea Room",
+  "2F Exhibition Room, 2F Office",
+  "1F Bathroom, 1F Bedroom",
+]
+spawns = ["Ventilation Units", "Tower"]
+
+[[map]]
+id = "villa"
+payload_name = "Villa"
+rounds_seen = 5
+sites = [
+  "2F Games Room, 2F Aviator Room",
+  "2F Statuary Room, 2F Trophy Room",
+  "1F Dining Room, 1F Kitchen",
+]
+spawns = ["Main Road", "Ruins", "Fountain"]
+
+[[map]]
+id = "kafe_dostoyevsky"
+payload_name = "KafeDostoyevsky"
+rounds_seen = 4
+sites = [
+  "3F Cocktail Lounge, 3F Bar",
+  "1F Kitchen Cooking, 1F Kitchen Service",
+  "2F Fireplace Hall, 2F Reading Room",
+]
+spawns = ["Christmas Market", "River Docks", "Park"]
+
+[[map]]
+id = "club_house"
+payload_name = "ClubHouse"
+rounds_seen = 6
+sites = [
+  "2F Bedroom, 2F Gym",
+  "2F Cash Room, 2F CCTV Room",
+  "B Church, B Arsenal Room",
+]
+spawns = ["Main Gate", "Warehouse", "Construction Site", "Shipping Dock"]
+
+[[map]]
+id = "theme_park"
+payload_name = "ThemePark"
+rounds_seen = 8
+sites = [
+  "2F Initiation Room, 2F Office",
+  "1F Armory, 1F Throne Room",
+]
+spawns = ["Main Entrance", "Bumper Cars", "Teacups"]
