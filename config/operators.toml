@@ -1,0 +1,108 @@
+# ---------------------------------------------------------------------------
+# Operator knowledge base - MEASURED first, interpreted second.
+# ---------------------------------------------------------------------------
+# `[measured.operators]` was derived from the 27-round corpus (270 player-round
+# entries): operator id as reported by the replay header, and the side the operator
+# was actually observed on. Nothing here is taken from memory or from a wiki.
+#
+# `seen` = number of round entries in our corpus. `side` is `attack`/`defense`
+# when the operator was observed exclusively on that side; a conflicted operator
+# carries `side = "conflict"` and is listed in `[side_conflicts]`.
+#
+# `[role_hints]` is NOT measured. It encodes the project owner's role model and is
+# explicitly marked as such so that no interpretation can masquerade as a fact.
+
+[schema]
+version = 1
+measured_on = "27 rounds / 270 player-round entries (Y10S1_Alpha02)"
+
+[measured.operators]
+Ace = { id = 104189664390, side = "attack", seen = 10 }
+Alibi = { id = 104189662071, side = "defense", seen = 4 }
+Amaru = { id = 104189663607, side = "attack", seen = 3 }
+Aruni = { id = 104189664704, side = "defense", seen = 7 }
+Ash = { id = 92270642656, side = "attack", seen = 9 }
+Azami = { id = 378305069945, side = "defense", seen = 6 }
+Bandit = { id = 92270642526, side = "defense", seen = 5 }
+Blackbeard = { id = 92270642136, side = "attack", seen = 3 }
+Buck = { id = 92270642474, side = "attack", seen = 9 }
+Capitao = { id = 92270644215, side = "attack", seen = 3 }
+Castle = { id = 92270642682, side = "defense", seen = 4 }
+Caveira = { id = 92270644241, side = "defense", seen = 2 }
+Deimos = { id = 374667787816, side = "attack", seen = 2 }
+Doc = { id = 92270644007, side = "defense", seen = 7 }
+Dokkaebi = { id = 92270644267, side = "attack", seen = 7 }
+Echo = { id = 92270642214, side = "defense", seen = 1 }
+Ela = { id = 92270644163, side = "defense", seen = 8 }
+Fenrir = { id = 288200867339, side = "defense", seen = 2 }
+Finka = { id = 104189661965, side = "attack", seen = 12 }
+Frost = { id = 92270642500, side = "defense", seen = 3 }
+Fuze = { id = 92270642032, side = "attack", seen = 6 }
+Glaz = { id = 92270642084, side = "attack", seen = 2 }
+Goyo = { id = 104189663698, side = "defense", seen = 3 }
+Hibana = { id = 92270642240, side = "conflict", seen = 4 }
+IQ = { id = 92270642578, side = "attack", seen = 6 }
+Iana = { id = 104189664038, side = "attack", seen = 3 }
+Jager = { id = 92270642604, side = "defense", seen = 2 }
+Kaid = { id = 161289666230, side = "defense", seen = 11 }
+Kali = { id = 104189663920, side = "attack", seen = 3 }
+Kapkan = { id = 92270641980, side = "defense", seen = 5 }
+Lesion = { id = 92270642266, side = "defense", seen = 6 }
+Lion = { id = 104189661861, side = "attack", seen = 4 }
+Maverick = { id = 104189662384, side = "attack", seen = 4 }
+Melusi = { id = 104189664273, side = "defense", seen = 5 }
+Mira = { id = 92270644319, side = "defense", seen = 6 }
+Montagne = { id = 92270644033, side = "attack", seen = 1 }
+Mute = { id = 92270642318, side = "defense", seen = 11 }
+Nokk = { id = 104189663024, side = "attack", seen = 1 }
+Nomad = { id = 161289666248, side = "attack", seen = 8 }
+Oryx = { id = 104189664155, side = "defense", seen = 4 }
+Osa = { id = 288200867444, side = "attack", seen = 3 }
+Pulse = { id = 92270642708, side = "defense", seen = 2 }
+Ram = { id = 395943091136, side = "attack", seen = 2 }
+Rauora = { id = 386098331923, side = "attack", seen = 1 }
+Sledge = { id = 92270642344, side = "attack", seen = 2 }
+Smoke = { id = 92270642396, side = "defense", seen = 3 }
+Solis = { id = 391752120891, side = "defense", seen = 2 }
+Tachanka = { id = 291437347686, side = "defense", seen = 2 }
+Thatcher = { id = 92270642422, side = "attack", seen = 4 }
+Thermite = { id = 92270642760, side = "attack", seen = 4 }
+Thorn = { id = 373711624351, side = "defense", seen = 6 }
+Tubarao = { id = 288200867549, side = "defense", seen = 3 }
+Twitch = { id = 92270644111, side = "attack", seen = 7 }
+Valkyrie = { id = 92270642188, side = "defense", seen = 8 }
+Vigil = { id = 92270644293, side = "defense", seen = 6 }
+Ying = { id = 92270642292, side = "attack", seen = 5 }
+Zero = { id = 291191151607, side = "attack", seen = 5 }
+Zofia = { id = 92270644189, side = "attack", seen = 3 }
+
+[side_conflicts.Hibana]
+observed = { attack = 3, defense = 1 }
+rounds = ["Match-2025-06-05_03-15-19-10284-R02", "Match-2025-06-05_03-15-19-10284-R03",
+          "Match-2025-06-07_00-16-58-16788-R03", "Match-2025-06-07_00-16-58-16788-R05"]
+note = "In the 2025-06-07 R05 round Hibana sits on the team that the header labels Defense, whose other operators are Fenrir/Jager/Kaid/Thorn - i.e. the operator itself is inconsistent with its team, not the team with the operator. UNRESOLVED: must be reviewed against that round before Hibana may be used as a side indicator."
+
+[defaults]
+unknown_side = "unknown"
+unknown_role_candidates = false
+
+[role_hints]
+# Source: the project owner's canonical role model (docs/ROLE_MODEL.md).
+# NOT measured. Used only as a *candidate prior* for per-round role assignment:
+# operator != role, and a role must be confirmed by observed behaviour.
+shield_cheese = ["Montagne", "Blackbeard", "Blitz", "Ying"]
+hard_breacher = ["Ace", "Thermite", "Hibana"]
+hard_breach_enabler = ["Maverick"]
+lurk = ["Snake", "Dokkaebi", "Twitch", "Brava"]
+execute_util = ["Grim", "Capitao", "Ying", "Recruit"]
+space_taker = ["Deimos", "Snake", "IQ", "Sledge"]
+extended_roamer = ["Thorn", "Kapkan", "Frost", "Lesion", "Ela", "Fenrir", "Goyo", "Aruni"]
+lurk_roamer = ["Solis", "Vigil", "Mute"]
+anchor = ["Smoke", "Warden", "Goyo"]
+power_position = ["Azami", "Wamai", "Clash", "Aruni"]
+# Connector Player is deliberately absent: any operator can fill it.
+
+[role_hints_meta]
+hard_breach_charge_carriers_status = "unknown"
+hard_breach_charge_carriers_note = "The role model includes 'Hard Breach Charge users'. Which attackers can carry that secondary gadget is NOT in our measured data, so it is not guessed here. It becomes answerable once equipment/loadout decoding lands."
+operators_absent_from_corpus = "Blitz, Warden, Wamai, Clash, Grim, Snake, Brava, Recruit etc. have role hints but zero rounds in the measured corpus, so no side is measured for them."

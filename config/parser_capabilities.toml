@@ -1,0 +1,117 @@
+# ---------------------------------------------------------------------------
+# Capability matrix: what the replay format actually allows, and on which build.
+# ---------------------------------------------------------------------------
+# This file is the machine-readable form of docs/REPLAY_FORMAT.md section 7. It is
+# enforced in code: a metric whose required capability is not `verified`/`derived`
+# returns UNIMPLEMENTED with a reason instead of a number.
+#
+# Status vocabulary: verified | derived | partial | unreliable | unavailable
+#   verified    - measured to work on the build range
+#   derived     - computed from verified facts by a documented rule
+#   partial     - present but with low coverage (see note)
+#   unreliable  - instrument exists but is known to produce wrong values
+#   unavailable - instrument does not exist in the data
+
+[schema]
+version = 1
+source_doc = "docs/REPLAY_FORMAT.md"
+
+[build]
+# The corpus all measurements were taken on.
+measured_on_version = "Y10S1_Alpha02"
+measured_on_code = 9000883
+measured_on_files = 27
+# Builds where our container layer is expected to work (header framing + zstd).
+own_container_range = "any *.rec using framed-string headers + zstd payload"
+
+# --- base capability matrix -------------------------------------------------
+
+[capability.match_metadata]
+status = "verified"
+note = "Map id, mode id, match id, round number, timestamps: all 27 files."
+
+[capability.roster_and_operators]
+status = "verified"
+note = "10 players per round with profileID, team index, operator name+id: 270/270 entries."
+
+[capability.spawn_points]
+status = "verified"
+note = "Populated 270/270. Attackers give a spawn label, defenders repeat the site label."
+
+[capability.team_sides]
+status = "verified"
+note = "teams[].role is derived upstream from operator ids and alternates per round."
+
+[capability.round_winner_from_score_delta]
+status = "derived"
+note = "Every round exactly one team's cumulative score rises by 1; used as the primary outcome source."
+
+[capability.win_condition]
+status = "partial"
+note = "Present on the winning team in only 6/27 rounds (DefusedBomb, DisabledDefuser)."
+
+[capability.team_won_flag]
+status = "unreliable"
+note = "4/27 rounds flag BOTH teams as won. Never a verdict on its own."
+
+[capability.kill_feed]
+status = "verified"
+note = "199 kills with killer, victim, headshot flag and clock; matches stats[] on all rounds."
+
+[capability.scoreboard_stats]
+status = "verified"
+note = "Per-round per-player kills/died/assists/headshots/1vX; 0 mismatches against the kill feed."
+
+[capability.operator_swap]
+status = "verified"
+note = "29 events with the new operator; all inside the preparation window."
+
+[capability.defuser_event_timing]
+status = "verified"
+note = "6 plant + 2 defuse completions, consistent with the 6 rounds whose win condition implies a plant."
+
+[capability.positions]
+status = "unavailable"
+note = "No coordinate is exposed. 119886 FC-UPDATE packets per round prove the data exists in the payload, but decoding it is a separate research stage."
+
+[capability.movement_rotation]
+status = "unavailable"
+note = "Rotation/quaternion data is not decoded."
+
+[capability.utility_events]
+status = "unavailable"
+note = "No gadget deployment, reinforcement or breach-tool event is exposed."
+
+[capability.damage_events]
+status = "unavailable"
+note = "Health/damage stream is not decoded."
+
+[capability.dbno_events]
+status = "unavailable"
+note = "DBNO state is not decoded."
+
+[capability.wall_destruction]
+status = "unavailable"
+note = "Destruction events are not decoded, so a breach cannot be observed directly."
+
+[capability.hit_events]
+status = "unavailable"
+note = "Bullet hits/misses are not decoded."
+
+[capability.aim_direction]
+status = "unavailable"
+note = "Aim/bone data is not decoded."
+
+# --- version rules: what changes for which build ----------------------------
+
+[[version_rule]]
+min_code = 8111697  # Y9S1
+reason = "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+[version_rule.set]
+free_text_messages = "unavailable"
+objective_located = "unavailable"
+battleye_events = "unavailable"
+player_leave = "unavailable"
+death_events = "unavailable"
+plant_start_events = "unavailable"
+defuser_attribution = "unreliable"

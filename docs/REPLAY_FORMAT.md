@@ -161,6 +161,37 @@ Consequence: a player's operator for a round is not always the roster-header ope
    but its outcome carries `UNRELIABLE`.
 3. Plant-based Hard Breacher metrics exist but are flagged `LOW_CONFIDENCE` (22% coverage,
    no attribution) and must never be presented as a stable rate.
-4. Every derived number records the capability status that allowed it, so a missing field
-   can never silently degrade into a zero.
+## 9. Gate S1 result — our own container is bit-exact
+
+Stage S1 of the roadmap replaces the parser's container work with our own code
+(`src/r6analytics/decoder/container.py` + `scanner.py`), standard library only
+(``compression.zstd``, libzstd 1.5.7 — no third-party runtime dependency).
+
+Proof (`pytest -m oracle`, report written to `out/oracle/container_gate_report.json`):
+
+| Metric | Value |
+|---|---|
+| Files compared | **27 / 27** |
+| Result | **`all_identical: true`** |
+| Total decompressed payload reproduced | **1 605 424 071 bytes** |
+| Runtime | 31.6 s for the whole corpus |
+| Reference used | pinned `r6-dissect` v0.24.0 (**dev-time oracle only**, never shipped) |
+
+Per-file example (sky R01): 299 zstd frames → 74 492 686 bytes,
+our sha256 `31c0e277186716619bc4971f5f52eedf8512963d4fbef38255d222b47844eeb2`
+equals the reference sha256 exactly.
+
+Container behaviour on malformed input is intentionally loud, never partial:
+
+| Malformed input | Result |
+|---|---|
+| missing `dissect` magic | `RecFormatError: missing 'dissect' file magic` |
+| no props stream | `RecFormatError: no framed props stream found ...` |
+| truncated frame (magic present) | `RecFormatError: zstd frame at offset N did not decode completely` |
+| payload with no frame at all | `RecFormatError: no zstd frames found after the header` |
+
+Provenance is structural: every header property is stored as a `StringPair` with the
+byte offsets of both key and value, and a test re-reads those offsets from the file
+to prove they are real.
+
 
