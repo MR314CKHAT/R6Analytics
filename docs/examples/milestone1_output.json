@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-09-24T01:13:59+00:00",
+  "generated_at": "2026-09-24T01:25:57+00:00",
   "provenance": {
     "parser": {
       "name": "r6-dissect",
@@ -949,6 +949,7 @@
           "detail": "first observed round: derived from the cumulative score split"
         }
       ],
+      "derived_facts": [],
       "role_assignments": [],
       "metrics": [
         {
@@ -1842,6 +1843,87 @@
             "win_condition": null,
             "source": "score_delta"
           }
+        }
+      ],
+      "derived_facts": [
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:derived:action_phase_start#0000",
+          "kind": "action_phase_start",
+          "value": {
+            "clock_seconds_remaining": 169.0,
+            "elapsed_action_seconds": 77.0
+          },
+          "unit": "seconds_remaining",
+          "method": {
+            "rule_id": "clock_phase_classification",
+            "description": "Classify each recorded countdown value as preparation/action using the jump threshold between phases; values <= prep_clock_seconds before the jump are preparation, everything after the jump is action.",
+            "thresholds": {
+              "prep_clock_seconds": "clock.prep_clock_seconds",
+              "action_clock_seconds": "clock.action_clock_seconds",
+              "phase_jump_threshold_seconds": "clock.phase_jump_threshold_seconds"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0001",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0002",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0003",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0004",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0005"
+          ],
+          "confidence": "high",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "detail": "first observed event on the action clock"
+        },
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:derived:preparation_phase_span#0001",
+          "kind": "preparation_phase_span",
+          "value": {
+            "events_in_prep": 1,
+            "max_clock": 3.0,
+            "min_clock": 3.0
+          },
+          "unit": null,
+          "method": {
+            "rule_id": "clock_phase_classification",
+            "description": "Classify each recorded countdown value as preparation/action using the jump threshold between phases; values <= prep_clock_seconds before the jump are preparation, everything after the jump is action.",
+            "thresholds": {
+              "prep_clock_seconds": "clock.prep_clock_seconds",
+              "action_clock_seconds": "clock.action_clock_seconds",
+              "phase_jump_threshold_seconds": "clock.phase_jump_threshold_seconds"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:operator_swap#0000"
+          ],
+          "confidence": "high",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "detail": "observed preparation-phase countdown range from event clocks"
+        },
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:derived:first_action_death_proxy#0002",
+          "kind": "first_action_death_proxy",
+          "value": {
+            "clock_seconds_remaining": 169.0,
+            "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0001",
+            "victim_player": "player_9"
+          },
+          "unit": null,
+          "method": {
+            "rule_id": "first_death_on_action_clock",
+            "description": "Death event with the highest countdown value inside the action phase; a conservative marker of when the round first lost a player.",
+            "thresholds": {
+              "phase": "action"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01:kill#0001"
+          ],
+          "confidence": "medium",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
+          "detail": "PROXY only: this is not an execute-window measurement; the execute window needs positions and utility events (UNIMPLEMENTED)."
         }
       ],
       "role_assignments": [],
@@ -2791,6 +2873,87 @@
             "win_condition": null,
             "source": "score_delta"
           }
+        }
+      ],
+      "derived_facts": [
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:derived:action_phase_start#0000",
+          "kind": "action_phase_start",
+          "value": {
+            "clock_seconds_remaining": 152.0,
+            "elapsed_action_seconds": 115.0
+          },
+          "unit": "seconds_remaining",
+          "method": {
+            "rule_id": "clock_phase_classification",
+            "description": "Classify each recorded countdown value as preparation/action using the jump threshold between phases; values <= prep_clock_seconds before the jump are preparation, everything after the jump is action.",
+            "thresholds": {
+              "prep_clock_seconds": "clock.prep_clock_seconds",
+              "action_clock_seconds": "clock.action_clock_seconds",
+              "phase_jump_threshold_seconds": "clock.phase_jump_threshold_seconds"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0001",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0002",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0003",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0004",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0005"
+          ],
+          "confidence": "high",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "detail": "first observed event on the action clock"
+        },
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:derived:preparation_phase_span#0001",
+          "kind": "preparation_phase_span",
+          "value": {
+            "events_in_prep": 1,
+            "max_clock": 37.0,
+            "min_clock": 37.0
+          },
+          "unit": null,
+          "method": {
+            "rule_id": "clock_phase_classification",
+            "description": "Classify each recorded countdown value as preparation/action using the jump threshold between phases; values <= prep_clock_seconds before the jump are preparation, everything after the jump is action.",
+            "thresholds": {
+              "prep_clock_seconds": "clock.prep_clock_seconds",
+              "action_clock_seconds": "clock.action_clock_seconds",
+              "phase_jump_threshold_seconds": "clock.phase_jump_threshold_seconds"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:operator_swap#0000"
+          ],
+          "confidence": "high",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "detail": "observed preparation-phase countdown range from event clocks"
+        },
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:derived:first_action_death_proxy#0002",
+          "kind": "first_action_death_proxy",
+          "value": {
+            "clock_seconds_remaining": 152.0,
+            "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0001",
+            "victim_player": "player_10"
+          },
+          "unit": null,
+          "method": {
+            "rule_id": "first_death_on_action_clock",
+            "description": "Death event with the highest countdown value inside the action phase; a conservative marker of when the round first lost a player.",
+            "thresholds": {
+              "phase": "action"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0001"
+          ],
+          "confidence": "medium",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "detail": "PROXY only: this is not an execute-window measurement; the execute window needs positions and utility events (UNIMPLEMENTED)."
         }
       ],
       "role_assignments": [
@@ -3837,6 +4000,118 @@
           }
         }
       ],
+      "derived_facts": [
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:derived:action_phase_start#0000",
+          "kind": "action_phase_start",
+          "value": {
+            "clock_seconds_remaining": 142.0,
+            "elapsed_action_seconds": 114.0
+          },
+          "unit": "seconds_remaining",
+          "method": {
+            "rule_id": "clock_phase_classification",
+            "description": "Classify each recorded countdown value as preparation/action using the jump threshold between phases; values <= prep_clock_seconds before the jump are preparation, everything after the jump is action.",
+            "thresholds": {
+              "prep_clock_seconds": "clock.prep_clock_seconds",
+              "action_clock_seconds": "clock.action_clock_seconds",
+              "phase_jump_threshold_seconds": "clock.phase_jump_threshold_seconds"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0003",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0004",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0005",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0006",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0007"
+          ],
+          "confidence": "high",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "detail": "first observed event on the action clock"
+        },
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:derived:preparation_phase_span#0001",
+          "kind": "preparation_phase_span",
+          "value": {
+            "events_in_prep": 3,
+            "max_clock": 16.0,
+            "min_clock": 5.0
+          },
+          "unit": null,
+          "method": {
+            "rule_id": "clock_phase_classification",
+            "description": "Classify each recorded countdown value as preparation/action using the jump threshold between phases; values <= prep_clock_seconds before the jump are preparation, everything after the jump is action.",
+            "thresholds": {
+              "prep_clock_seconds": "clock.prep_clock_seconds",
+              "action_clock_seconds": "clock.action_clock_seconds",
+              "phase_jump_threshold_seconds": "clock.phase_jump_threshold_seconds"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_swap#0000",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_swap#0001",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:operator_swap#0002"
+          ],
+          "confidence": "high",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "detail": "observed preparation-phase countdown range from event clocks"
+        },
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:derived:first_action_death_proxy#0002",
+          "kind": "first_action_death_proxy",
+          "value": {
+            "clock_seconds_remaining": 142.0,
+            "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0003",
+            "victim_player": "player_5"
+          },
+          "unit": null,
+          "method": {
+            "rule_id": "first_death_on_action_clock",
+            "description": "Death event with the highest countdown value inside the action phase; a conservative marker of when the round first lost a player.",
+            "thresholds": {
+              "phase": "action"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0003"
+          ],
+          "confidence": "medium",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "detail": "PROXY only: this is not an execute-window measurement; the execute window needs positions and utility events (UNIMPLEMENTED)."
+        },
+        {
+          "derived_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:derived:kill_trade#0000",
+          "kind": "kill_trade",
+          "value": {
+            "delay_seconds": 4.0,
+            "first_kill": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0003",
+            "trade_kill": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0004",
+            "traded_player": "player_8",
+            "trader": "player_2"
+          },
+          "unit": "seconds",
+          "method": {
+            "rule_id": "kill_trade_window",
+            "description": "Kill B is a trade of kill A when the killer of A dies to a teammate of A's victim within the configured countdown window after A.",
+            "thresholds": {
+              "window_seconds": "trade.window_seconds",
+              "require_same_round": "trade.require_same_round",
+              "max_trade_chain_length": "trade.max_trade_chain_length"
+            }
+          },
+          "inputs": [
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0003",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0004"
+          ],
+          "confidence": "medium",
+          "capability": "derived",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "detail": "window=8.0s (UNVALIDATED threshold); trade is an interpretation of two verified kills, not a replay-native event"
+        }
+      ],
       "role_assignments": [
         {
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
@@ -4166,6 +4441,7 @@
     "UNIMPLEMENTED metrics carry a reason and required capabilities but no value.",
     "Role assignments marked provisional rest on the operator prior only.",
     "Round outcomes come from the score delta, never from the payload's won flag.",
-    "findings[] are interpretations; events[] and metrics[] stay factual."
+    "findings[] are interpretations; events[] and metrics[] stay factual.",
+    "derived_facts[] name their rule and thresholds; the trade window is UNVALIDATED."
   ]
 }

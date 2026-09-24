@@ -53,32 +53,19 @@ def _alias_map(analysis: MatchAnalysis) -> dict[str, str]:
 
 
 def _redact_player_ids(obj: Any, aliases: dict[str, str]) -> Any:
-    """Replace ids/usernames with pseudonyms wherever they appear (recursive)."""
+    """Replace ids/usernames with pseudonyms wherever they appear (recursive).
+
+    Value-based on purpose: identifiers hide under many keys (`player_id`,
+    `victim_player`, `traded_player`, ...), so ANY string that exactly equals a
+    known id/username is replaced. Prose that merely *mentions* a username is
+    left untouched (no partial rewrites).
+    """
     if isinstance(obj, dict):
-        out = {}
-        for key, value in obj.items():
-            if key in ("player_id", "related_player_ids", "player_ids"):
-                if isinstance(value, str):
-                    out[key] = aliases.get(value, value)
-                elif isinstance(value, list):
-                    out[key] = [aliases.get(v, v) for v in value]
-                else:
-                    out[key] = value
-            elif key == "username" or key.endswith("_username"):
-                out[key] = aliases.get(str(value), value) if value else value
-            elif key == "usernames" and isinstance(value, list):
-                out[key] = [aliases.get(v, v) for v in value]
-            elif key in ("credited", "unresolved_usernames") and isinstance(value, list):
-                out[key] = [aliases.get(v, v) for v in value]
-            else:
-                out[key] = _redact_player_ids(value, aliases)
-        return out
+        return {key: _redact_player_ids(value, aliases) for key, value in obj.items()}
     if isinstance(obj, list):
         return [_redact_player_ids(v, aliases) for v in obj]
     if isinstance(obj, str):
-        # quality messages may embed usernames inside detail payloads only as
-        # whole-string values; leave prose untouched (no partial rewrites).
-        return obj
+        return aliases.get(obj, obj)
     return obj
 
 
@@ -114,6 +101,7 @@ def _round_dict(
                 "note": outcome.note,
             },
             "events": [e.to_dict() for e in round_analysis.events],
+            "derived_facts": [f.to_dict() for f in round_analysis.derived_facts],
             "role_assignments": [a.to_dict() for a in round_analysis.assignments],
             "metrics": [m.to_dict() for m in round_analysis.metrics],
         }
@@ -198,6 +186,7 @@ def to_document(
             "Role assignments marked provisional rest on the operator prior only.",
             "Round outcomes come from the score delta, never from the payload's won flag.",
             "findings[] are interpretations; events[] and metrics[] stay factual.",
+            "derived_facts[] name their rule and thresholds; the trade window is UNVALIDATED.",
         ],
     }
 

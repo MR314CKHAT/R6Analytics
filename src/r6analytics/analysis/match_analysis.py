@@ -14,6 +14,8 @@ from typing import Any
 
 from ..config.loader import load_config
 from ..config.models import Config
+from ..derive.phases import derive_phases
+from ..derive.trade import derive_trades
 from ..ingest.base import RawRound, ReplayParser
 from ..ingest.capabilities import resolve_capabilities
 from ..ingest.reference_adapter import ReferenceParserAdapter
@@ -25,6 +27,7 @@ from ..metrics.hard_breacher import (
 )
 from ..model.entities import MatchInfo, RoundInfo
 from ..model.events import NormalizedEvent
+from ..model.facts import DerivedFact
 from ..model.quality import Flag, QualityReport, Severity
 from ..normalize.identity import consolidate_players
 from ..normalize.operators import OperatorKnowledge, load_operator_knowledge
@@ -41,6 +44,7 @@ class RoundAnalysis:
     events: tuple[NormalizedEvent, ...]
     assignments: tuple[RoleAssignment, ...]
     metrics: tuple[MetricResult, ...]
+    derived_facts: tuple[DerivedFact, ...] = ()
 
 
 @dataclass
@@ -148,12 +152,19 @@ def analyze_match(
         metric_results = compute_hard_breacher_metrics(metric_ctx)
         assert_no_forbidden_values(metric_results)
 
+        # derived facts: phase spans + kill trades (named rules, explicit thresholds)
+        derived: list[DerivedFact] = derive_phases(
+            round_info.round_id, event_result.events, cfg.clock
+        )
+        derived.extend(derive_trades(round_info, event_result.events, cfg.trade))
+
         round_analyses.append(
             RoundAnalysis(
                 round_info=round_info,
                 events=event_result.events,
                 assignments=tuple(assignments),
                 metrics=tuple(metric_results),
+                derived_facts=tuple(derived),
             )
         )
 

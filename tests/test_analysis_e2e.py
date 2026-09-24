@@ -127,9 +127,38 @@ def test_document_embeds_provenance(analysis) -> None:
     assert document["metric_summary"]["unimplemented"] > 0
 
 
+
 def test_outcomes_never_come_from_the_won_flag(analysis) -> None:
     for round_analysis in analysis.rounds:
         outcome = round_analysis.round_info.outcome
         assert outcome.source in ("score_delta", "win_condition"), (
             f"outcome source {outcome.source!r} must not be an unverified flag"
         )
+
+
+def test_derived_facts_reach_the_document(analysis) -> None:
+    """derive/ output is attached per round and serialised as its own array."""
+    any_derived = False
+    for round_analysis in analysis.rounds:
+        if round_analysis.derived_facts:
+            any_derived = True
+        for fact in round_analysis.derived_facts:
+            assert fact.method.rule_id in (
+                "clock_phase_classification",
+                "kill_trade_window",
+                "first_death_on_action_clock",
+            ), f"unknown rule {fact.method.rule_id}"
+            assert fact.method.thresholds, "derived facts must repeat their thresholds"
+            assert fact.inputs, "derived facts must list their input ids"
+    assert any_derived, "phase derivation should produce facts for clocked rounds"
+
+    document = to_document(analysis)
+    for entry in document["rounds"]:
+        assert "derived_facts" in entry
+        for fact in entry["derived_facts"]:
+            assert fact["method"]["rule_id"]
+            assert "confidence" in fact
+            assert "capability" in fact
+    # separate arrays: derived facts never mixed into events or findings
+    assert "derived_facts" not in document
+    assert all("derived_id" not in e for r in document["rounds"] for e in r["events"])
