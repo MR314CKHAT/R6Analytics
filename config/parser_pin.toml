@@ -1,0 +1,34 @@
+# ---------------------------------------------------------------------------
+# Pinned third-party replay parser  --  OPTIONAL MODULE (Model A)
+# ---------------------------------------------------------------------------
+# See docs/PUBLISHING.md (ownership model) and docs/ARCHITECTURE.md (adapter).
+#
+# This file pins WHAT we depend on. The artefact itself is never committed and
+# never shipped inside our source tree. Fetch + verify it into the git-ignored
+# tools/vendor/ directory with:
+#
+#     python scripts/setup_parser.py
+#
+# The two hash fields below are intentionally empty on the very first run.
+# The setup script performs trust-on-first-use: it verifies the
+# archive against the publisher's own .md5 asset, records sha256 here, and from
+# then on every run must match both. A mismatch aborts setup (no fallback).
+
+[parser]
+name    = "r6-dissect"
+project = "https://github.com/redraskal/r6-dissect"
+version = "v0.24.0"   # upstream: "v0.24.0 - Y10S1 Rauora"; covers our code 9000883
+license = "MIT"
+target  = "windows-amd64"
+
+# Filled in by scripts/setup_parser.py (trust on first use, enforced afterwards).
+md5    = "6b539ff2cef1af61f3ed63a7d16ae712"
+sha256 = "00a6f61b7093eb764af06c8086666a04ac107789c6a7a10c48cd201277e711ea"
+
+[assets]
+# Release asset names/URLs -- pinned, no "latest" resolution.
+archive     = "r6-dissect-v0.24.0-windows-amd64.zip"
+url         = "https://github.com/redraskal/r6-dissect/releases/download/v0.24.0/r6-dissect-v0.24.0-windows-amd64.zip"
+md5    = "6b539ff2cef1af61f3ed63a7d16ae712"
+license_url = "https://raw.githubusercontent.com/redraskal/r6-dissect/v0.24.0/LICENSE"
+executable  = "r6-dissect.exe"

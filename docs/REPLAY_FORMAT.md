@@ -1,0 +1,166 @@
+# REPLAY FORMAT — VERIFIED EVIDENCE LOG
+
+**Status:** every statement below was produced by running the pinned parser against the
+27 real replays in our corpus, or by decoding the raw `.rec` bytes ourselves.
+Nothing here is copied from a README, and nothing is assumed.
+Raw parser output lives in `out/raw/` (git-ignored).
+
+## 1. Corpus
+
+| Property | Value |
+|---|---|
+| Files | 27 `.rec` (5 matches): Skyscraper 4, Villa 5, Kafe 4, Club House 6, Theme Park 8 |
+| Location | `C:\Levi\r6 games kaosx\` (**outside** the repo; never committed) |
+| Game version string | `Y10S1_Alpha02` |
+| `code` (build) | `9000883` — between the parser's `Y10S1_3` (8908078) and `Y10S2_1` (9034019) |
+| Match type | `2` = Ranked |
+| Game mode | `327933806` = Bomb |
+| Maps resolve | Skyscraper 276279025182 · Villa 88107330328 · Kafe 1378191338 · Club House 837214085 · Theme Park 199824623654 |
+
+## 2. Container format (verified by direct byte inspection)
+
+* The **header is uncompressed at the start of the file**; the payload follows as zstd.
+* Modern replays (Y8S4+) use **chunked** zstd (several concatenated frames), located by
+  scanning for the zstd magic `28 B5 2F FD`.
+* Header encoding is a sequence of framed strings: `[u8 length][7 × 0x00][ASCII bytes]`,
+  alternating key/value. The first key `version` begins at **byte offset 43**; a 43-byte
+  magic/preamble precedes it (upstream does not publish its layout, therefore our own
+  parser *locates* the props stream by validated framing scan, not by a fixed offset).
+* Result of our own decoder: **27/27 files parsed, 0 failures**
+  (`src/r6analytics/ingest/header_parser.py`, independently of the Go parser).
+* Header keys observed: `version, code, datetime, matchtype, worldid, recordingplayerid,
+  recordingprofileid, additionaltags, gamemodeid, roundspermatch, roundspermatchovertime,
+  roundnumber, overtimeroundnumber, teamname0/1, startingteamscore0/1, teamscore0/1,
+  gmsetting, playerid, playername, team, heroname, alliance, roleimage, rolename,
+  roleportrait, playlistcategory, id`.
+* `roundnumber` in the file is **0-based** and matches the `-R01..R08` filename suffix.
+
+## 3. Parser toolchain
+
+* Parser: `r6-dissect` v0.24.0 (`fbbc29f`, upstream label "Y10S1 Rauora"), MIT.
+* Fetch + checksum verification: `python scripts/setup_parser.py`.
+  `sha256 = 00a6f61b7093eb764af06c8086666a04ac107789c6a7a10c48cd201277e711ea`,
+  publisher `.md5` `6b539ff2cef1af61f3ed63a7d16ae712` **matched** the published asset.
+* `--info` on `...-R01.rec` reproduced our own header decode exactly
+  (`Y10S1_Alpha02/9000883`, Skyscraper, Ranked, Bomb, match ID `74f4514d-…`).
+* `-o` export succeeded for **27/27** files (153 kB JSON total).
+
+## 4. What each round JSON contains (all 27 rounds, every key present)
+
+Top-level: `gameVersion, codeVersion, timestamp, matchType, map, site, recordingPlayerID,
+recordingProfileID, additionalTags, gamemode, roundsPerMatch, roundsPerMatchOvertime,
+roundNumber, overtimeRoundNumber, teams, players, gmSettings, playlistCategory, matchID,
+matchFeedback, stats`.
+
+### 4.1 Player records — completeness measured over 270 player entries
+
+| Field | Coverage | Verdict |
+|---|---|---|
+| `profileID` (Ubisoft GUID) | 270/270 | **verified** — use as stable player identity |
+| `username` | 270/270 | verified (display only) |
+| `operator.name` + `operator.id` | 270/270 | **verified** — per-round operator always known |
+| `teamIndex` (0/1) | 270/270 | verified |
+| `spawn` | 270/270 | verified, but semantics differ by side (attackers: spawn point e.g. `Warehouse`; defenders: the site label) |
+| `roleName` | 186/270 | **optional — ignore it**, redundant with `operator.name` |
+
+### 4.2 Team records
+
+* `teams[i].role` = `Attack`/`Defense` — present every round, derived upstream from operator
+  IDs. Verified to **alternate between rounds** (`teamIndex` is not a side).
+* `teams[i].score` — cumulative match score; **verified consistent**: in all 5 matches every
+  round exactly one team's score increased by exactly 1.
+* `teams[i].won` — **UNRELIABLE**: 4 of 27 rounds flag **both** teams as `won: true`.
+  Never use it as the primary outcome source.
+* `teams[i].winCondition` — present on the winning team in only **6/27** rounds
+  (`DefusedBomb` ×4, `DisabledDefuser` ×2). Missing for the other 21 rounds.
+
+### 4.3 `stats[]` — 10 entries per round
+
+`username, score, kills, died(bool), assists, headshots, headshotPercentage, 1vX`.
+Cross-checked against the kill feed on all 27 rounds: **0 mismatches** on per-player kills.
+
+## 5. `matchFeedback` — what the parser really emits on our build
+
+Observed across all 27 rounds: `Kill` 199 · `OperatorSwap` 29 · `DefuserPlantComplete` 6 ·
+`DefuserDisableComplete` 2.
+
+**Never observed:** `Death`, `DefuserPlantStart`, `DefuserDisableStart`, `LocateObjective`,
+`BattlEye`, `PlayerLeave`, `Other`. This confirms the upstream gate
+(`if CodeVersion >= Y9S1 { return nil }`, which skips all *message-based* feedback), so
+"objective located", "battleye", "player left" and free-text messages are **not available**
+on this build. Start-of-plant/disable events are likewise absent → **no plant duration**.
+
+Each entry: `type{name,id}`, `username`, `target`, `headshot`, `time`, `timeInSeconds`,
+and for swaps `operator{name,id}`. Verbatim example:
+
+```json
+{"type":{"name":"OperatorSwap","id":7},"username":"ive.l","time":"0:16","timeInSeconds":16,"operator":{"name":"Buck","id":92270642474}}
+```
+
+### 5.1 Kill feed — verified
+
+* Fields: killer `username`, `target`, `headshot`, `timeInSeconds`.
+* `time` is **exactly** `mm:ss` of `timeInSeconds` (0 formatting mismatches in 27 rounds).
+* Stored in chronological order; the clock values **decrease** over a round → `timeInSeconds`
+  is *remaining* time, not elapsed time.
+* 25/27 rounds are monotonically non-increasing. 2 rounds contain a late out-of-order tail
+  (e.g. `… 29, 27, 8, 38, 25`) → flagged, never silently re-sorted.
+
+### 5.2 Operator swaps — verified
+
+29 events in 9 rounds, each carrying the username and the **new** operator. All land inside
+the preparation window (`0:03 … 0:37`), matching "attacker swaps during prep".
+Consequence: a player's operator for a round is not always the roster-header operator.
+
+### 5.3 Defuser events — type/time usable, **attribution is broken**
+
+* 6 `DefuserPlantComplete` + 2 `DefuserDisableComplete`, and they line up exactly with the
+  6 rounds whose win condition implies a plant existed (one plant per planted round; disables
+  only in the two `DisabledDefuser` rounds) → **the events themselves are consistent**.
+* **BUG (proven):** the credited `username` equals `players[0].username` in **8/8** events,
+  i.e. defenders get credited with planting. Upstream falls back to player index 0 when its
+  4-byte dissect-ID lookup fails on this build. Therefore:
+  * ✅ usable: event type + timestamp
+  * ❌ unusable: `username` — we can never say *who* planted from this parser
+* Plant coverage is low: **6/27 rounds (22%)**.
+
+## 6. Clock model (verified)
+
+* `timeInSeconds` is the **current phase countdown**: prep-phase events carry small values
+  (`≤ 45`), action-phase events large values (`≤ 169`); `0` means round end.
+* Observed range 0…169, consistent with a 180 s action clock. We never assume the phase: the
+  prep→action boundary is detected by a sustained upward jump in the countdown
+  (threshold configurable), otherwise the phase is recorded as `UNKNOWN` and no timing
+  metric is emitted for that event.
+
+## 7. Capability matrix (enforced in code, not just documented)
+
+| Capability | Status | Evidence |
+|---|---|---|
+| Match/round/map/site metadata | `verified` | all 27 rounds |
+| Per-round roster + operator + team + spawn | `verified` | 270/270 |
+| Round winner | `derived` | score deltas across the match (reliable) |
+| Round win condition | `partial` | 6/27 rounds only |
+| `teams[].won` flag | `unreliable` | 4 rounds flag both teams |
+| Kill feed (killer/target/headshot/time) | `verified` | 199 kills, cross-checked vs `stats[]` |
+| Explicit `Death` events | `unavailable` | never emitted; deaths are derived from kill targets |
+| Operator swap | `verified` | 29 events incl. operator payload |
+| Plant/defuse **timing** | `verified` | 8 events matching win conditions |
+| Plant/defuse **attribution** | `unreliable` | always `players[0]` (8/8) |
+| Positions / movement / spacing | `unavailable` | not decoded; upstream lists "movement packets" as *planned* |
+| Utility, damage, DBNO, wall destruction, bullets, aim | `unavailable` | not decoded |
+| `LocateObjective` / `BattlEye` / `PlayerLeave` / text messages | `unavailable` | gated off for `>= Y9S1` |
+
+## 8. Consequences for the analysis engine
+
+1. Anything spatial (distance, spacing, trade *availability*, map control, breach location,
+   execute detection) is **UNIMPLEMENTED** and blocked on a separate position-decoding
+   research track — see `docs/KNOWN_LIMITATIONS.md` and `derive/spatial.py`.
+2. Round outcome must come from **match-level score deltas**, therefore the primary unit of
+   analysis is a **match folder**, not a lone `.rec`. Single-file analysis is still possible
+   but its outcome carries `UNRELIABLE`.
+3. Plant-based Hard Breacher metrics exist but are flagged `LOW_CONFIDENCE` (22% coverage,
+   no attribution) and must never be presented as a stable rate.
+4. Every derived number records the capability status that allowed it, so a missing field
+   can never silently degrade into a zero.
+

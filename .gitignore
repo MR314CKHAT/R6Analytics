@@ -1,0 +1,29 @@
+# --- Replay data is NEVER committed (contains third-party player identifiers) ---
+*.rec
+# --- Optional third-party parser artefact (Model A: download, never vendor) ---
+/tools/vendor/
+# --- Generated output ---
+/out/
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# --- Editors / OS ---
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+Thumbs.db
+desktop.ini
+# --- Secrets ---
+*.key
+*.pem
+.env

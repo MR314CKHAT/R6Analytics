@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------------------
+# Analysis configuration - every threshold lives here, never inline in code.
+# ---------------------------------------------------------------------------
+# Rules:
+#   * Each value carries a `# why:` comment stating the reasoning or the measured
+#     evidence. A threshold without a rationale must not be added.
+#   * Values that are still unvalidated are marked `# UNVALIDATED`.
+#   * Nothing in this file may be a guess about the replay format; format facts
+#     belong in docs/REPLAY_FORMAT.md and are enforced by invariant checks.
+
+[schema]
+version = 1
+
+[paths]
+# Where the replay corpus lives. Deliberately OUTSIDE the repository: .rec files
+# contain third-party player identifiers and are never committed (see .gitignore).
+# Override with the environment variable R6A_REPLAY_ROOT.
+replay_root = "C:/Levi/r6 games kaosx"
+out_dir = "out"
+
+[parser]
+# The pinned third-party parser is a DEV-TIME ORACLE only: it never runs inside the
+# product and is never shipped (docs/PUBLISHING.md). It is used to cross-check our
+# own decoder on the corpus.
+exe = "tools/vendor/r6-dissect/r6-dissect.exe"
+timeout_seconds = 300
+
+[clock]
+# why: Ranked Bomb runs a 3:00 action clock; measured max countdown in our corpus = 169 s.
+action_clock_seconds = 180
+# why: preparation phase length; operator swaps in our corpus cluster at 0:03..0:37.
+prep_clock_seconds = 45
+# why: prep values are <= 45, action values >= ~80. A jump larger than this marks the
+#      prep -> action boundary. Measured: 2 of 27 rounds show a small out-of-order tail
+#      instead, which is flagged rather than repaired.
+phase_jump_threshold_seconds = 40
+# why: 0 s countdown == round end in the observed data.
+round_end_clock_seconds = 0
+
+[trade]
+# why: interpretation layer, not a fact. r6-dissect hardcodes 3 s inside the parser;
+#      a community analyzer uses 8 s. We keep our own value, configurable, and always
+#      report it alongside the derived fact. UNVALIDATED against human labels.
+window_seconds = 8.0
+require_same_round = true
+# why: a trade normally happens between two players; wider swings are lurk scenarios.
+max_trade_chain_length = 2
+
+[breach]
+# why: plants exist in only 6 of 27 corpus rounds (22%); below this coverage a
+#      plant-based rate is not a rate, it is an anecdote.
+min_round_coverage_for_rate = 0.30
+# why: not measurable without positions or utility events - recorded here so the
+#      definition exists before the data does (see docs/ROLE_MODEL.md).
+effective_breach_requires_team_use = true
+
+[quality]
+# why: measured - all 27 rounds list exactly 10 players; fewer means a truncated or
+#      partial header and every roster-derived metric for that round must be flagged.
+expected_players_per_round = 10
+# why: measured - 4 of 27 rounds flag BOTH teams as winner, so the flag alone is
+#      never a verdict; the match score delta is the primary source.
+trust_team_won_flag = false
+# why: measured - winCondition is present in only 6 of 27 rounds.
+trust_win_condition = false

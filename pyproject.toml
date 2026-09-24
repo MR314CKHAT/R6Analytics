@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "r6analytics"
+version = "0.1.0"
+description = "Competitive replay analytics engine for Rainbow Six Siege .rec files (unofficial)."
+requires-python = ">=3.14"
+# Runtime dependencies: NONE on purpose.
+#   * zstd comes from the standard library (compression.zstd, PEP 784) -> Python >= 3.14.
+#   * The .rec container/decoder layer is our own code (see docs/ARCHITECTURE.md).
+# The pinned third-party parser is a DEV-TIME ORACLE only and is never imported,
+# bundled or shipped (see docs/PUBLISHING.md, scripts/setup_parser.py).
+dependencies = []
+
+# NOTE: no `license` field yet on purpose - the product licence is still an open
+# decision (see docs/PUBLISHING.md). Until then: all rights reserved by the author.
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+r6a = "r6analytics.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "oracle: compares our decoder against the pinned reference parser (dev-time only)",
+    "real_replay: requires the local replay corpus configured in config/default.toml",
+]
+addopts = "-q"
+filterwarnings = ["error::DeprecationWarning:r6analytics.*"]

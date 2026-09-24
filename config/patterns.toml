@@ -1,0 +1,113 @@
+# ---------------------------------------------------------------------------
+# Byte patterns inside the decompressed replay payload.
+# ---------------------------------------------------------------------------
+# Evidence for every entry: docs/REPLAY_FORMAT.md (counts measured on the 27-file
+# corpus). A pattern being present is NOT proof that an event exists - see
+# `atk_op_swap`: 10 hits per round, yet the reference parser emitted 0 swap events
+# for that round. Decoders must validate payload structure before emitting a fact.
+
+[schema]
+version = 1
+source_doc = "docs/REPLAY_FORMAT.md"
+
+[scan]
+# why: the reference implementation advances one byte at a time, so overlapping
+#      matches are counted. We do the same to keep hit counts comparable in the
+#      oracle diff.
+overlapping = true
+
+[[pattern]]
+id = "player_record"
+label = "Player record"
+hex = "22 07 94 9B DC"
+emits_event = true
+observed_hits_per_round = 10
+note = "One per player per round. Yields the roster and the 4-byte dissect entity id."
+verified = true
+
+[[pattern]]
+id = "atk_op_swap"
+label = "Attack operator swap"
+hex = "22 A9 26 0B E4"
+emits_event = true
+observed_hits_per_round = 10
+note = "Hits are NOT events: 10 hits but 0 emitted swaps in sky R01. Needs structural validation."
+verified = true
+
+[[pattern]]
+id = "spawn"
+label = "Spawn point data"
+hex = "AF 98 99 CA"
+emits_event = true
+observed_hits_per_round = 946
+note = "Spawn/entity records including gadgets and drones; classification is a later stage."
+verified = true
+
+[[pattern]]
+id = "time"
+label = "Time / tick"
+hex = "1F 07 EF C9"
+emits_event = false
+observed_hits_per_round = 209
+note = "Tick anchors (~1/s). Gives us an independent clock axis, bypassing phase ambiguity."
+verified = true
+
+[[pattern]]
+id = "match_feedback"
+label = "Match feedback (kill/death)"
+hex = "59 34 E5 8B 04"
+emits_event = true
+observed_hits_per_round = 12
+note = "12 hits for 6 kills -> roughly two records per elimination; may expose the Death records the reference drops."
+verified = true
+
+[[pattern]]
+id = "defuser_timer"
+label = "Defuser timer"
+hex = "22 A9 C8 58 D9"
+emits_event = true
+observed_hits_per_round = 20
+note = "Fires per frame even when nothing is planted, which explains the reference's attribution fallback."
+verified = true
+
+[[pattern]]
+id = "fc_update"
+label = "FC-UPDATE (position/rotation)"
+hex = "60 73 85 FE"
+emits_event = false
+observed_hits_per_round = 119886
+note = "Entity position/rotation stream. Spatial decoding is a research stage; not implemented yet."
+verified = true
+
+[[pattern]]
+id = "spawn_record"
+label = "SPAWN record (entity spawn)"
+hex = "61 73 85 FE"
+emits_event = false
+observed_hits_per_round = 367
+note = "Entity spawn records (gadgets, barricades, drones). Later stage."
+verified = true
+
+[[pattern]]
+id = "scoreboard_score"
+label = "Scoreboard score"
+hex = "EC DA 4F 80"
+emits_event = false
+note = "Hit count not yet measured in our corpus."
+verified = false
+
+[[pattern]]
+id = "scoreboard_assists"
+label = "Scoreboard assists"
+hex = "4D 73 7F 9E"
+emits_event = false
+note = "Hit count not yet measured in our corpus."
+verified = false
+
+[[pattern]]
+id = "scoreboard_kills"
+label = "Scoreboard kills"
+hex = "1C D2 B1 9D"
+emits_event = false
+note = "Hit count not yet measured in our corpus."
+verified = false
