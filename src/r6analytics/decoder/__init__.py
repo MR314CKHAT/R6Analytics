@@ -14,16 +14,28 @@ from .container import (
     load,
 )
 from .errors import DecoderUnavailableError, RecFormatError, RecIntegrityError
+from .match_feedback import (
+    KillRecord,
+    TimeRecord,
+    decode_kill_records,
+    decode_time_records,
+    kill_records_as_payload,
+)
 
 __all__ = [
     "DecoderUnavailableError",
     "Frame",
+    "KillRecord",
     "RecContainer",
     "RecFormatError",
     "RecIntegrityError",
     "StdlibZstdBackend",
     "StringPair",
+    "TimeRecord",
     "ZstdBackend",
     "available_backend",
+    "decode_kill_records",
+    "decode_time_records",
+    "kill_records_as_payload",
     "load",
 ]

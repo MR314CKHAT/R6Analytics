@@ -124,6 +124,27 @@ Consequence: a player's operator for a round is not always the roster-header ope
   * ❌ unusable: `username` — we can never say *who* planted from this parser
 * Plant coverage is low: **6/27 rounds (22%)**.
 
+### 5.4 Raw kill records — independently decoded, **199/199 exact**
+
+The five-byte `59 34 E5 8B 04` hit is only a feedback frame, not a kill. Across
+the corpus, 282 structurally similar type-`0` frames resolve to 199 kills plus
+83 later/death variants. A verified kill has all of the following inside its
+bounded frame:
+
+* `type = 0` (little-endian u32);
+* framed killer field `22 D9 13 3C BA [u8 length] [UTF-8 username]`;
+* framed target field `22 AC 19 0F 70 [u8 length] [UTF-8 username]`;
+* one-byte field `22 C3 5B A4 4E 01 [00|01]`, where `1 = headshot`, `0 = body`;
+* no `22 10 EC 19 22` field, which identifies the 83 death/duplicate variants;
+* the latest preceding validated four-byte `time` record supplies the countdown.
+
+Decoding these structural invariants plus the preceding tick reproduces the oracle
+Kill objects exactly in **27/27 rounds and 199/199 kills**, including ordering,
+killer, target, headshot, `timeInSeconds`, and `mm:ss` formatting. The decoder
+intentionally does not globally deduplicate killer→target pairs; the death
+variant is separated structurally, so a genuine later kill of the same pair is
+not silently discarded. Implementation: `src/r6analytics/decoder/match_feedback.py`.
+
 ## 6. Clock model (verified)
 
 * `timeInSeconds` is the **current phase countdown**: prep-phase events carry small values
