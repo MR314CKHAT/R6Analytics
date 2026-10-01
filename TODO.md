@@ -23,7 +23,7 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | CLI | [done] | `r6a info|capabilities|analyze|schema|validate` |
 | Docs (spec/arch/data/roles/limits) | [done] | `docs/*.md` |
 | **Own adapter replacing the oracle** | **[open]** | analysis still uses `ingest/reference_adapter.py` (`kind: oracle`) |
-| Own roster decoder (players[]) | **[open]** | layout reverse-engineering in `tools/dev/probe_*` |
+| Own roster decoder (players[]) | **[wip]** | username 270/270 + initial operator 250/250 (`decoder/players.py`); profileID/spawn/nested table open |
 | Own scoreboard decoder (stats[]) | **[open]** | `scoreboard_*` patterns measured, layout not mapped |
 | Own defuser decoder (plant/defuse + attribution) | **[open]** | `defuser_timer` pattern measured; reference attribution unreliable |
 | Publishable path redaction | **[wip]** | absolute `.rec` paths leak into default output |

@@ -216,3 +216,54 @@ byte offsets of both key and value, and a test re-reads those offsets from the f
 to prove they are real.
 
 
+
+## 10. Stage S3 - own roster decoding (partial, verified)
+
+Field framing is uniform across the payload: ``0x22 [4-byte field hash] [u8 length] [value]``.
+A record is a run of such fields, terminated by a non-``0x22`` tag (``0x1a``/``0x23``/``0x2f``),
+i.e. a protobuf-like nested structure.
+
+### 10.1 player_record -> username + initial operator
+
+| Offset in record | Field hash | Type | Meaning | Verified |
+|---|---|---|---|---|
+| +0 | `07 94 9B DC` | string | **username** | 270/270 |
+| +... | `A2 BD F5 7A` | u64 | operator id minus a small delta (not the id itself) | observed |
+| +... | `A9 26 0B E4` | u64 | **operator id at record time** | 250/250 non-swap |
+
+`A9 26 0B E4` is the SAME bytes as the `atk_op_swap` scan pattern - which is why
+that pattern reported 10 hits/round but 0 swap events: it matches the operator field
+inside every player record, not a swap. Pattern hits are NOT events.
+
+**Operator semantics (measured on R02 sky):** the field is the operator *at record
+time*. For players with no OperatorSwap it equals the oracle-reported (final)
+operator exactly (250/250). For swap players it is usually the pre-swap pick, but a
+same-operator swap can leave it equal to the final one, so equality there is not
+asserted. The *effective* operator = initial + swap events (swap decoding is S3-later).
+
+Decoder: `decoder/players.py` (`decode_player_records`). Gate:
+`tests/test_players.py` (username 270/270; operator == final on every non-swap player).
+
+### 10.2 header roster (repeated keys)
+
+`playerid / playername / team / heroname / alliance / roleimage / rolename /
+roleportrait` each appear **10x** in the header (`RecContainer.props_all`). When the
+header `playername` matches the payload username, `team` is correct 202/202. BUT the
+join key is unreliable: **68/270 (25%)** header names do not appear in the payload
+roster (player renames between header capture and payload capture). Do NOT join
+header to payload by username; a stable per-player join key is still to be found.
+
+### 10.3 nested player table (located, NOT parsed)
+
+`profileID` GUIDs are stored as **ASCII** (e.g. `8488afd8-cb5d-...`) and the numeric
+player ids as **LE-u64** in a nested table region separate from `player_record`.
+Framing is protobuf-like (tags `0x22/0x23/0x1a`, sub-fields with the 4-byte hash).
+Parsing this table (profileID, numeric id, spawn, team) requires a proper nested
+decoder and is the next S3 step. Until then these fields stay oracle-only.
+
+### 10.4 open for the full own adapter
+
+1. Nested player-table parse -> profileID, numeric id, spawn, team.
+2. Reliable header<->payload join key (not username).
+3. Operator-swap event decode -> effective (final) operator.
+4. Scoreboard (`stats[]`) decode.

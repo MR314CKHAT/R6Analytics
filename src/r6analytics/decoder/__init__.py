@@ -21,6 +21,7 @@ from .match_feedback import (
     decode_time_records,
     kill_records_as_payload,
 )
+from .players import PlayerRecord, decode_player_records
 
 __all__ = [
     "DecoderUnavailableError",
@@ -37,5 +38,7 @@ __all__ = [
     "decode_kill_records",
     "decode_time_records",
     "kill_records_as_payload",
+    "PlayerRecord",
+    "decode_player_records",
     "load",
 ]
