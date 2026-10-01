@@ -69,6 +69,26 @@ def _redact_player_ids(obj: Any, aliases: dict[str, str]) -> Any:
     return obj
 
 
+def _redact_paths(obj: Any) -> Any:
+    """Strip host-specific directories from every provenance ``source.path``.
+
+    Published documents must not leak local filesystem layout (user dir, match
+    folder, recording date). Traceability is preserved: match_id + round_number
+    + event id already resolve the round, and we keep the ``.rec`` basename so a
+    local operator can still locate the file by name. Applied only when player
+    ids are redacted (the publishable default); internal runs keep full paths.
+    """
+    if isinstance(obj, dict):
+        return {
+            key: (value.replace("\\", "/").rsplit("/", 1)[-1]
+                  if key == "path" and isinstance(value, str) else _redact_paths(value))
+            for key, value in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_redact_paths(v) for v in obj]
+    return obj
+
+
 def _round_dict(
     analysis: MatchAnalysis,
     include_player_ids: bool,
@@ -204,6 +224,7 @@ def to_document(
     else:
         # Redact the WHOLE document (quality details can embed usernames too).
         document = _redact_player_ids(document, _alias_map(analysis))
+        document = _redact_paths(document)
 
     return document
 

@@ -117,6 +117,35 @@ def test_document_hides_player_ids_by_default(analysis) -> None:
     assert with_ids.get("players")
 
 
+def _paths_in(obj) -> list:
+    found = []
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if key == "path" and isinstance(value, str):
+                found.append(value)
+            else:
+                found += _paths_in(value)
+    elif isinstance(obj, list):
+        for item in obj:
+            found += _paths_in(item)
+    return found
+
+
+def test_document_redacts_local_paths_by_default(analysis) -> None:
+    """Publishable output must not leak the local filesystem layout."""
+    paths = _paths_in(to_document(analysis))
+    assert paths, "events must keep a provenance path"
+    for value in paths:
+        assert "/" not in value and "\\" not in value, f"directory leaked: {value}"
+        assert ":" not in value, f"drive letter leaked: {value}"
+        assert value.endswith(".rec"), f"path basename must stay a .rec name: {value}"
+
+    internal = _paths_in(to_document(analysis, include_player_ids=True))
+    assert any("/" in v or "\\" in v for v in internal), (
+        "internal mode keeps the full path for the local operator"
+    )
+
+
 def test_document_embeds_provenance(analysis) -> None:
     document = to_document(analysis)
     prov = document["provenance"]
