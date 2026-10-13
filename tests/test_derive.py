@@ -72,7 +72,15 @@ def make_round(
     return outcome, quality
 
 
-def kill_event(seq: int, killer: str, victim: str, clock: float, phase: ClockPhase) -> NormalizedEvent:
+def kill_event(
+    seq: int,
+    killer: str,
+    victim: str,
+    clock: float,
+    phase: ClockPhase,
+    killer_room: str | None = None,
+    victim_room: str | None = None,
+) -> NormalizedEvent:
     """Synthetic KILL event with the real mapping: player_id=killer, related=victim."""
     return NormalizedEvent(
         event_id=f"syn:R01:kill#{seq:04d}",
@@ -87,7 +95,13 @@ def kill_event(seq: int, killer: str, victim: str, clock: float, phase: ClockPha
         phase=phase,
         player_id=killer,
         related_player_ids=(victim,),
-        value={"killer_username": killer, "victim_username": victim, "headshot": False},
+        value={
+            "killer_username": killer,
+            "victim_username": victim,
+            "headshot": False,
+            "killer_room": killer_room,
+            "victim_room": victim_room,
+        },
     )
 
 
@@ -116,12 +130,44 @@ def test_trade_absent_outside_window() -> None:
     atk0 = round_info.players[5].player_id
     def0 = round_info.players[0].player_id
     atk1 = round_info.players[6].player_id
-    # window is 8 s; 10 s later must NOT count
+    # window is 5 s (owner's rule); 6 s later must NOT count
     events = (
         kill_event(0, def0, atk0, 120.0, ClockPhase.ACTION),
-        kill_event(1, atk1, def0, 110.0, ClockPhase.ACTION),
+        kill_event(1, atk1, def0, 114.0, ClockPhase.ACTION),
     )
     assert derive_trades(round_info, events, CFG.trade) == []
+
+
+def _trade_rooms(trader_room: str):
+    round_info, _ = make_round()
+    atk0 = round_info.players[5].player_id
+    def0 = round_info.players[0].player_id
+    atk1 = round_info.players[6].player_id
+    events = (
+        kill_event(0, def0, atk0, 120.0, ClockPhase.ACTION, "2F Hallway", "2F Office"),
+        kill_event(1, atk1, def0, 117.0, ClockPhase.ACTION, trader_room, "2F Hallway"),
+    )
+    return round_info, events
+
+
+def test_trade_reports_room_proximity() -> None:
+    round_info, events = _trade_rooms("2F Office")  # C stands where A died
+    (trade,) = derive_trades(round_info, events, CFG.trade)
+    assert trade.value["proximity"] == "same_room"
+    assert trade.value["original_victim"] == round_info.players[5].player_id
+    round_info, events = _trade_rooms("1F Lobby")
+    (trade,) = derive_trades(round_info, events, CFG.trade)
+    assert trade.value["proximity"] == "other_room"
+
+
+def test_require_same_room_drops_distant_trades() -> None:
+    import dataclasses
+
+    strict = dataclasses.replace(CFG.trade, require_same_room=True)
+    round_info, events = _trade_rooms("1F Lobby")
+    assert derive_trades(round_info, events, strict) == []
+    round_info, events = _trade_rooms("2F Hallway")  # C in B's room
+    assert len(derive_trades(round_info, events, strict)) == 1
 
 
 def test_trade_requires_revenge_on_original_killer() -> None:

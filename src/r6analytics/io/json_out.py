@@ -209,7 +209,7 @@ def to_document(
             "Role assignments marked provisional rest on the operator prior only.",
             "Round outcomes come from the score delta, never from the payload's won flag.",
             "findings[] are interpretations; events[] and metrics[] stay factual.",
-            "derived_facts[] name their rule and thresholds; the trade window is UNVALIDATED.",
+            "derived_facts[] name their rule and thresholds; trades follow the owner's rule (5 s window, room proximity), UNVALIDATED.",
             "rooms[] are HUD room labels per player (not coordinates), cut at each death.",
             "health[] sums each player's own health component; the damage source is not decoded.",
         ],

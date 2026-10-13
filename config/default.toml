@@ -46,13 +46,19 @@ round_end_clock_seconds = 0
 defuse_clock_seconds = 45
 
 [trade]
-# why: interpretation layer, not a fact. r6-dissect hardcodes 3 s inside the parser;
-#      a community analyzer uses 8 s. We keep our own value, configurable, and always
-#      report it alongside the derived fact. UNVALIDATED against human labels.
-window_seconds = 8.0
+# why: the project owner's trade rule (2026-10-14): player A is killed by enemy B,
+#      teammate C then kills B within this window ("e.g. 5 seconds"). Interpretation
+#      layer, not a fact; the replay clock has 1 s resolution. Still UNVALIDATED
+#      against hand-labelled rounds. (r6-dissect hardcodes 3 s, a community tool 8 s.)
+window_seconds = 5.0
 require_same_round = true
 # why: a trade normally happens between two players; wider swings are lurk scenarios.
 max_trade_chain_length = 2
+# why: the owner's OPTIONAL 4th condition - "C was near A or A's fight position".
+#      Measured on room level only (Y10S1 room labels): C's room at the trade kill is
+#      A's death room or B's room at the first kill. false = proximity is reported
+#      with every trade but not required; Y11S3 has no rooms -> "unknown".
+require_same_room = false
 
 [breach]
 # why: plants exist in only 6 of 27 corpus rounds (22%); below this coverage a

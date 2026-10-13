@@ -29,7 +29,8 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | Own site decoder | [done] | 27/27 identical (`decoder/site.py`) |
 | Publishable path redaction | [done] | basename-only paths, no usernames/ids in prose (`tests/test_analysis_e2e.py::test_document_redacts_local_paths_by_default`) |
 | Post-plant clock phase | [done] | 45 s defuser countdown, monotonic elapsed axis (`tests/test_timeline.py`) |
-| `kill_trade` window validation | **[open]** | needs hand-labelled trades (JSONL seam exists); the 8 s default stays UNVALIDATED |
+| Trades by the owner's rule | [done] | A killed by B, teammate C kills B within 5 s; room proximity reported (Y10S1: 15 trades, 11 same room); `require_same_room` switch (`derive/trade.py`) |
+| `kill_trade` window validation | **[open]** | needs hand-labelled trades (JSONL seam exists); the 5 s window stays UNVALIDATED |
 | Room-level player locations | [done] | 270/270 room paths, 199/199 kill rooms, 8/8 plant/disable in site rooms (`decoder/rooms.py`, `r6a rooms`, `tests/test_own_adapter.py`) |
 | Coordinate decoding (FC-UPDATE) | **[open]** | research spike S6b; first probe in REPLAY_FORMAT 12.1 |
 | Health: damage taken, heals, DBNO, deaths without killer | [done] | health state "dead" == feed deaths 270/270 (Y10S1), 1463/1464 (Y11S3) (`decoder/health.py`, `tests/test_health_and_y11.py`) |

@@ -36,6 +36,7 @@ class TradeConfig:
     window_seconds: float
     require_same_round: bool
     max_trade_chain_length: int
+    require_same_room: bool = False
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class Config:
             "trade.window_seconds": self.trade.window_seconds,
             "trade.require_same_round": self.trade.require_same_round,
             "trade.max_trade_chain_length": self.trade.max_trade_chain_length,
+            "trade.require_same_room": self.trade.require_same_room,
             "breach.min_round_coverage_for_rate": self.breach.min_round_coverage_for_rate,
             "breach.effective_breach_requires_team_use": (
                 self.breach.effective_breach_requires_team_use

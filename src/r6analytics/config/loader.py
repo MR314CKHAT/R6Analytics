@@ -63,6 +63,7 @@ def load_config(path: str | Path | None = None) -> Config:
             window_seconds=float(trade["window_seconds"]),
             require_same_round=bool(trade["require_same_round"]),
             max_trade_chain_length=int(trade["max_trade_chain_length"]),
+            require_same_room=bool(trade.get("require_same_room", False)),
         ),
         breach=BreachConfig(
             min_round_coverage_for_rate=float(breach["min_round_coverage_for_rate"]),
