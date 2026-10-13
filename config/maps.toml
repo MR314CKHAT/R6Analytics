@@ -14,7 +14,7 @@
 #                      by the reference parser (same map, new season id)
 #   site_labels      - identified from its site/spawn labels; no parser could
 #                      name it (the oracle cannot read Y11S3) - review if unsure
-# World ids whose map could not be named are listed at the bottom, unnamed.
+#   owner            - named by the project owner from its site/spawn labels
 #
 # Site labels list the two rooms in either order; they are compared as sets.
 # Region/geometry modelling stays UNIMPLEMENTED until coordinates are decoded
@@ -153,13 +153,43 @@ sites = [
 ]
 spawns = ["East Vehicle Entrance", "Valley", "West Vehicle Exit"]
 
-# --- seen, but not named (no parser names them; labels are recorded) ----------
-# 398899676157 (57 rounds, Y11S3): sites "2F Bathroom, 2F Commander's Office",
-#   "1F Waiting Room, 1F Cafeteria", "2F Dormitory, 2F Games Room";
-#   spawns Parking, Main Gate, Garden, Stable
-# 419965653950 (10 rounds, Y11S3): sites "2F Cigar Room, 2F Pool",
-#   "B CCTV, B Vault Checkpoint", "1F Blackjack, 1F Poker", "1F Bar, 1F Betting";
-#   spawns Poolside, Helipad, Garden Ruins, Low Spawn
-# 418119057546 (31 rounds, Y11S3): sites "2F Command Center, 2F Servers",
-#   "B Assembly, B Tank", "1F Storage, 1F Control Room", "1F Kitchen, 1F Cafeteria";
-#   spawns Helipad, Generator, Park
+[[map]]
+id = "fortress"
+payload_name = "Fortress"
+world_ids = [398899676157]
+name_source = "owner"
+rounds_seen = 57
+sites = [
+  "2F Bathroom, 2F Commander's Office",
+  "1F Waiting Room, 1F Cafeteria",
+  "2F Dormitory, 2F Games Room",
+]
+spawns = ["Parking", "Main Gate", "Garden", "Stable"]
+
+[[map]]
+id = "calypso_casino"
+payload_name = "CalypsoCasino"
+world_ids = [419965653950]
+name_source = "owner"
+rounds_seen = 10
+sites = [
+  "2F Cigar Room, 2F Pool",
+  "B CCTV, B Vault Checkpoint",
+  "1F Blackjack, 1F Poker",
+  "1F Bar, 1F Betting",
+]
+spawns = ["Poolside", "Helipad", "Garden Ruins", "Low Spawn"]
+
+[[map]]
+id = "nighthaven_labs"
+payload_name = "NighthavenLabs"
+world_ids = [418119057546]
+name_source = "owner"
+rounds_seen = 31
+sites = [
+  "2F Command Center, 2F Servers",
+  "B Assembly, B Tank",
+  "1F Storage, 1F Control Room",
+  "1F Kitchen, 1F Cafeteria",
+]
+spawns = ["Helipad", "Generator", "Park"]
