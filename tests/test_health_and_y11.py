@@ -174,3 +174,38 @@ def test_live_folder_decodes_with_consistent_deaths_and_operators(live_rounds) -
     # reconnects can leave a death outside the feed (1/216 measured): allow a little
     assert consistent >= rounds - max(1, rounds // 20)
     assert operators > 0
+
+
+# --- utility: reinforcement pool + gadget counters ---------------------------------
+
+
+def test_reinforcement_pool_and_gadget_counts_synthetic() -> None:
+    from r6analytics.decoder.utility import decode_gadget_counts, decode_reinforcement_pool
+
+    team = ent(0x90)
+    player, interaction, slot = ent(0x30), ent(0x80), ent(0x81)
+    payload = (
+        efield(team, "67de20f8", i32(10))
+        + efield(team, "67de20f8", i32(9))
+        + link(player, "e8d1e539", interaction, "579fb57b")
+        + link(interaction, "4cd6a0c7", slot, "9f44690a")
+        + efield(slot, "14d1bd4f", i32(4))
+        + efield(slot, "14d1bd4f", i32(3))
+    )
+    assert [p.remaining for p in decode_reinforcement_pool(payload)] == [10, 9]
+    counts = decode_gadget_counts(payload, frozenset({entity_id(0x30)}))
+    assert [(c.slot, c.remaining) for c in counts] == [("operator_gadget", 4), ("operator_gadget", 3)]
+
+
+@pytest.mark.real_replay
+def test_reinforcement_pool_starts_at_ten_and_gadgets_are_used_alive(own_rounds) -> None:
+    uses = 0
+    for raw in own_rounds.values():
+        payload = raw.payload
+        pool = payload["reinforcements"]
+        assert pool["start"] == 10, raw.filename
+        assert 0 <= pool["used"] <= 10, raw.filename
+        for event in payload["gadgetEvents"]:
+            uses += 1
+            assert event["used"] > 0 and event["remaining"] >= 0
+    assert uses > 0

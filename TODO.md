@@ -34,8 +34,9 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | Coordinate decoding (FC-UPDATE) | **[open]** | research spike S6b; first probe in REPLAY_FORMAT 12.1 |
 | Health: damage taken, heals, DBNO, deaths without killer | [done] | health state "dead" == feed deaths 270/270 (Y10S1), 1463/1464 (Y11S3) (`decoder/health.py`, `tests/test_health_and_y11.py`) |
 | Newer build Y11S3_Alpha04 | [done] | header, map ids, swaps, reconnects, killerless deaths (REPLAY_FORMAT 13); rooms unavailable on Y11S3 |
-| Gadgets / utility usage | **[open]** | next research item |
-| Wall destruction | **[open]** | next research item |
+| Reinforcements per round (team) | [done] | pool starts at 10 in 27/27 + 36/36 rounds (`decoder/utility.py`) |
+| Gadget usage per player | [wip] | counts decoded (partial): type not decoded, Solis/Iana/Amaru missed |
+| Wall destruction | **[open]** | no instrument found yet |
 | Damage source (who hit whom) | **[open]** | not in the health component |
 
 ## Beyond milestone 1

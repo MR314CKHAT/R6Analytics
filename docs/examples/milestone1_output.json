@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-10-13T22:21:47+00:00",
+  "generated_at": "2026-10-13T22:48:00+00:00",
   "provenance": {
     "parser": {
       "name": "r6analytics-decoder",
@@ -60,6 +60,10 @@
           "status": "unavailable",
           "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
         },
+        "gadget_usage": {
+          "status": "partial",
+          "note": "Per-player gadget slot counts (operator gadget, secondary gadget, drones); a decrease = one use. Gadget TYPE not decoded and some operators count elsewhere (Solis, Iana, Amaru). Uses after death: 0/488 (Y10S1), 1/785 (Y11S3 sample)."
+        },
         "hit_events": {
           "status": "unavailable",
           "note": "Bullet hits/misses are not decoded."
@@ -96,6 +100,10 @@
           "status": "unavailable",
           "note": "No coordinate is exposed (room labels are, see room_locations). 119886 FC-UPDATE packets per round prove the data exists in the payload, but decoding it is a separate research stage."
         },
+        "reinforcements": {
+          "status": "verified",
+          "note": "Team reinforcement pool (defending team entity, field 67DE20F8): written 10 at round start in every measured round (27/27 Y10S1, 36/36 Y11S3 sample), counts down per reinforcement. Team level only - the reinforcer is not attributed."
+        },
         "room_locations": {
           "status": "verified",
           "note": "Room label per player over the round (the HUD location), from each player's location entity: 270/270 players; 8/8 plant/disable actors in a site room; labels end at the kill-feed death."
@@ -126,7 +134,7 @@
         },
         "utility_events": {
           "status": "unavailable",
-          "note": "No gadget deployment, reinforcement or breach-tool event is exposed."
+          "note": "Breach/utility EFFECTS (wall opened, gadget hit) are not decoded; see reinforcements and gadget_usage for what is."
         },
         "wall_destruction": {
           "status": "unavailable",
@@ -2624,7 +2632,57 @@
           "revives": 0,
           "died": true
         }
-      ]
+      ],
+      "utility": {
+        "reinforcements_used": 9,
+        "reinforcement_clocks": [
+          {
+            "clock_seconds_remaining": 39,
+            "phase": "preparation",
+            "remaining": 9
+          },
+          {
+            "clock_seconds_remaining": 34,
+            "phase": "preparation",
+            "remaining": 8
+          },
+          {
+            "clock_seconds_remaining": 34,
+            "phase": "preparation",
+            "remaining": 7
+          },
+          {
+            "clock_seconds_remaining": 25,
+            "phase": "preparation",
+            "remaining": 6
+          },
+          {
+            "clock_seconds_remaining": 24,
+            "phase": "preparation",
+            "remaining": 5
+          },
+          {
+            "clock_seconds_remaining": 11,
+            "phase": "preparation",
+            "remaining": 4
+          },
+          {
+            "clock_seconds_remaining": 5,
+            "phase": "preparation",
+            "remaining": 3
+          },
+          {
+            "clock_seconds_remaining": 95,
+            "phase": "action",
+            "remaining": 2
+          },
+          {
+            "clock_seconds_remaining": 87,
+            "phase": "action",
+            "remaining": 1
+          }
+        ]
+      }
     },
     {
       "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R01",
@@ -4518,7 +4576,57 @@
           "revives": 0,
           "died": true
         }
-      ]
+      ],
+      "utility": {
+        "reinforcements_used": 9,
+        "reinforcement_clocks": [
+          {
+            "clock_seconds_remaining": 41,
+            "phase": "preparation",
+            "remaining": 9
+          },
+          {
+            "clock_seconds_remaining": 40,
+            "phase": "preparation",
+            "remaining": 8
+          },
+          {
+            "clock_seconds_remaining": 38,
+            "phase": "preparation",
+            "remaining": 7
+          },
+          {
+            "clock_seconds_remaining": 37,
+            "phase": "preparation",
+            "remaining": 6
+          },
+          {
+            "clock_seconds_remaining": 36,
+            "phase": "preparation",
+            "remaining": 5
+          },
+          {
+            "clock_seconds_remaining": 32,
+            "phase": "preparation",
+            "remaining": 4
+          },
+          {
+            "clock_seconds_remaining": 29,
+            "phase": "preparation",
+            "remaining": 3
+          },
+          {
+            "clock_seconds_remaining": 25,
+            "phase": "preparation",
+            "remaining": 2
+          },
+          {
+            "clock_seconds_remaining": 24,
+            "phase": "preparation",
+            "remaining": 1
+          }
+        ]
+      }
     },
     {
       "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
@@ -6687,7 +6795,72 @@
           "revives": 0,
           "died": true
         }
-      ]
+      ],
+      "utility": {
+        "reinforcements_used": 10,
+        "reinforcement_clocks": [
+          {
+            "clock_seconds_remaining": 41,
+            "phase": "preparation",
+            "remaining": 9
+          },
+          {
+            "clock_seconds_remaining": 29,
+            "phase": "preparation",
+            "remaining": 8
+          },
+          {
+            "clock_seconds_remaining": 22,
+            "phase": "preparation",
+            "remaining": 7
+          },
+          {
+            "clock_seconds_remaining": 20,
+            "phase": "preparation",
+            "remaining": 6
+          },
+          {
+            "clock_seconds_remaining": 17,
+            "phase": "preparation",
+            "remaining": 5
+          },
+          {
+            "clock_seconds_remaining": 16,
+            "phase": "preparation",
+            "remaining": 6
+          },
+          {
+            "clock_seconds_remaining": 14,
+            "phase": "preparation",
+            "remaining": 5
+          },
+          {
+            "clock_seconds_remaining": 12,
+            "phase": "preparation",
+            "remaining": 4
+          },
+          {
+            "clock_seconds_remaining": 9,
+            "phase": "preparation",
+            "remaining": 3
+          },
+          {
+            "clock_seconds_remaining": 6,
+            "phase": "preparation",
+            "remaining": 2
+          },
+          {
+            "clock_seconds_remaining": 152,
+            "phase": "action",
+            "remaining": 1
+          },
+          {
+            "clock_seconds_remaining": 126,
+            "phase": "action",
+            "remaining": 0
+          }
+        ]
+      }
     },
     {
       "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
@@ -8945,7 +9118,52 @@
           "revives": 0,
           "died": true
         }
-      ]
+      ],
+      "utility": {
+        "reinforcements_used": 8,
+        "reinforcement_clocks": [
+          {
+            "clock_seconds_remaining": 39,
+            "phase": "preparation",
+            "remaining": 9
+          },
+          {
+            "clock_seconds_remaining": 34,
+            "phase": "preparation",
+            "remaining": 8
+          },
+          {
+            "clock_seconds_remaining": 31,
+            "phase": "preparation",
+            "remaining": 7
+          },
+          {
+            "clock_seconds_remaining": 29,
+            "phase": "preparation",
+            "remaining": 6
+          },
+          {
+            "clock_seconds_remaining": 25,
+            "phase": "preparation",
+            "remaining": 5
+          },
+          {
+            "clock_seconds_remaining": 18,
+            "phase": "preparation",
+            "remaining": 4
+          },
+          {
+            "clock_seconds_remaining": 14,
+            "phase": "preparation",
+            "remaining": 3
+          },
+          {
+            "clock_seconds_remaining": 176,
+            "phase": "action",
+            "remaining": 2
+          }
+        ]
+      }
     }
   ],
   "findings": [

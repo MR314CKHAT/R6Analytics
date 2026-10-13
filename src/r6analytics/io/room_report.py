@@ -75,6 +75,18 @@ def render_round(payload: dict[str, Any]) -> list[str]:
                 if line:
                     lines.append(f"        {title:10s} {line}")
 
+    pool = payload.get("reinforcements") or {}
+    if pool.get("start") is not None:
+        lines.append(f"  REINFORCEMENTS: {pool.get('used')} of {pool.get('start')} used (defending team)")
+    gadgets = payload.get("gadgetEvents") or []
+    if gadgets:
+        lines.append("  GADGET USES (experimental: counts only, gadget type not decoded)")
+        for g in gadgets:
+            lines.append(
+                f"    {g['time']}  {g['username']} {g['slot'].replace('_', ' ')} "
+                f"(-{g['used']}, {g['remaining']} left) [{g.get('room') or '?'}]"
+            )
+
     events = [
         u for u in payload.get("matchFeedback") or []
         if u.get("type", {}).get("name") != "OperatorSwap"

@@ -23,6 +23,9 @@ diverging (docs/REPLAY_FORMAT.md section 12):
   down and death from the players' health components, with hp before/after;
   ``Downed`` / ``Revived`` / ``Death`` (death without a killer) join the match
   feedback.
+* ``reinforcements`` (team level: remaining pool over time) and ``gadgetEvents``
+  (per player: operator gadget / secondary gadget / drone count decreases) - the
+  latter is capability ``gadget_usage`` = partial (type not decoded).
 * ``playerRooms`` (not in the oracle schema) is every player's room-by-room path
   with clock and phase, cut at the player's death; kill and defuser entries carry
   the rooms of the players involved (``killerRoom`` / ``targetRoom`` / ``room``).
@@ -56,6 +59,7 @@ from ..decoder.rooms import RoomSample, decode_room_samples
 from ..decoder.scanner import PatternSet, load_patterns
 from ..decoder.scoreboard import ScoreboardRow, decode_scoreboard
 from ..decoder.site import decode_site_records, site_for_defending_team
+from ..decoder.utility import decode_gadget_counts, decode_reinforcement_pool
 from .base import ParserIdentity, RawRound
 from .game_ids import GameIds, load_game_ids
 
@@ -438,6 +442,10 @@ def build_round_payload(
         "stats": stats,
         "roundEnd": clock.round_end(),
         "healthEvents": health_events,
+        "reinforcements": _reinforcements(decode_reinforcement_pool(data), clock),
+        "gadgetEvents": _gadget_events(
+            decode_gadget_counts(data, frozenset(by_entity)), clock, rooms, username_of
+        ),
         "playerRooms": [
             {
                 "username": player.get("username"),
@@ -658,4 +666,56 @@ def _health_events(
             elif snap.state == STATE_DEAD:
                 events.append({"kind": "dead", **common, "hpAfter": snap.hp, "state": state_after})
     return events, feedback
+
+
+def _reinforcements(pool: tuple[Any, ...], clock: _Clock) -> dict[str, Any]:
+    """Team reinforcement pool: each change with clock, plus the net count used."""
+    changes: list[dict[str, Any]] = []
+    previous: int | None = None
+    used = 0
+    for write in pool:
+        if previous is not None and write.remaining != previous:
+            seconds = clock.at(write.offset)
+            if seconds is not None:
+                changes.append(
+                    {
+                        "time": _clock(seconds),
+                        "timeInSeconds": seconds,
+                        "phase": clock.phase(write.offset),
+                        "remaining": write.remaining,
+                    }
+                )
+            used += previous - write.remaining
+        previous = write.remaining
+    return {"start": pool[0].remaining if pool else None, "used": used, "changes": changes}
+
+
+def _gadget_events(
+    counts: tuple[Any, ...], clock: _Clock, rooms: _Rooms, username_of: Any
+) -> list[dict[str, Any]]:
+    """A count decrease on a player's gadget slot = one use (see decoder/utility.py)."""
+    out: list[dict[str, Any]] = []
+    last: dict[tuple[int, str], int] = {}
+    for count in counts:
+        key = (count.player_entity_id, count.slot)
+        before = last.get(key)
+        last[key] = count.remaining
+        if before is None or count.remaining >= before:
+            continue
+        seconds = clock.at(count.offset)
+        if seconds is None:
+            continue
+        out.append(
+            {
+                "username": username_of(count.player_entity_id),
+                "slot": count.slot,
+                "used": before - count.remaining,
+                "remaining": count.remaining,
+                "time": _clock(seconds),
+                "timeInSeconds": seconds,
+                "phase": clock.phase(count.offset),
+                "room": rooms.at(count.player_entity_id, count.offset),
+            }
+        )
+    return out
 

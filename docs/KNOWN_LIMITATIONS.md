@@ -10,7 +10,7 @@ build Y10S1_Alpha02 (CodeVersion 9000883).
 |---|---|
 | `positions` | no **coordinates**: 119,886 FC-UPDATE packets per round are present but not decoded — research stage (spatial seam: `derive/spatial.py`). Room-level location IS available (`room_locations`, below) |
 | `movement_rotation` | quaternion data not decoded |
-| `utility_events` | no gadget deployment/reinforcement/breach-tool events exposed |
+| `utility_events` | gadget/breach EFFECTS are not decoded (what a gadget hit, whether a wall opened). Reinforcement counts and gadget-use counts ARE decoded, see below |
 | `wall_destruction` | destruction events not decoded → a breach cannot be observed directly |
 | `hit_events` | bullet hits/misses not decoded |
 | `aim_direction` | aim/bone data not decoded |
@@ -39,6 +39,16 @@ decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
   and with which weapon or gadget, is not decoded.
 * A player who reconnects mid-round (Y11S3) can die without a kill-feed entry
   (1/1464 deaths measured).
+
+## Utility (`reinforcements` = verified, `gadget_usage` = partial)
+
+* Reinforcements are counted per team (pool 10 → n); who reinforced is unknown.
+* Gadget uses are count decreases on a player's gadget slots. The gadget type is
+  not decoded, a few operators (Solis, Iana, Amaru) count elsewhere and are
+  missed, and a picked-up gadget (count rising) is not a use. Because of that the
+  capability is `partial`: shown in `r6a rooms` and the payload, kept out of
+  metrics and the analysis document.
+* Wall/hatch destruction is not decoded at all.
 
 ## Room locations (`room_locations` = verified, Y10S1 only)
 

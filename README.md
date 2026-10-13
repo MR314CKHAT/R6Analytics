@@ -73,6 +73,8 @@ override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
   JSON (`rounds[].rooms`).
 * **Health**: every hit taken (hp before/after), heals, downs (DBNO), revives and
   deaths without a killer - per event and summed per player (`rounds[].health`).
+* **Utility**: reinforcements used per round (team), and per-player gadget uses
+  (operator gadget, secondary gadget, drones - experimental, type not decoded).
 * **Newer game version Y11S3** (the game's own `MatchReplay` folder) is supported;
   there the replay no longer records room changes, so room paths are Y10S1-only.
 * Clock model knows the post-plant defuser countdown; outcomes come from each

@@ -52,6 +52,7 @@ class RoundAnalysis:
     derived_facts: tuple[DerivedFact, ...] = ()
     rooms: tuple[PlayerRoomPath, ...] = ()
     health: tuple[PlayerHealth, ...] = ()
+    utility: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -94,6 +95,22 @@ def _match_info(rounds: tuple[RoundInfo, ...], folder: Path) -> MatchInfo:
         team_names=tuple(t.name for t in rounds[0].teams),
         source_path=folder,
     )
+
+
+def _utility(round_info: RoundInfo, capabilities: Any) -> dict[str, Any]:
+    """Team reinforcements (verified). Gadget usage is partial and stays out."""
+    if not capabilities.status("reinforcements").allows_values:
+        return {}
+    pool = round_info.raw_payload.get("reinforcements") or {}
+    if pool.get("start") is None:
+        return {}
+    return {
+        "reinforcements_used": pool.get("used"),
+        "reinforcement_clocks": [
+            {"clock_seconds_remaining": c["timeInSeconds"], "phase": c["phase"], "remaining": c["remaining"]}
+            for c in pool.get("changes", [])
+        ],
+    }
 
 
 def analyze_match(
@@ -185,6 +202,7 @@ def analyze_match(
                 derived_facts=tuple(derived),
                 rooms=build_room_paths(round_info, event_result.events, capabilities, cfg.clock),
                 health=build_health_summaries(round_info, capabilities),
+                utility=_utility(round_info, capabilities),
             )
         )
 

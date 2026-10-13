@@ -192,6 +192,8 @@ Machine-readable: `config/parser_capabilities.toml`. "Own" is the production dec
 | Damage taken / heals (victim side, no source) | `verified` | `unavailable` | health component, 11.8 |
 | DBNO (down / revive) | `verified` | `unavailable` | 11.8 |
 | Deaths without killer | `verified` | `unavailable` | 11.9 |
+| Reinforcements (team pool) | `verified` | `unavailable` | 11.10 |
+| Gadget usage (per-player counts, type unknown) | `partial` | `unavailable` | 11.10 |
 | Positions (coordinates) / movement / spacing | `unavailable` | `unavailable` | not decoded (section 12.1) |
 | Utility, damage, DBNO, wall destruction, bullets, aim | `unavailable` | `unavailable` | not decoded |
 | `LocateObjective` / `BattlEye` / `PlayerLeave` / text messages | `unavailable` | `unavailable` | gated off for `>= Y9S1` |
@@ -462,6 +464,31 @@ A kill record whose killer field is empty (`22 D9133CBA 00`) is a death with no
 killer: suicide, fall, own gadget. Never seen on Y10S1; 46 times on Y11S3, each
 one matched by the victim's health state switching to "dead". The adapter emits
 it as a `Death` entry (the oracle vocabulary's type 1).
+
+### 11.10 Utility: reinforcements and gadget counters (`decoder/utility.py`)
+
+* **Reinforcement pool** — the defending team entity's field `67DE20F8` is written
+  with `10` at round start and counts down per reinforcement (a cancelled one gives
+  one back). Starts at 10 in 27/27 Y10S1 rounds and 36/36 sampled Y11S3 rounds;
+  7–8 reinforcements used per round on average. The reinforcer is **not**
+  attributed: interaction-start signals of several defenders overlap.
+* **Gadget counters** — the interaction component (`1b [P] E8D1E539 [I] 579FB57B`)
+  links item slots of class `9F44690A`; field `14D1BD4F` is the remaining count:
+  `4CD6A0C7` operator gadget (Kapkan 4→0, Mute 3→0, Nomad 3→2), `D890B5F7`
+  secondary gadget, `EDE5ACBC` drones (attackers). A decrease is reported as a
+  use; uses after the player's death: 0/488 (Y10S1), 1/785 (Y11S3 sample). The
+  gadget TYPE is not stored in the slot, and some operators count in other fields
+  (Solis, Iana, Amaru) → capability `gadget_usage` = partial.
+* Not found: wall/hatch destruction, gadget effects, breach completion.
+
+### 11.11 Payload layout: two sections
+
+The decompressed payload is not one chronological stream. Roughly the first 80 %
+hold the movement packets (FC-UPDATE) and entity spawn records; the last part is
+the **event section** — ticks, kill feed, defuser, rooms, health, swaps, scoreboard.
+Everything this project decodes lives in the event section, which is why clock
+attribution by "latest preceding tick" is valid. Entity spawn records sit before
+the first real tick and carry no usable time.
 
 ## 13. Build Y11S3_Alpha04 (code 9918362) — what changed
 

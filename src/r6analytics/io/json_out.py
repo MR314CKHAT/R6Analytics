@@ -126,6 +126,7 @@ def _round_dict(
             "metrics": [m.to_dict() for m in round_analysis.metrics],
             "rooms": [r.to_dict() for r in round_analysis.rooms],
             "health": [h.to_dict() for h in round_analysis.health],
+            "utility": round_analysis.utility,
         }
         if include_player_ids:
             entry["players"] = [
