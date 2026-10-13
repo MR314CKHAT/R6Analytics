@@ -35,6 +35,8 @@ _FEEDBACK_KIND_MAP: dict[str, EventKind] = {
     "DefuserPlantComplete": EventKind.DEFUSER_PLANT_COMPLETE,
     "DefuserDisableStart": EventKind.DEFUSER_DISABLE_START,
     "DefuserDisableComplete": EventKind.DEFUSER_DISABLE_COMPLETE,
+    "Downed": EventKind.DOWNED,
+    "Revived": EventKind.REVIVED,
 }
 
 _DEFUSER_KINDS = frozenset(
@@ -54,6 +56,8 @@ _CAPABILITY_FOR_KIND: dict[EventKind, str] = {
     EventKind.DEFUSER_PLANT_COMPLETE: "defuser_event_timing",
     EventKind.DEFUSER_DISABLE_START: "plant_start_events",
     EventKind.DEFUSER_DISABLE_COMPLETE: "defuser_event_timing",
+    EventKind.DOWNED: "dbno_events",
+    EventKind.REVIVED: "dbno_events",
     EventKind.OPERATOR_SELECTED: "roster_and_operators",
     EventKind.SPAWN_SELECTED: "spawn_points",
     EventKind.ROUND_OUTCOME: "round_winner_from_score_delta",
@@ -222,7 +226,13 @@ def build_feedback_events(
                     credited=username,
                 )
         elif kind is EventKind.DEATH:
-            value = {"victim_username": username}
+            value = {"victim_username": username, "killer": None}
+            if rooms_ok:
+                value["room"] = update.get("room")
+        elif kind in (EventKind.DOWNED, EventKind.REVIVED):
+            value = {"username": username}
+            if rooms_ok:
+                value["room"] = update.get("room")
 
         indices.append(index)
         events.append(

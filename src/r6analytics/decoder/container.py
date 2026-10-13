@@ -78,8 +78,18 @@ KNOWN_KEYS = frozenset(
         b"roleportrait",
         b"playlistcategory",
         b"id",
+        b"matchresult",
+        # Y11S3 (code 9918362) adds these; the stream then starts with "playerid"
+        b"profileid",
+        b"maxnbplayersperteam",
+        b"starttime",
+        b"endtime",
     }
 )
+
+#: A candidate stream is accepted when at most this share of its keys is unknown
+#: (a future build may add keys; a false hit has almost no known keys).
+MAX_UNKNOWN_KEY_SHARE = 0.1
 
 
 @dataclass(frozen=True)
@@ -182,7 +192,7 @@ def _try_parse_props(
         return None
     keys = strings[0::2]
     unknown = sum(1 for k, _ in keys if k not in KNOWN_KEYS)
-    if unknown > 2 or keys[0][0] not in KNOWN_KEYS:
+    if unknown > max(2, int(len(keys) * MAX_UNKNOWN_KEY_SHARE)) or keys[0][0] not in KNOWN_KEYS:
         return None
     pairs: list[tuple[bytes, int, bytes, int]] = []
     for i in range(0, len(strings) - 1, 2):

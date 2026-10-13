@@ -9,6 +9,11 @@ status block; and the one-byte headshot indicator immediately after it.
 The countdown is not stored in that record. It is the most recent preceding
 validated tick. Unknown variants and malformed/truncated records are rejected;
 a pattern hit alone never produces an event.
+
+A record whose killer field is EMPTY (``22 D9 13 3C BA 00``) is a death without a
+killer (suicide, fall, own gadget). Not seen on Y10S1; on Y11S3 every such record
+coincides with the victim's health component switching to "dead" (decoder/health.py).
+It is returned with ``killer_username = ""`` (`KillRecord.has_killer` is False).
 """
 
 from __future__ import annotations
@@ -47,6 +52,10 @@ class KillRecord:
     headshot: bool
     time_seconds: int
     tick_offset: int
+
+    @property
+    def has_killer(self) -> bool:
+        return bool(self.killer_username)
 
     @property
     def clock(self) -> str:
@@ -119,7 +128,10 @@ def _decode_kill_candidate(payload: bytes, offset: int) -> tuple[str, str, bool]
     )
     if killer_start < 0:
         return None
-    killer = _decode_framed_string(payload, killer_start, _KILLER_FIELD)
+    if payload[killer_start + len(_KILLER_FIELD) : killer_start + len(_KILLER_FIELD) + 1] == b"\x00":
+        killer = ("", killer_start + len(_KILLER_FIELD) + 1)  # death without a killer
+    else:
+        killer = _decode_framed_string(payload, killer_start, _KILLER_FIELD)
     if killer is None:
         return None
     killer_username, after_killer = killer
@@ -189,7 +201,11 @@ def decode_kill_records(
 
 
 def kill_records_as_payload(records: tuple[KillRecord, ...]) -> list[dict[str, Any]]:
-    """Return the subset of oracle-shaped ``matchFeedback`` objects we proved."""
+    """Return the subset of oracle-shaped ``matchFeedback`` objects we proved.
+
+    Deaths without a killer are not kills and are left out (the adapter emits them
+    as ``Death`` entries).
+    """
     return [
         {
             "type": {"id": 0, "name": "Kill"},
@@ -200,4 +216,5 @@ def kill_records_as_payload(records: tuple[KillRecord, ...]) -> list[dict[str, A
             "timeInSeconds": record.time_seconds,
         }
         for record in records
+        if record.has_killer
     ]

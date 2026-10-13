@@ -35,6 +35,7 @@ from ..model.quality import Flag, QualityReport, Severity
 from ..normalize.identity import consolidate_players
 from ..normalize.operators import OperatorKnowledge, load_operator_knowledge
 from ..normalize.primitive_events import build_events
+from ..normalize.health import PlayerHealth, build_health_summaries
 from ..normalize.rooms import PlayerRoomPath, build_room_paths
 from ..normalize.rounds import build_round_info, derive_outcomes
 from ..roles.base import RoleAssignment, RoleContext, RoleId, RoleRegistry
@@ -50,6 +51,7 @@ class RoundAnalysis:
     metrics: tuple[MetricResult, ...]
     derived_facts: tuple[DerivedFact, ...] = ()
     rooms: tuple[PlayerRoomPath, ...] = ()
+    health: tuple[PlayerHealth, ...] = ()
 
 
 @dataclass
@@ -182,6 +184,7 @@ def analyze_match(
                 metrics=tuple(metric_results),
                 derived_facts=tuple(derived),
                 rooms=build_room_paths(round_info, event_result.events, capabilities, cfg.clock),
+                health=build_health_summaries(round_info, capabilities),
             )
         )
 

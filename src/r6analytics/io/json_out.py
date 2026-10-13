@@ -125,6 +125,7 @@ def _round_dict(
             "role_assignments": [a.to_dict() for a in round_analysis.assignments],
             "metrics": [m.to_dict() for m in round_analysis.metrics],
             "rooms": [r.to_dict() for r in round_analysis.rooms],
+            "health": [h.to_dict() for h in round_analysis.health],
         }
         if include_player_ids:
             entry["players"] = [
@@ -209,6 +210,7 @@ def to_document(
             "findings[] are interpretations; events[] and metrics[] stay factual.",
             "derived_facts[] name their rule and thresholds; the trade window is UNVALIDATED.",
             "rooms[] are HUD room labels per player (not coordinates), cut at each death.",
+            "health[] sums each player's own health component; the damage source is not decoded.",
         ],
     }
 

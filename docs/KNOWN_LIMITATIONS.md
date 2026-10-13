@@ -11,8 +11,6 @@ build Y10S1_Alpha02 (CodeVersion 9000883).
 | `positions` | no **coordinates**: 119,886 FC-UPDATE packets per round are present but not decoded — research stage (spatial seam: `derive/spatial.py`). Room-level location IS available (`room_locations`, below) |
 | `movement_rotation` | quaternion data not decoded |
 | `utility_events` | no gadget deployment/reinforcement/breach-tool events exposed |
-| `damage_events` | health/damage stream not decoded |
-| `dbno_events` | DBNO state not decoded |
 | `wall_destruction` | destruction events not decoded → a breach cannot be observed directly |
 | `hit_events` | bullet hits/misses not decoded |
 | `aim_direction` | aim/bone data not decoded |
@@ -35,7 +33,17 @@ Only with the dev-time oracle (`--parser oracle`, parser rule in
 `scoreboard_stats` = partial, `team_won_flag` = unreliable. The production
 decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
 
-## Room locations (`room_locations` = verified)
+## Health (`damage_events`, `dbno_events`, `death_events` = verified)
+
+* Damage is decoded on the **victim** side only (hp before/after). Who dealt it,
+  and with which weapon or gadget, is not decoded.
+* A player who reconnects mid-round (Y11S3) can die without a kill-feed entry
+  (1/1464 deaths measured).
+
+## Room locations (`room_locations` = verified, Y10S1 only)
+
+* **Y11S3 does not record room changes any more**: the location entity is set once
+  per round. Room paths are empty there; kill/plant rooms are `null`.
 
 * A room is the game's HUD label, not a coordinate: no distance, line of sight or
   position inside a room. Two players in the same room can still be far apart.

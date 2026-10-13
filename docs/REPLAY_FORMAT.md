@@ -189,6 +189,9 @@ Machine-readable: `config/parser_capabilities.toml`. "Own" is the production dec
 | Plant/defuse **attribution** | `verified` | `unreliable` | own 19/19 side+alive; oracle always `players[0]` |
 | Plant/defuse **start** (attempts) | `verified` | `unavailable` | own: 19 attempts, 11 aborted |
 | Room locations (HUD room label per player over time) | `verified` | `unavailable` | 270/270 players, 8/8 plant/disable in site rooms (11.7) |
+| Damage taken / heals (victim side, no source) | `verified` | `unavailable` | health component, 11.8 |
+| DBNO (down / revive) | `verified` | `unavailable` | 11.8 |
+| Deaths without killer | `verified` | `unavailable` | 11.9 |
 | Positions (coordinates) / movement / spacing | `unavailable` | `unavailable` | not decoded (section 12.1) |
 | Utility, damage, DBNO, wall destruction, bullets, aim | `unavailable` | `unavailable` | not decoded |
 | `LocateObjective` / `BattlEye` / `PlayerLeave` / text messages | `unavailable` | `unavailable` | gated off for `>= Y9S1` |
@@ -429,6 +432,57 @@ the player's death), `roundEnd` (the tick before the trailing `0` end marker) an
 adds `killerRoom` / `targetRoom` to kills and `room` to defuser events.
 `normalize/rooms.py` turns this into per-player `path`, `death_room` and
 `seconds_in_room` (action + post-plant). `r6a rooms <match>` prints it as text.
+
+### 11.8 Health: damage, heals, DBNO, death (`decoder/health.py`)
+
+Each player entity owns a **health component**: `1b [P] 4154DCC4 [H] 0C98C63F`.
+It is updated with `23 [H] [hash] 04 [i32]` chains:
+
+| Hash | Field | Evidence |
+|---|---|---|
+| `252676C9` | hp | drops with every hit, 0 at death |
+| `1149A672` | max hp | 100 / 110 / 125 (speed class) |
+| `013FD2DA` | max hp + 20 | 120 / 130 / 145 (overheal cap) |
+| `E788F6A5` | state | 0 ok, 1 overhealed (hp > max, 65/66), 2 wounded (hp ≤ 20, 158/158), 3 down (DBNO), 4 dead |
+
+| Check | Y10S1 (27 rounds) | Y11S3 (216 rounds) |
+|---|---|---|
+| state "dead" == kill-feed death (or death without killer) | 270/270 players | 1463/1464 (the exception reconnected mid-round) |
+| downs (DBNO) / revives | 50 / 18 | 368 / 113 |
+| deaths without a killer (empty killer field, 11.9) | 0 | 46 |
+
+The component holds only the victim's own values: **who dealt the damage is not
+decoded**. `ingest/own_adapter.py` emits `healthEvents` (damage, heal, revive,
+down, dead with hp before/after, clock, phase and room) and `Downed` / `Revived`
+feedback entries; `normalize/health.py` sums them per player.
+
+### 11.9 Deaths without a killer
+
+A kill record whose killer field is empty (`22 D9133CBA 00`) is a death with no
+killer: suicide, fall, own gadget. Never seen on Y10S1; 46 times on Y11S3, each
+one matched by the victim's health state switching to "dead". The adapter emits
+it as a `Death` entry (the oracle vocabulary's type 1).
+
+## 13. Build Y11S3_Alpha04 (code 9918362) — what changed
+
+Measured on the game's own replay folder (Steam `MatchReplay`, Oct 2026; the folder
+rotates, so counts below are a snapshot of 216 rounds / 31 matches).
+
+| Area | Change | Handling |
+|---|---|---|
+| header | stream starts with the player groups; new keys `profileid` (per player), `maxnbplayersperteam`, `starttime`, `endtime` | known keys extended, ≤10% unknown keys tolerated |
+| map ids | every map has a new `worldid` (Skyscraper 276279025182 → 423767322185) | `config/maps.toml` `world_ids` lists; names via identical spawn labels or site labels |
+| match type | `4` appears: 20 rounds/match, no playlist, ~57 custom settings | named "Custom" from that evidence |
+| operator swap | chain `A2BDF57A, F93911F2, A9260BE4` instead of `F93911F2, A9260BE4` | swaps are read forward from every player chain |
+| player records | a player can be declared again mid-round (reconnect) with operator 0 / no entity | repeated declarations are merged, first wins |
+| room locations | the location entity is set once per round (a reference), the per-room label writes are gone | **room paths are unavailable on Y11S3** |
+| kill feed | extra field between killer and target; deaths without killer | decoder tolerant; `Death` entries |
+| reference parser | r6-dissect v0.24.0 panics (unknown operator Solid Snake) | own decoder only; checks are internal (header, health, scoreboard) |
+
+Cross-checks on Y11S3 (no oracle): decoded operator == header `rolename` for every
+player where both exist (1615/1615); health deaths == feed deaths 1463/1464;
+scoreboard deaths == feed deaths 1971/2018 rows (the rest: reconnects and rows of
+players without a header entry).
 
 ## 12. Stage S5 — the own adapter replaces the oracle
 

@@ -72,9 +72,9 @@ def load_game_ids(config_dir: str | None = None) -> GameIds:
         match_types=_int_keys(ids.get("match_type", {})),
         game_modes=_int_keys(ids.get("game_mode", {})),
         maps={
-            int(entry["world_id"]): str(entry["payload_name"])
+            int(world_id): str(entry["payload_name"])
             for entry in maps.get("map", [])
-            if "world_id" in entry
+            for world_id in entry.get("world_ids", [entry["world_id"]] if "world_id" in entry else [])
         },
         operators={
             int(entry["id"]): name

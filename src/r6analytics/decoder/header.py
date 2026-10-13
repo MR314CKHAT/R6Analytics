@@ -31,6 +31,7 @@ ALLIANCE_DEFENSE = 4
 
 _PLAYER_KEYS = (
     "playerid",
+    "profileid",  # header field since Y11S3
     "playername",
     "team",
     "heroname",

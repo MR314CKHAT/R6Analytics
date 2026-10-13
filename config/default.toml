@@ -16,6 +16,10 @@ version = 1
 # contain third-party player identifiers and are never committed (see .gitignore).
 # Override with the environment variable R6A_REPLAY_ROOT.
 replay_root = "C:/Levi/r6 games kaosx"
+# why: a second, NEWER corpus (Y11S3_Alpha04): the game's own replay folder. It is
+#      written by the game and rotates (old matches get deleted), so tests on it
+#      check invariants on a sample, never exact counts. Override: R6A_REPLAY_ROOT_LIVE.
+live_replay_root = "C:/Program Files (x86)/Steam/steamapps/common/Tom Clancy's Rainbow Six Siege/MatchReplay"
 out_dir = "out"
 
 [parser]

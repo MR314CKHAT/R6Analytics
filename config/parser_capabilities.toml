@@ -102,12 +102,16 @@ status = "unavailable"
 note = "No gadget deployment, reinforcement or breach-tool event is exposed."
 
 [capability.damage_events]
-status = "unavailable"
-note = "Health/damage stream is not decoded."
+status = "verified"
+note = "Victim side only: every hp change of each player's health component (hits, heals, revives); the state field reads 'dead' exactly at the kill-feed death for 270/270 players. Who dealt the damage is NOT decoded."
 
 [capability.dbno_events]
-status = "unavailable"
-note = "DBNO state is not decoded."
+status = "verified"
+note = "Health component state 3 = down (DBNO): 50 downs, 18 revives on Y10S1; every down ends in a revive or a death."
+
+[capability.death_events]
+status = "verified"
+note = "Deaths without a killer (empty killer field: suicide, fall, own gadget), each confirmed by the health component; kill-feed deaths stay Kill events."
 
 [capability.wall_destruction]
 status = "unavailable"
@@ -131,7 +135,6 @@ free_text_messages = "unavailable"
 objective_located = "unavailable"
 battleye_events = "unavailable"
 player_leave = "unavailable"
-death_events = "unavailable"
 
 # --- parser rules: measured weaknesses of a specific parser kind -------------
 # Applied after the version rules. The production decoder (kind "own") needs no
@@ -147,3 +150,6 @@ operator_swap = "partial"
 scoreboard_stats = "partial"
 team_won_flag = "unreliable"
 room_locations = "unavailable"
+death_events = "unavailable"
+dbno_events = "unavailable"
+damage_events = "unavailable"

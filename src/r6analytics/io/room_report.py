@@ -45,8 +45,15 @@ def render_round(payload: dict[str, Any]) -> list[str]:
     rooms_by_name = {r["username"]: r.get("rooms") or [] for r in payload.get("playerRooms") or []}
     deaths: dict[str, dict[str, Any]] = {}
     for update in payload.get("matchFeedback") or []:
-        if update.get("type", {}).get("name") == "Kill":
+        name = update.get("type", {}).get("name")
+        if name == "Kill":
             deaths.setdefault(update.get("target"), update)
+        elif name == "Death":
+            deaths.setdefault(update.get("username"), {**update, "targetRoom": update.get("room")})
+    damage: dict[str, int] = {}
+    for event in payload.get("healthEvents") or []:
+        if event.get("kind") == "damage":
+            damage[event["username"]] = damage.get(event["username"], 0) + int(event.get("amount") or 0)
 
     for side in ("Defense", "Attack"):
         lines.append(f"  {side.upper()}")
@@ -61,7 +68,8 @@ def render_round(payload: dict[str, Any]) -> list[str]:
                 if death
                 else "survived"
             )
-            lines.append(f"    {name} ({operator}) - {fate}")
+            taken = f", took {damage[name]} damage" if name in damage else ""
+            lines.append(f"    {name} ({operator}) - {fate}{taken}")
             for phase, title in _PHASE_TITLES:
                 line = _path_line(rooms_by_name.get(name, []), phase)
                 if line:
@@ -87,6 +95,9 @@ def render_round(payload: dict[str, Any]) -> list[str]:
                 "DefuserPlantComplete": "PLANTED",
                 "DefuserDisableStart": "starts disabling",
                 "DefuserDisableComplete": "DISABLED the defuser",
+                "Downed": "is DOWN (DBNO)",
+                "Revived": "was revived",
+                "Death": "died (no killer)",
             }.get(kind, kind)
             lines.append(
                 f"    {update['time']}  {update.get('username')} {label} "

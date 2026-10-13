@@ -11,11 +11,14 @@
 
 [schema]
 version = 1
-measured_on = "27 rounds / 5 matches (Y10S1_Alpha02)"
+measured_on = "Y10S1_Alpha02 (27 rounds) + Y11S3_Alpha04 (Steam MatchReplay)"
 
 [match_type]
 # header `matchtype`
 2 = "Ranked"
+# Y11S3: 20 rounds per match, no playlist category and ~57 custom game settings
+# in the header -> a custom game (named from that evidence, no parser confirms it)
+4 = "Custom"
 
 [game_mode]
 # header `gamemodeid`

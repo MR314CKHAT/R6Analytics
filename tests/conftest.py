@@ -100,3 +100,25 @@ class CachedParser:
         rounds = [r for p, r in self._rounds.items() if root in p.parents]
         rounds.sort(key=lambda r: (int(r.payload.get("roundNumber") or 0), r.filename))
         return rounds
+
+
+#: How many files of the live (rotating) Y11S3 folder the invariant tests decode.
+LIVE_SAMPLE = 24
+
+
+@pytest.fixture(scope="session")
+def live_rounds(app_config: dict):
+    """A spread sample of the newer, rotating replay folder, decoded once (own adapter)."""
+    from r6analytics.ingest.own_adapter import OwnDecoderAdapter
+
+    root = Path(
+        os.environ.get("R6A_REPLAY_ROOT_LIVE") or app_config["paths"].get("live_replay_root", "")
+    )
+    if not root.is_dir():
+        pytest.skip(f"live replay folder not available at {root}")
+    files = sorted(root.rglob("*.rec"))
+    if not files:
+        pytest.skip(f"no .rec files under {root}")
+    step = max(1, len(files) // LIVE_SAMPLE)
+    adapter = OwnDecoderAdapter()
+    return {path: adapter.parse_round(path) for path in files[::step][:LIVE_SAMPLE]}

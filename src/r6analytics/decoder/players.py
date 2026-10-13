@@ -17,7 +17,8 @@ VERIFIED on the 27-file corpus (docs/REPLAY_FORMAT.md sections 10-11):
   carries no meaning - the defender "spawn" is the round's site.
 
 Operator swaps are writes to the same operator field on a *player entity* after
-the record: ``23 [player] F9 39 11 F2 08 [u64] 22 A9 26 0B E4 08 [operator]``.
+the record, inside a ``23 [player]`` field chain (Y10S1: ``F93911F2, A9260BE4``;
+Y11S3: ``A2BDF57A, F93911F2, A9260BE4``).
 Measured: 36 swap writes; every player's initial operator with its swaps applied
 equals the header ``rolename`` (270/270), while the reference parser credits two
 of its 29 swaps to the wrong player and misses seven.
@@ -29,7 +30,7 @@ import re
 import struct
 from dataclasses import dataclass
 
-from .framing import ENTITY_SIZE, TAG_ENTITY_FIELD, TAG_LINK, find_all, u64
+from .framing import ENTITY_SIZE, TAG_ENTITY_FIELD, TAG_LINK, find_all, read_chain_through_links, u64
 from .scanner import PatternSet, load_patterns, scan_pattern
 
 _USERNAME_HASH = b"\x07\x94\x9b\xdc"
@@ -39,7 +40,6 @@ _PROFILE_FIELD = b"\x8a\x50\x9b\xd0\x24"
 _PLAYER_ID_FIELD = b"\xee\xd4\x45\xc8\x08"
 _SPAWN_CLASS = b"\xed\x2c\x64\x69"
 _SPAWN_FIELD = b"\xaf\x98\x99\xca"
-_SWAP_PREFIX_FIELD = b"\xf9\x39\x11\xf2"
 _MAX_FIELDS = 12
 #: How far before a record we look for its entity declaration (measured: 26 bytes).
 _DECLARATION_WINDOW = 64
@@ -197,33 +197,24 @@ def decode_operator_swaps(
 ) -> tuple[OperatorSwap, ...]:
     """Operator writes addressed to a known player entity, in payload order.
 
-    Record-internal operator fields are excluded structurally: inside a record the
-    field is a plain ``0x22`` continuation of the record, never preceded by an
-    entity-selecting ``0x23`` header.
+    Every ``0x23 [player]`` field chain is read forward and any operator field in
+    it is a swap. Measured chain shapes: ``F93911F2, A9260BE4`` (Y10S1) and
+    ``A2BDF57A, F93911F2, A9260BE4`` (Y11S3). Record-internal operator fields are
+    excluded structurally: the record is not a ``0x23``-headed chain.
     """
-    patterns = pattern_set or load_patterns()
+    del pattern_set  # kept for API compatibility; the chain walk needs no pattern
     out: list[OperatorSwap] = []
-    for hit in scan_pattern(payload, patterns.by_id("atk_op_swap")):
-        h = hit.offset
-        if h + 14 > len(payload) or payload[h + 5] != 8:
-            continue
-        # 23 [player] f93911f2 08 [u64] | 22 a9260be4 08 [operator]
-        tag_at = h - 22
-        if tag_at < 0 or payload[tag_at] != TAG_ENTITY_FIELD:
-            continue
-        if payload[h - 13 : h - 9] != _SWAP_PREFIX_FIELD or payload[h - 9] != 8:
-            continue
-        entity = u64(payload, tag_at + 1)
-        if entity not in player_entities:
-            continue
-        out.append(OperatorSwap(offset=h, entity_id=entity, operator_id=u64(payload, h + 6)))
-    # The same field can also be written directly: 23 [player] a9260be4 08 [op].
-    for pos in find_all(payload, _OPERATOR_HASH + b"\x08"):
-        tag_at = pos - 1 - ENTITY_SIZE
-        if tag_at < 0 or payload[tag_at] != TAG_ENTITY_FIELD:
-            continue
-        entity = u64(payload, tag_at + 1)
-        if entity in player_entities and pos + 13 <= len(payload):
-            out.append(OperatorSwap(offset=tag_at, entity_id=entity, operator_id=u64(payload, pos + 5)))
+    for entity in player_entities:
+        needle = bytes((TAG_ENTITY_FIELD,)) + entity.to_bytes(ENTITY_SIZE, "little")
+        for header in find_all(payload, needle):
+            for write in read_chain_through_links(payload, header):
+                if write.field == _OPERATOR_HASH and len(write.value) == 8:
+                    out.append(
+                        OperatorSwap(
+                            offset=write.offset,
+                            entity_id=entity,
+                            operator_id=int.from_bytes(write.value, "little"),
+                        )
+                    )
     out.sort(key=lambda swap: swap.offset)
     return tuple(out)

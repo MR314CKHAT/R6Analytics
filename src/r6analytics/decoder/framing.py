@@ -150,6 +150,41 @@ TAG_ARRAY_FIELD = 0x26
 TAG_ARRAY_LINK = 0x1E
 
 
+def read_chain_through_links(payload: bytes, header_offset: int) -> list[FieldWrite]:
+    """Like `read_chain`, but continues across ``0x1a``/``0x1e``/``0x26`` items.
+
+    Field writes (``0x22``) after a link or array item still belong to the same
+    entity; they are returned too. Stops at any other tag.
+    """
+    if payload[header_offset] != TAG_ENTITY_FIELD or header_offset + 14 > len(payload):
+        return []
+    entity = u64(payload, header_offset + 1)
+    writes: list[FieldWrite] = []
+    start, pos = header_offset, header_offset + 1 + ENTITY_SIZE
+    for _ in range(MAX_CHAIN_FIELDS * 2):
+        if pos + 5 > len(payload):
+            break
+        value_end = pos + 5 + payload[pos + 4]
+        if value_end > len(payload):
+            break
+        writes.append(FieldWrite(start, entity, payload[pos : pos + 4], payload[pos + 5 : value_end]))
+        pos = value_end
+        while pos < len(payload) and payload[pos] in (TAG_CHILD_LINK, TAG_ARRAY_LINK, TAG_ARRAY_FIELD):
+            tag = payload[pos]
+            if tag == TAG_CHILD_LINK:
+                pos += 17
+            elif tag == TAG_ARRAY_LINK:
+                pos += 21
+            elif pos + 10 <= len(payload):
+                pos += 10 + payload[pos + 9]
+            else:
+                return writes
+        if pos >= len(payload) or payload[pos] != TAG_FIELD:
+            break
+        start, pos = pos, pos + 1
+    return writes
+
+
 def iter_chain_child_links(payload: bytes, header_offset: int) -> Iterator[tuple[bytes, int, bytes]]:
     """``(field, child, class)`` of every ``0x1a`` link inside one entity chain.
 

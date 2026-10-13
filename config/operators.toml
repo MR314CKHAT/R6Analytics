@@ -16,70 +16,86 @@
 
 [schema]
 version = 1
-measured_on = "27 rounds / 270 player-round entries (Y10S1_Alpha02)"
+measured_on = "243 rounds / 2279 player-round entries (Y10S1_Alpha02 + Y11S3_Alpha04)"
 
 [measured.operators]
-Ace = { id = 104189664390, side = "attack", seen = 10 }
-Alibi = { id = 104189662071, side = "defense", seen = 4 }
-Amaru = { id = 104189663607, side = "attack", seen = 3 }
-Aruni = { id = 104189664704, side = "defense", seen = 7 }
-Ash = { id = 92270642656, side = "attack", seen = 11 }
-Azami = { id = 378305069945, side = "defense", seen = 6 }
-Bandit = { id = 92270642526, side = "defense", seen = 5 }
-Blackbeard = { id = 92270642136, side = "attack", seen = 3 }
-Brava = { id = 288200866821, side = "attack", seen = 1 }
-Buck = { id = 92270642474, side = "attack", seen = 10 }
-Capitao = { id = 92270644215, side = "attack", seen = 2 }
-Castle = { id = 92270642682, side = "defense", seen = 5 }
-Caveira = { id = 92270644241, side = "defense", seen = 2 }
-Deimos = { id = 374667787816, side = "attack", seen = 3 }
-Doc = { id = 92270644007, side = "defense", seen = 7 }
-Dokkaebi = { id = 92270644267, side = "attack", seen = 6 }
-Echo = { id = 92270642214, side = "defense", seen = 1 }
-Ela = { id = 92270644163, side = "defense", seen = 8 }
-Fenrir = { id = 288200867339, side = "defense", seen = 2 }
-Finka = { id = 104189661965, side = "attack", seen = 11 }
-Frost = { id = 92270642500, side = "defense", seen = 3 }
-Fuze = { id = 92270642032, side = "attack", seen = 5 }
-Glaz = { id = 92270642084, side = "attack", seen = 2 }
-Goyo = { id = 104189663698, side = "defense", seen = 3 }
-Hibana = { id = 92270642240, side = "attack", seen = 4 }
-Iana = { id = 104189664038, side = "attack", seen = 2 }
-IQ = { id = 92270642578, side = "attack", seen = 7 }
-Jackal = { id = 92270644345, side = "attack", seen = 1 }
-Jager = { id = 92270642604, side = "defense", seen = 2 }
-Kaid = { id = 161289666230, side = "defense", seen = 11 }
-Kali = { id = 104189663920, side = "attack", seen = 3 }
-Kapkan = { id = 92270641980, side = "defense", seen = 5 }
-Lesion = { id = 92270642266, side = "defense", seen = 6 }
-Lion = { id = 104189661861, side = "attack", seen = 4 }
-Maverick = { id = 104189662384, side = "attack", seen = 4 }
-Melusi = { id = 104189664273, side = "defense", seen = 5 }
-Mira = { id = 92270644319, side = "defense", seen = 6 }
-Montagne = { id = 92270644033, side = "attack", seen = 1 }
-Mute = { id = 92270642318, side = "defense", seen = 11 }
-Nokk = { id = 104189663024, side = "attack", seen = 1 }
-Nomad = { id = 161289666248, side = "attack", seen = 7 }
-Oryx = { id = 104189664155, side = "defense", seen = 4 }
-Osa = { id = 288200867444, side = "attack", seen = 3 }
-Pulse = { id = 92270642708, side = "defense", seen = 2 }
-Ram = { id = 395943091136, side = "attack", seen = 2 }
-Rauora = { id = 386098331923, side = "attack", seen = 1 }
-Sledge = { id = 92270642344, side = "attack", seen = 2 }
-Smoke = { id = 92270642396, side = "defense", seen = 3 }
-Solis = { id = 391752120891, side = "defense", seen = 2 }
-Striker = { id = 409899350463, side = "attack", seen = 1 }
-Tachanka = { id = 291437347686, side = "defense", seen = 2 }
-Thatcher = { id = 92270642422, side = "attack", seen = 3 }
-Thermite = { id = 92270642760, side = "attack", seen = 4 }
-Thorn = { id = 373711624351, side = "defense", seen = 6 }
-Tubarao = { id = 288200867549, side = "defense", seen = 3 }
-Twitch = { id = 92270644111, side = "attack", seen = 6 }
-Valkyrie = { id = 92270642188, side = "defense", seen = 8 }
-Vigil = { id = 92270644293, side = "defense", seen = 6 }
-Ying = { id = 92270642292, side = "attack", seen = 5 }
-Zero = { id = 291191151607, side = "attack", seen = 4 }
-Zofia = { id = 92270644189, side = "attack", seen = 3 }
+Ace = { id = 104189664390, side = "attack", seen = 57 }
+Alibi = { id = 104189662071, side = "defense", seen = 13 }
+Amaru = { id = 104189663607, side = "attack", seen = 7 }
+Aruni = { id = 104189664704, side = "defense", seen = 18 }
+Ash = { id = 92270642656, side = "attack", seen = 81 }
+Azami = { id = 378305069945, side = "defense", seen = 85 }
+Bandit = { id = 92270642526, side = "defense", seen = 66 }
+Blackbeard = { id = 92270642136, side = "attack", seen = 29 }
+Blitz = { id = 92270642539, side = "attack", seen = 23 }
+Brava = { id = 288200866821, side = "attack", seen = 11 }
+Buck = { id = 92270642474, side = "attack", seen = 38 }
+Capitao = { id = 92270644215, side = "attack", seen = 17 }
+Castle = { id = 92270642682, side = "defense", seen = 54 }
+Caveira = { id = 92270644241, side = "defense", seen = 5 }
+Clash = { id = 104189662280, side = "defense", seen = 9 }
+Deimos = { id = 374667787816, side = "attack", seen = 34 }
+Denari = { id = 374667787937, side = "defense", seen = 46 }
+Doc = { id = 92270644007, side = "defense", seen = 11 }
+Dokkaebi = { id = 92270644267, side = "attack", seen = 48 }
+Echo = { id = 92270642214, side = "defense", seen = 8 }
+Ela = { id = 92270644163, side = "defense", seen = 50 }
+Fenrir = { id = 288200867339, side = "defense", seen = 26 }
+Finka = { id = 104189661965, side = "attack", seen = 17 }
+Flores = { id = 328397386974, side = "attack", seen = 20 }
+Frost = { id = 92270642500, side = "defense", seen = 10 }
+Fuze = { id = 92270642032, side = "attack", seen = 17 }
+Glaz = { id = 92270642084, side = "attack", seen = 19 }
+Goyo = { id = 104189663698, side = "defense", seen = 44 }
+Gridlock = { id = 174977508808, side = "attack", seen = 20 }
+Grim = { id = 374667788042, side = "attack", seen = 41 }
+Hibana = { id = 92270642240, side = "attack", seen = 37 }
+Iana = { id = 104189664038, side = "attack", seen = 8 }
+IQ = { id = 92270642578, side = "attack", seen = 20 }
+Jackal = { id = 92270644345, side = "attack", seen = 8 }
+Jager = { id = 92270642604, side = "defense", seen = 34 }
+Kaid = { id = 161289666230, side = "defense", seen = 46 }
+Kali = { id = 104189663920, side = "attack", seen = 24 }
+Kapkan = { id = 92270641980, side = "defense", seen = 25 }
+Lesion = { id = 92270642266, side = "defense", seen = 37 }
+Lion = { id = 104189661861, side = "attack", seen = 25 }
+Maestro = { id = 104189662175, side = "defense", seen = 3 }
+Maverick = { id = 104189662384, side = "attack", seen = 11 }
+Melusi = { id = 104189664273, side = "defense", seen = 42 }
+Mira = { id = 92270644319, side = "defense", seen = 48 }
+Montagne = { id = 92270644033, side = "attack", seen = 9 }
+Mozzie = { id = 174977508820, side = "defense", seen = 19 }
+Mute = { id = 92270642318, side = "defense", seen = 72 }
+Nokk = { id = 104189663024, side = "attack", seen = 4 }
+Nomad = { id = 161289666248, side = "attack", seen = 59 }
+Oryx = { id = 104189664155, side = "defense", seen = 5 }
+Osa = { id = 288200867444, side = "attack", seen = 10 }
+Pulse = { id = 92270642708, side = "defense", seen = 11 }
+Ram = { id = 395943091136, side = "attack", seen = 18 }
+Rauora = { id = 386098331923, side = "attack", seen = 24 }
+Rook = { id = 92270644059, side = "defense", seen = 1 }
+Sens = { id = 384797789346, side = "attack", seen = 10 }
+Sentry = { id = 409899350403, side = "defense", seen = 34 }
+Skopos = { id = 386098331713, side = "defense", seen = 19 }
+Sledge = { id = 92270642344, side = "attack", seen = 13 }
+Smoke = { id = 92270642396, side = "defense", seen = 71 }
+"Solid Snake" = { id = 444310693746, side = "attack", seen = 44 }
+Solis = { id = 391752120891, side = "defense", seen = 58 }
+Striker = { id = 409899350463, side = "attack", seen = 31 }
+Tachanka = { id = 291437347686, side = "defense", seen = 13 }
+Thatcher = { id = 92270642422, side = "attack", seen = 35 }
+Thermite = { id = 92270642760, side = "attack", seen = 47 }
+Thorn = { id = 373711624351, side = "defense", seen = 45 }
+Thunderbird = { id = 288200867351, side = "defense", seen = 5 }
+Tubarao = { id = 288200867549, side = "defense", seen = 12 }
+Twitch = { id = 92270644111, side = "attack", seen = 83 }
+Valkyrie = { id = 92270642188, side = "defense", seen = 32 }
+Vigil = { id = 92270644293, side = "defense", seen = 28 }
+Wamai = { id = 104189663803, side = "defense", seen = 52 }
+Warden = { id = 104189662920, side = "defense", seen = 48 }
+Ying = { id = 92270642292, side = "attack", seen = 14 }
+Zero = { id = 291191151607, side = "attack", seen = 9 }
+Zofia = { id = 92270644189, side = "attack", seen = 52 }
 
 [side_conflicts]
 # Empty on purpose. The former Hibana entry ("Hibana on a defending team" in
@@ -99,9 +115,9 @@ unknown_role_candidates = false
 shield_cheese = ["Montagne", "Blackbeard", "Blitz", "Ying"]
 hard_breacher = ["Ace", "Thermite", "Hibana"]
 hard_breach_enabler = ["Maverick"]
-lurk = ["Snake", "Dokkaebi", "Twitch", "Brava"]
+lurk = ["Solid Snake", "Dokkaebi", "Twitch", "Brava"]
 execute_util = ["Grim", "Capitao", "Ying", "Recruit"]
-space_taker = ["Deimos", "Snake", "IQ", "Sledge"]
+space_taker = ["Deimos", "Solid Snake", "IQ", "Sledge"]
 extended_roamer = ["Thorn", "Kapkan", "Frost", "Lesion", "Ela", "Fenrir", "Goyo", "Aruni"]
 lurk_roamer = ["Solis", "Vigil", "Mute"]
 anchor = ["Smoke", "Warden", "Goyo"]
@@ -111,4 +127,4 @@ power_position = ["Azami", "Wamai", "Clash", "Aruni"]
 [role_hints_meta]
 hard_breach_charge_carriers_status = "unknown"
 hard_breach_charge_carriers_note = "The role model includes 'Hard Breach Charge users'. Which attackers can carry that secondary gadget is NOT in our measured data, so it is not guessed here. It becomes answerable once equipment/loadout decoding lands."
-operators_absent_from_corpus = "Blitz, Warden, Wamai, Clash, Grim, Snake, Recruit etc. have role hints but zero rounds in the measured corpus, so no side is measured for them."
+operators_absent_from_corpus = "Recruit has role hints but no round in the measured corpora, so no side is measured for it."

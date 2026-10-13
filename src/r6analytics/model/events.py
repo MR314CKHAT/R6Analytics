@@ -32,6 +32,8 @@ class EventKind(StrEnum):
     DEFUSER_PLANT_COMPLETE = "defuser_plant_complete"
     DEFUSER_DISABLE_START = "defuser_disable_start"
     DEFUSER_DISABLE_COMPLETE = "defuser_disable_complete"
+    DOWNED = "downed"  # DBNO
+    REVIVED = "revived"
     ROUND_OUTCOME = "round_outcome"
 
 
@@ -128,7 +130,6 @@ UNIMPLEMENTED_EVENT_KINDS: dict[str, str] = {
     "team_used_breach": "needs positions and line-of-sight awareness",
     "execute_started": "needs positions and utility events",
     "breach_converted_to_site_advantage": "needs positions and map control model",
-    "dbno": "DBNO state is not decoded",
     "utility_used": "gadget usage is not decoded",
     "hit_registered": "bullet hits are not decoded",
     "objective_located": "message-based feedback is dropped for CodeVersion >= Y9S1",

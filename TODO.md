@@ -32,6 +32,11 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | `kill_trade` window validation | **[open]** | needs hand-labelled trades (JSONL seam exists); the 8 s default stays UNVALIDATED |
 | Room-level player locations | [done] | 270/270 room paths, 199/199 kill rooms, 8/8 plant/disable in site rooms (`decoder/rooms.py`, `r6a rooms`, `tests/test_own_adapter.py`) |
 | Coordinate decoding (FC-UPDATE) | **[open]** | research spike S6b; first probe in REPLAY_FORMAT 12.1 |
+| Health: damage taken, heals, DBNO, deaths without killer | [done] | health state "dead" == feed deaths 270/270 (Y10S1), 1463/1464 (Y11S3) (`decoder/health.py`, `tests/test_health_and_y11.py`) |
+| Newer build Y11S3_Alpha04 | [done] | header, map ids, swaps, reconnects, killerless deaths (REPLAY_FORMAT 13); rooms unavailable on Y11S3 |
+| Gadgets / utility usage | **[open]** | next research item |
+| Wall destruction | **[open]** | next research item |
+| Damage source (who hit whom) | **[open]** | not in the health component |
 
 ## Beyond milestone 1
 

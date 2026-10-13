@@ -71,6 +71,10 @@ override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
   room labels, e.g. `2F Hallway`), the room of every kill, plant and disable, and
   time spent per room. `r6a rooms` prints it readably; `analyze` puts it in the
   JSON (`rounds[].rooms`).
+* **Health**: every hit taken (hp before/after), heals, downs (DBNO), revives and
+  deaths without a killer - per event and summed per player (`rounds[].health`).
+* **Newer game version Y11S3** (the game's own `MatchReplay` folder) is supported;
+  there the replay no longer records room changes, so room paths are Y10S1-only.
 * Clock model knows the post-plant defuser countdown; outcomes come from each
   round's own header score delta (single files work).
 * Full analysis pipeline producing validated JSON with embedded provenance.

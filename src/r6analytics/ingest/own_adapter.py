@@ -19,6 +19,10 @@ diverging (docs/REPLAY_FORMAT.md section 12):
 * ``stats[].score`` / ``assists`` come from the in-game scoreboard as per-round
   deltas (oracle: 0 for all 270 entries); cumulative values sit under
   ``stats[].scoreboard``.
+* ``healthEvents`` (not in the oracle schema): every hit taken, heal, revive,
+  down and death from the players' health components, with hp before/after;
+  ``Downed`` / ``Revived`` / ``Death`` (death without a killer) join the match
+  feedback.
 * ``playerRooms`` (not in the oracle schema) is every player's room-by-room path
   with clock and phase, cut at the player's death; kill and defuser entries carry
   the rooms of the players involved (``killerRoom`` / ``targetRoom`` / ``room``).
@@ -39,6 +43,13 @@ from ..config.models import Config
 from ..decoder.container import RecContainer, available_backend, load
 from ..decoder.defuser import DefuserAction, decode_defuser_actions
 from ..decoder.header import HeaderPlayer, decode_header
+from ..decoder.health import (
+    STATE_DEAD,
+    STATE_DOWN,
+    STATE_NAMES,
+    HealthSnapshot,
+    decode_health,
+)
 from ..decoder.match_feedback import TimeRecord, decode_kill_records, decode_time_records
 from ..decoder.players import PlayerRecord, decode_operator_swaps, decode_player_records
 from ..decoder.rooms import RoomSample, decode_room_samples
@@ -48,9 +59,12 @@ from ..decoder.site import decode_site_records, site_for_defending_team
 from .base import ParserIdentity, RawRound
 from .game_ids import GameIds, load_game_ids
 
-# Match-feedback type ids, identical to the oracle's vocabulary.
+# Match-feedback type ids, identical to the oracle's vocabulary (None = own-only).
 _FEEDBACK_IDS = {
     "Kill": 0,
+    "Death": 1,
+    "Downed": None,
+    "Revived": None,
     "DefuserPlantStart": 2,
     "DefuserPlantComplete": 3,
     "DefuserDisableStart": 4,
@@ -270,7 +284,7 @@ def build_round_payload(
     data = container.payload
     notes: list[str] = []
 
-    records = decode_player_records(data, patterns)
+    records = merge_player_records(decode_player_records(data, patterns))
     by_entity = {r.entity_id: r for r in records if r.entity_id is not None}
     by_player_id = {r.player_id: r for r in records if r.player_id is not None}
     swaps = decode_operator_swaps(data, frozenset(by_entity), patterns)
@@ -298,7 +312,7 @@ def build_round_payload(
         record = by_entity.get(entity) if entity is not None else None
         return record.username if record else None
 
-    entity_of = {r.username: r.entity_id for r in records}
+    entity_of = {r.username: r.entity_id for r in records if r.entity_id is not None}
     deaths: dict[int, int] = {}
     for kill in kills:
         victim = entity_of.get(kill.target_username)
@@ -355,6 +369,14 @@ def build_round_payload(
     # --- match feedback (payload order) ----------------------------------------
     feedback: list[tuple[int, dict[str, Any]]] = []
     for kill in kills:
+        if not kill.has_killer:  # death without a killer (suicide, fall, own gadget)
+            entry = _feedback(
+                "Death", kill.target_username, kill.time_seconds,
+                room=rooms.at(entity_of.get(kill.target_username), kill.offset),
+            )
+            if entry:
+                feedback.append((kill.offset, entry))
+            continue
         feedback.append(
             (
                 kill.offset,
@@ -383,6 +405,10 @@ def build_round_payload(
         feedback.extend(
             _defuser_feedback(action, username_of(action.owner_entity_id), clock, rooms)
         )
+    health_events, dbno = _health_events(
+        decode_health(data, frozenset(by_entity)), clock, rooms, username_of
+    )
+    feedback.extend(dbno)
     feedback.sort(key=lambda item: item[0])
 
     # --- stats -----------------------------------------------------------------
@@ -411,6 +437,7 @@ def build_round_payload(
         "matchFeedback": [entry for _, entry in feedback],
         "stats": stats,
         "roundEnd": clock.round_end(),
+        "healthEvents": health_events,
         "playerRooms": [
             {
                 "username": player.get("username"),
@@ -427,6 +454,34 @@ def build_round_payload(
         if value is None:
             notes.append(f"{label} id not in the measured name tables (config/)")
     return payload, notes
+
+
+def merge_player_records(records: tuple[PlayerRecord, ...]) -> list[PlayerRecord]:
+    """Fold repeated declarations of the same player into one record.
+
+    Measured on Y11S3: a player can be declared again mid-round (reconnect) with an
+    empty operator (0) and sometimes no entity. The first declaration wins; its
+    missing fields are filled from later ones. Y10S1 never repeats a player.
+    """
+    merged: dict[object, PlayerRecord] = {}
+    order: list[object] = []
+    for record in records:
+        key = record.player_id if record.player_id is not None else ("name", record.username)
+        first = merged.get(key)
+        if first is None:
+            merged[key] = record
+            order.append(key)
+            continue
+        merged[key] = PlayerRecord(
+            offset=first.offset,
+            username=first.username,
+            initial_operator_id=first.initial_operator_id or record.initial_operator_id or None,
+            entity_id=first.entity_id or record.entity_id,
+            profile_id=first.profile_id or record.profile_id,
+            player_id=first.player_id,
+            spawn=first.spawn or record.spawn,
+        )
+    return [merged[key] for key in order]
 
 
 def _player_entry(
@@ -536,3 +591,71 @@ def _stats(
             }
         out.append(entry)
     return out
+
+
+def _health_events(
+    snapshots: tuple[HealthSnapshot, ...],
+    clock: _Clock,
+    rooms: _Rooms,
+    username_of: Any,
+) -> tuple[list[dict[str, Any]], list[tuple[int, dict[str, Any]]]]:
+    """Hits, heals, revives, downs and deaths from health snapshots.
+
+    The first snapshot that gives a player hp is the spawn and produces no event.
+    Returns (healthEvents, DBNO feedback entries).
+    """
+    events: list[dict[str, Any]] = []
+    feedback: list[tuple[int, dict[str, Any]]] = []
+    previous: dict[int, HealthSnapshot] = {}
+    spawned: set[int] = set()
+    for snap in snapshots:
+        player = snap.player_entity_id
+        before = previous.get(player)
+        previous[player] = snap
+        if player not in spawned:
+            if snap.hp:
+                spawned.add(player)
+            continue
+        seconds = clock.at(snap.offset)
+        if seconds is None or before is None:
+            continue
+        username = username_of(player)
+        common = {
+            "username": username,
+            "time": _clock(seconds),
+            "timeInSeconds": seconds,
+            "phase": clock.phase(snap.offset),
+            "room": rooms.at(player, snap.offset),
+        }
+        state_after = STATE_NAMES.get(snap.state) if snap.state is not None else None
+        if before.hp is not None and snap.hp is not None and snap.hp != before.hp:
+            if snap.hp < before.hp:
+                kind = "damage"
+            elif before.state == STATE_DOWN and snap.state not in (STATE_DOWN, STATE_DEAD):
+                kind = "revive"
+            else:
+                kind = "heal"
+            events.append(
+                {
+                    "kind": kind,
+                    **common,
+                    "hpBefore": before.hp,
+                    "hpAfter": snap.hp,
+                    "amount": abs(snap.hp - before.hp),
+                    "state": state_after,
+                }
+            )
+        if snap.state != before.state:
+            if snap.state == STATE_DOWN:
+                events.append({"kind": "down", **common, "hpAfter": snap.hp, "state": state_after})
+                entry = _feedback("Downed", username, seconds, room=common["room"])
+                if entry:
+                    feedback.append((snap.offset, entry))
+            elif before.state == STATE_DOWN and snap.state != STATE_DEAD:
+                entry = _feedback("Revived", username, seconds, room=common["room"])
+                if entry:
+                    feedback.append((snap.offset, entry))
+            elif snap.state == STATE_DEAD:
+                events.append({"kind": "dead", **common, "hpAfter": snap.hp, "state": state_after})
+    return events, feedback
+

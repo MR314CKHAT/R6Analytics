@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-10-13T18:40:35+00:00",
+  "generated_at": "2026-10-13T22:21:47+00:00",
   "provenance": {
     "parser": {
       "name": "r6analytics-decoder",
@@ -8,7 +8,7 @@
       "kind": "own",
       "note": "own stdlib decoder (container, kill feed, roster, swaps, scoreboard, site, defuser)"
     },
-    "config_hash": "37372cff372f0a4011c33605fd69f4bfe017b5f4acb7df06066b4526aad155ff",
+    "config_hash": "43d5a6110769f2672c28e8bbee70d33dc791fb9c189c964e8aeba4fe7a1ae80e",
     "thresholds_used": {
       "clock.action_clock_seconds": 180,
       "clock.prep_clock_seconds": 45,
@@ -37,16 +37,16 @@
           "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
         },
         "damage_events": {
-          "status": "unavailable",
-          "note": "Health/damage stream is not decoded."
+          "status": "verified",
+          "note": "Victim side only: every hp change of each player's health component (hits, heals, revives); the state field reads 'dead' exactly at the kill-feed death for 270/270 players. Who dealt the damage is NOT decoded."
         },
         "dbno_events": {
-          "status": "unavailable",
-          "note": "DBNO state is not decoded."
+          "status": "verified",
+          "note": "Health component state 3 = down (DBNO): 50 downs, 18 revives on Y10S1; every down ends in a revive or a death."
         },
         "death_events": {
-          "status": "unavailable",
-          "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
+          "status": "verified",
+          "note": "Deaths without a killer (empty killer field: suicide, fall, own gadget), each confirmed by the health component; kill-feed deaths stay Kill events."
         },
         "defuser_attribution": {
           "status": "verified",
@@ -853,9 +853,9 @@
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0003",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:downed#0003",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
-          "kind": "kill",
+          "kind": "downed",
           "sequence": 23,
           "phase": "action",
           "provenance": "real_replay",
@@ -867,18 +867,12 @@
             "path": "Match-2025-06-04_00-03-19-16660-R01.rec",
             "index": 3
           },
-          "clock_seconds_remaining": 39.0,
-          "elapsed_action_seconds": 141.0,
-          "player_id": "player_3",
-          "related_player_ids": [
-            "player_9"
-          ],
+          "clock_seconds_remaining": 47.0,
+          "elapsed_action_seconds": 133.0,
+          "player_id": "player_9",
           "value": {
-            "killer_username": "player_3",
-            "victim_username": "player_9",
-            "headshot": false,
-            "killer_room": "2F Terrace",
-            "victim_room": "2F Terrace"
+            "username": "player_9",
+            "room": "2F Drums"
           }
         },
         {
@@ -896,18 +890,18 @@
             "path": "Match-2025-06-04_00-03-19-16660-R01.rec",
             "index": 4
           },
-          "clock_seconds_remaining": 22.0,
-          "elapsed_action_seconds": 158.0,
-          "player_id": "player_5",
+          "clock_seconds_remaining": 39.0,
+          "elapsed_action_seconds": 141.0,
+          "player_id": "player_3",
           "related_player_ids": [
-            "player_10"
+            "player_9"
           ],
           "value": {
-            "killer_username": "player_5",
-            "victim_username": "player_10",
-            "headshot": true,
-            "killer_room": "2F Karaoke",
-            "victim_room": "2F Hallway"
+            "killer_username": "player_3",
+            "victim_username": "player_9",
+            "headshot": false,
+            "killer_room": "2F Terrace",
+            "victim_room": "2F Terrace"
           }
         },
         {
@@ -925,6 +919,35 @@
             "path": "Match-2025-06-04_00-03-19-16660-R01.rec",
             "index": 5
           },
+          "clock_seconds_remaining": 22.0,
+          "elapsed_action_seconds": 158.0,
+          "player_id": "player_5",
+          "related_player_ids": [
+            "player_10"
+          ],
+          "value": {
+            "killer_username": "player_5",
+            "victim_username": "player_10",
+            "headshot": true,
+            "killer_room": "2F Karaoke",
+            "victim_room": "2F Hallway"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0006",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
+          "kind": "kill",
+          "sequence": 26,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[6]",
+            "path": "Match-2025-06-04_00-03-19-16660-R01.rec",
+            "index": 6
+          },
           "clock_seconds_remaining": 18.0,
           "elapsed_action_seconds": 162.0,
           "player_id": "player_5",
@@ -940,10 +963,10 @@
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:round_outcome#0026",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:round_outcome#0027",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00",
           "kind": "round_outcome",
-          "sequence": 26,
+          "sequence": 27,
           "phase": "unknown",
           "provenance": "real_replay",
           "confidence": "high",
@@ -984,7 +1007,7 @@
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0000",
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0001",
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0002",
-            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0003",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:downed#0003",
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R00:kill#0004"
           ],
           "confidence": "high",
@@ -1235,13 +1258,12 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> positions: unavailable",
           "requires": [
             "damage_events",
             "positions"
           ],
           "missing_capabilities": [
-            "damage_events",
             "positions"
           ],
           "thresholds_used": {
@@ -2500,6 +2522,108 @@
             "EXT East Garden": 15.0
           }
         }
+      ],
+      "health": [
+        {
+          "player_id": "player_1",
+          "side": "defense",
+          "damage_taken": 80,
+          "hits_taken": 2,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_2",
+          "side": "defense",
+          "damage_taken": 100,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_3",
+          "side": "defense",
+          "damage_taken": 33,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_4",
+          "side": "defense",
+          "damage_taken": 40,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_5",
+          "side": "defense",
+          "damage_taken": 31,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_6",
+          "side": "attack",
+          "damage_taken": 110,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_7",
+          "side": "attack",
+          "damage_taken": 110,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_8",
+          "side": "attack",
+          "damage_taken": 110,
+          "hits_taken": 4,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_9",
+          "side": "attack",
+          "damage_taken": 110,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 1,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_10",
+          "side": "attack",
+          "damage_taken": 125,
+          "hits_taken": 4,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        }
       ]
     },
     {
@@ -3471,13 +3595,12 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> positions: unavailable",
           "requires": [
             "damage_events",
             "positions"
           ],
           "missing_capabilities": [
-            "damage_events",
             "positions"
           ],
           "thresholds_used": {
@@ -4293,6 +4416,108 @@
             "EXT East Garden": 9.0
           }
         }
+      ],
+      "health": [
+        {
+          "player_id": "player_1",
+          "side": "defense",
+          "damage_taken": 36,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_2",
+          "side": "defense",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_3",
+          "side": "defense",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_4",
+          "side": "defense",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_5",
+          "side": "defense",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_6",
+          "side": "attack",
+          "damage_taken": 110,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_7",
+          "side": "attack",
+          "damage_taken": 125,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_8",
+          "side": "attack",
+          "damage_taken": 100,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_9",
+          "side": "attack",
+          "damage_taken": 92,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_10",
+          "side": "attack",
+          "damage_taken": 100,
+          "hits_taken": 2,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        }
       ]
     },
     {
@@ -4826,9 +5051,9 @@
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0002",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:downed#0002",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
-          "kind": "kill",
+          "kind": "downed",
           "sequence": 22,
           "phase": "action",
           "provenance": "real_replay",
@@ -4840,18 +5065,12 @@
             "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
             "index": 2
           },
-          "clock_seconds_remaining": 117.0,
-          "elapsed_action_seconds": 63.0,
-          "player_id": "player_9",
-          "related_player_ids": [
-            "player_1"
-          ],
+          "clock_seconds_remaining": 118.0,
+          "elapsed_action_seconds": 62.0,
+          "player_id": "player_1",
           "value": {
-            "killer_username": "player_9",
-            "victim_username": "player_1",
-            "headshot": true,
-            "killer_room": "1F Delivery",
-            "victim_room": "1F Reception"
+            "username": "player_1",
+            "room": "1F Reception"
           }
         },
         {
@@ -4869,24 +5088,24 @@
             "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
             "index": 3
           },
-          "clock_seconds_remaining": 113.0,
-          "elapsed_action_seconds": 67.0,
-          "player_id": "player_2",
+          "clock_seconds_remaining": 117.0,
+          "elapsed_action_seconds": 63.0,
+          "player_id": "player_9",
           "related_player_ids": [
-            "player_6"
+            "player_1"
           ],
           "value": {
-            "killer_username": "player_2",
-            "victim_username": "player_6",
-            "headshot": false,
-            "killer_room": "2F Drums",
-            "victim_room": "2F Drums"
+            "killer_username": "player_9",
+            "victim_username": "player_1",
+            "headshot": true,
+            "killer_room": "1F Delivery",
+            "victim_room": "1F Reception"
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0004",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:downed#0004",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
-          "kind": "kill",
+          "kind": "downed",
           "sequence": 24,
           "phase": "action",
           "provenance": "real_replay",
@@ -4898,18 +5117,12 @@
             "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
             "index": 4
           },
-          "clock_seconds_remaining": 106.0,
-          "elapsed_action_seconds": 74.0,
-          "player_id": "player_9",
-          "related_player_ids": [
-            "player_3"
-          ],
+          "clock_seconds_remaining": 113.0,
+          "elapsed_action_seconds": 67.0,
+          "player_id": "player_6",
           "value": {
-            "killer_username": "player_9",
-            "victim_username": "player_3",
-            "headshot": true,
-            "killer_room": "EXT Ventilation Units",
-            "victim_room": "1F Delivery"
+            "username": "player_6",
+            "room": "2F Drums"
           }
         },
         {
@@ -4927,18 +5140,18 @@
             "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
             "index": 5
           },
-          "clock_seconds_remaining": 105.0,
-          "elapsed_action_seconds": 75.0,
+          "clock_seconds_remaining": 113.0,
+          "elapsed_action_seconds": 67.0,
           "player_id": "player_2",
           "related_player_ids": [
-            "player_7"
+            "player_6"
           ],
           "value": {
             "killer_username": "player_2",
-            "victim_username": "player_7",
+            "victim_username": "player_6",
             "headshot": false,
             "killer_room": "2F Drums",
-            "victim_room": "2F Mezzanine"
+            "victim_room": "2F Drums"
           }
         },
         {
@@ -4956,6 +5169,87 @@
             "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
             "index": 6
           },
+          "clock_seconds_remaining": 106.0,
+          "elapsed_action_seconds": 74.0,
+          "player_id": "player_9",
+          "related_player_ids": [
+            "player_3"
+          ],
+          "value": {
+            "killer_username": "player_9",
+            "victim_username": "player_3",
+            "headshot": true,
+            "killer_room": "EXT Ventilation Units",
+            "victim_room": "1F Delivery"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:downed#0007",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "downed",
+          "sequence": 27,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[7]",
+            "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 7
+          },
+          "clock_seconds_remaining": 106.0,
+          "elapsed_action_seconds": 74.0,
+          "player_id": "player_7",
+          "value": {
+            "username": "player_7",
+            "room": "2F Mezzanine"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0008",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 28,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[8]",
+            "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 8
+          },
+          "clock_seconds_remaining": 105.0,
+          "elapsed_action_seconds": 75.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_7"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_7",
+            "headshot": false,
+            "killer_room": "2F Drums",
+            "victim_room": "2F Mezzanine"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0009",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
+          "kind": "kill",
+          "sequence": 29,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[9]",
+            "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
+            "index": 9
+          },
           "clock_seconds_remaining": 68.0,
           "elapsed_action_seconds": 112.0,
           "player_id": "player_2",
@@ -4971,19 +5265,19 @@
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0007",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0010",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
           "kind": "kill",
-          "sequence": 27,
+          "sequence": 30,
           "phase": "action",
           "provenance": "real_replay",
           "confidence": "observed",
           "capability": "verified",
           "source": {
             "kind": "parser_event",
-            "detail": "matchFeedback[7]",
+            "detail": "matchFeedback[10]",
             "path": "Match-2025-06-04_00-03-19-16660-R03.rec",
-            "index": 7
+            "index": 10
           },
           "clock_seconds_remaining": 65.0,
           "elapsed_action_seconds": 115.0,
@@ -5000,10 +5294,10 @@
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:round_outcome#0028",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:round_outcome#0031",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02",
           "kind": "round_outcome",
-          "sequence": 28,
+          "sequence": 31,
           "phase": "unknown",
           "provenance": "real_replay",
           "confidence": "high",
@@ -5042,9 +5336,9 @@
           },
           "inputs": [
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0001",
-            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0002",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:downed#0002",
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0003",
-            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0004",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:downed#0004",
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R02:kill#0005"
           ],
           "confidence": "high",
@@ -5379,13 +5673,12 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> positions: unavailable",
           "requires": [
             "damage_events",
             "positions"
           ],
           "missing_capabilities": [
-            "damage_events",
             "positions"
           ],
           "thresholds_used": {
@@ -6292,6 +6585,108 @@
             "EXT House Balcony": 2.0
           }
         }
+      ],
+      "health": [
+        {
+          "player_id": "player_1",
+          "side": "defense",
+          "damage_taken": 110,
+          "hits_taken": 4,
+          "healed": 0,
+          "downs": 1,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_2",
+          "side": "defense",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_3",
+          "side": "defense",
+          "damage_taken": 110,
+          "hits_taken": 2,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_4",
+          "side": "defense",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_5",
+          "side": "defense",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_6",
+          "side": "attack",
+          "damage_taken": 110,
+          "hits_taken": 4,
+          "healed": 0,
+          "downs": 1,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_7",
+          "side": "attack",
+          "damage_taken": 125,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 1,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_8",
+          "side": "attack",
+          "damage_taken": 100,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_9",
+          "side": "attack",
+          "damage_taken": 96,
+          "hits_taken": 4,
+          "healed": 100,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_10",
+          "side": "attack",
+          "damage_taken": 110,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        }
       ]
     },
     {
@@ -6946,9 +7341,9 @@
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0007",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:downed#0007",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
-          "kind": "kill",
+          "kind": "downed",
           "sequence": 27,
           "phase": "action",
           "provenance": "real_replay",
@@ -6960,24 +7355,18 @@
             "path": "Match-2025-06-04_00-03-19-16660-R04.rec",
             "index": 7
           },
-          "clock_seconds_remaining": 96.0,
-          "elapsed_action_seconds": 84.0,
-          "player_id": "player_2",
-          "related_player_ids": [
-            "player_6"
-          ],
+          "clock_seconds_remaining": 109.0,
+          "elapsed_action_seconds": 71.0,
+          "player_id": "player_7",
           "value": {
-            "killer_username": "player_2",
-            "victim_username": "player_6",
-            "headshot": false,
-            "killer_room": "2F Drums",
-            "victim_room": "2F Geisha"
+            "username": "player_7",
+            "room": "2F Geisha"
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0008",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:downed#0008",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
-          "kind": "kill",
+          "kind": "downed",
           "sequence": 28,
           "phase": "action",
           "provenance": "real_replay",
@@ -6989,18 +7378,12 @@
             "path": "Match-2025-06-04_00-03-19-16660-R04.rec",
             "index": 8
           },
-          "clock_seconds_remaining": 85.0,
-          "elapsed_action_seconds": 95.0,
-          "player_id": "player_3",
-          "related_player_ids": [
-            "player_7"
-          ],
+          "clock_seconds_remaining": 97.0,
+          "elapsed_action_seconds": 83.0,
+          "player_id": "player_6",
           "value": {
-            "killer_username": "player_3",
-            "victim_username": "player_7",
-            "headshot": false,
-            "killer_room": "2F Geisha",
-            "victim_room": "2F Geisha"
+            "username": "player_6",
+            "room": "2F Geisha"
           }
         },
         {
@@ -7018,17 +7401,17 @@
             "path": "Match-2025-06-04_00-03-19-16660-R04.rec",
             "index": 9
           },
-          "clock_seconds_remaining": 70.0,
-          "elapsed_action_seconds": 110.0,
+          "clock_seconds_remaining": 96.0,
+          "elapsed_action_seconds": 84.0,
           "player_id": "player_2",
           "related_player_ids": [
-            "player_10"
+            "player_6"
           ],
           "value": {
             "killer_username": "player_2",
-            "victim_username": "player_10",
-            "headshot": true,
-            "killer_room": "2F Hallway",
+            "victim_username": "player_6",
+            "headshot": false,
+            "killer_room": "2F Drums",
             "victim_room": "2F Geisha"
           }
         },
@@ -7047,6 +7430,64 @@
             "path": "Match-2025-06-04_00-03-19-16660-R04.rec",
             "index": 10
           },
+          "clock_seconds_remaining": 85.0,
+          "elapsed_action_seconds": 95.0,
+          "player_id": "player_3",
+          "related_player_ids": [
+            "player_7"
+          ],
+          "value": {
+            "killer_username": "player_3",
+            "victim_username": "player_7",
+            "headshot": false,
+            "killer_room": "2F Geisha",
+            "victim_room": "2F Geisha"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0011",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 31,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[11]",
+            "path": "Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 11
+          },
+          "clock_seconds_remaining": 70.0,
+          "elapsed_action_seconds": 110.0,
+          "player_id": "player_2",
+          "related_player_ids": [
+            "player_10"
+          ],
+          "value": {
+            "killer_username": "player_2",
+            "victim_username": "player_10",
+            "headshot": true,
+            "killer_room": "2F Hallway",
+            "victim_room": "2F Geisha"
+          }
+        },
+        {
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0012",
+          "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
+          "kind": "kill",
+          "sequence": 32,
+          "phase": "action",
+          "provenance": "real_replay",
+          "confidence": "observed",
+          "capability": "verified",
+          "source": {
+            "kind": "parser_event",
+            "detail": "matchFeedback[12]",
+            "path": "Match-2025-06-04_00-03-19-16660-R04.rec",
+            "index": 12
+          },
           "clock_seconds_remaining": 66.0,
           "elapsed_action_seconds": 114.0,
           "player_id": "player_4",
@@ -7062,10 +7503,10 @@
           }
         },
         {
-          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:round_outcome#0031",
+          "event_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:round_outcome#0033",
           "round_id": "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03",
           "kind": "round_outcome",
-          "sequence": 31,
+          "sequence": 33,
           "phase": "unknown",
           "provenance": "real_replay",
           "confidence": "high",
@@ -7106,8 +7547,8 @@
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0004",
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0005",
             "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0006",
-            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0007",
-            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:kill#0008"
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:downed#0007",
+            "74f4514d-ffd5-416f-91e0-7051ce632ab2:R03:downed#0008"
           ],
           "confidence": "high",
           "capability": "derived",
@@ -7463,13 +7904,12 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> damage_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> positions: unavailable",
           "requires": [
             "damage_events",
             "positions"
           ],
           "missing_capabilities": [
-            "damage_events",
             "positions"
           ],
           "thresholds_used": {
@@ -8403,6 +8843,108 @@
             "2F Lounge": 2.0
           }
         }
+      ],
+      "health": [
+        {
+          "player_id": "player_6",
+          "side": "defense",
+          "damage_taken": 125,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 1,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_7",
+          "side": "defense",
+          "damage_taken": 110,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 1,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_8",
+          "side": "defense",
+          "damage_taken": 100,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_9",
+          "side": "defense",
+          "damage_taken": 110,
+          "hits_taken": 4,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_10",
+          "side": "defense",
+          "damage_taken": 110,
+          "hits_taken": 2,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_1",
+          "side": "attack",
+          "damage_taken": 99,
+          "hits_taken": 3,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        },
+        {
+          "player_id": "player_2",
+          "side": "attack",
+          "damage_taken": 0,
+          "hits_taken": 0,
+          "healed": 10,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_3",
+          "side": "attack",
+          "damage_taken": 50,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_4",
+          "side": "attack",
+          "damage_taken": 25,
+          "hits_taken": 1,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": false
+        },
+        {
+          "player_id": "player_5",
+          "side": "attack",
+          "damage_taken": 125,
+          "hits_taken": 5,
+          "healed": 0,
+          "downs": 0,
+          "revives": 0,
+          "died": true
+        }
       ]
     }
   ],
@@ -8455,6 +8997,7 @@
     "Round outcomes come from the score delta, never from the payload's won flag.",
     "findings[] are interpretations; events[] and metrics[] stay factual.",
     "derived_facts[] name their rule and thresholds; the trade window is UNVALIDATED.",
-    "rooms[] are HUD room labels per player (not coordinates), cut at each death."
+    "rooms[] are HUD room labels per player (not coordinates), cut at each death.",
+    "health[] sums each player's own health component; the damage source is not decoded."
   ]
 }

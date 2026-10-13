@@ -1,48 +1,62 @@
 # ---------------------------------------------------------------------------
 # Map registry - MEASURED site and spawn labels only, no invented geometry.
-# `world_id` is the header `worldid`; the own decoder resolves map names with it.
 # ---------------------------------------------------------------------------
-# Every label below was observed in the 27-round corpus (Y10S1_Alpha02). Labels
-# come straight from the replay payload (`site` and `players[].spawn`); nothing
-# is taken from a wiki. Maps without corpus rounds are deliberately absent.
+# `world_ids` are the header `worldid` values the map was seen with; they change
+# between seasons (Skyscraper: 276279025182 on Y10S1, 423767322185 on Y11S3).
+# The own decoder resolves map names through them.
 #
-# Region/geometry modelling (floors, rooms, choke points, rotations) is the
-# `maps` abstraction's future work; it stays UNIMPLEMENTED until coordinates are
-# decoded (capability `positions` = unavailable, see docs/KNOWN_LIMITATIONS.md).
+# Every site/spawn label below was observed in a replay (payload `site` and the
+# attackers' `players[].spawn`); nothing is taken from a wiki.
+#
+# `name_source` says how the map's NAME was established:
+#   reference_parser - name reported by r6-dissect for the same file (Y10S1)
+#   spawn_labels     - its attacker spawn labels are identical to a map named
+#                      by the reference parser (same map, new season id)
+#   site_labels      - identified from its site/spawn labels; no parser could
+#                      name it (the oracle cannot read Y11S3) - review if unsure
+# World ids whose map could not be named are listed at the bottom, unnamed.
+#
+# Site labels list the two rooms in either order; they are compared as sets.
+# Region/geometry modelling stays UNIMPLEMENTED until coordinates are decoded
+# (capability `positions` = unavailable, see docs/KNOWN_LIMITATIONS.md).
 
 [schema]
 version = 1
-measured_on = "27 rounds / 5 maps (Y10S1_Alpha02)"
+measured_on = "Y10S1_Alpha02 (27 rounds) + Y11S3_Alpha04 (Steam MatchReplay, Oct 2026)"
 
 [[map]]
 id = "skyscraper"
 payload_name = "Skyscraper"
-world_id = 276279025182  # header `worldid`
-rounds_seen = 4
+world_ids = [276279025182, 423767322185]
+name_source = "reference_parser (Y10S1), spawn_labels (Y11S3)"
+rounds_seen = 10
 sites = [
   "2F Karaoke, 2F Tea Room",
   "2F Exhibition Room, 2F Office",
   "1F Bathroom, 1F Bedroom",
 ]
-spawns = ["Ventilation Units", "Tower"]
+spawns = ["Ventilation Units", "Tower", "Helipad"]
 
 [[map]]
 id = "villa"
 payload_name = "Villa"
-world_id = 88107330328  # header `worldid`
-rounds_seen = 5
+world_ids = [88107330328, 409325881472]
+name_source = "reference_parser (Y10S1), spawn_labels (Y11S3)"
+rounds_seen = 11
 sites = [
   "2F Games Room, 2F Aviator Room",
   "2F Statuary Room, 2F Trophy Room",
   "1F Dining Room, 1F Kitchen",
+  "B Art Storage, B Old Office",
 ]
 spawns = ["Main Road", "Ruins", "Fountain"]
 
 [[map]]
 id = "kafe_dostoyevsky"
 payload_name = "KafeDostoyevsky"
-world_id = 1378191338  # header `worldid`
-rounds_seen = 4
+world_ids = [1378191338, 413845419788]
+name_source = "reference_parser (Y10S1), spawn_labels (Y11S3)"
+rounds_seen = 24
 sites = [
   "3F Cocktail Lounge, 3F Bar",
   "1F Kitchen Cooking, 1F Kitchen Service",
@@ -53,8 +67,9 @@ spawns = ["Christmas Market", "River Docks", "Park"]
 [[map]]
 id = "club_house"
 payload_name = "ClubHouse"
-world_id = 837214085  # header `worldid`
-rounds_seen = 6
+world_ids = [837214085, 407193663917]
+name_source = "reference_parser (Y10S1), spawn_labels (Y11S3)"
+rounds_seen = 41
 sites = [
   "2F Bedroom, 2F Gym",
   "2F Cash Room, 2F CCTV Room",
@@ -65,10 +80,86 @@ spawns = ["Main Gate", "Warehouse", "Construction Site", "Shipping Dock"]
 [[map]]
 id = "theme_park"
 payload_name = "ThemePark"
-world_id = 199824623654  # header `worldid`
+world_ids = [199824623654]
+name_source = "reference_parser"
 rounds_seen = 8
 sites = [
   "2F Initiation Room, 2F Office",
   "1F Armory, 1F Throne Room",
 ]
 spawns = ["Main Entrance", "Bumper Cars", "Teacups"]
+
+[[map]]
+id = "bank"
+payload_name = "Bank"
+world_ids = [413779563590]
+name_source = "site_labels"
+rounds_seen = 28
+sites = [
+  "B Lockers, B CCTV Room",
+  "2F Executive Lounge, 2F CEO Office",
+  "1F Staff Room, 1F Open Area",
+]
+spawns = ["Jewelry Front", "Alley Access", "Parking Front"]
+
+[[map]]
+id = "consulate"
+payload_name = "Consulate"
+world_ids = [418126004176]
+name_source = "site_labels"
+rounds_seen = 6
+sites = [
+  "2F Consul Office, 2F Meeting Room",
+  "B Cafeteria, B Garage",
+  "1F Exposition Room, 1F Piano Room",
+]
+spawns = ["Riot Barricade", "Police Line", "Gas Station", "Parking"]
+
+[[map]]
+id = "coastline"
+payload_name = "Coastline"
+world_ids = [436375283234]
+name_source = "site_labels"
+rounds_seen = 13
+sites = [
+  "2F Hookah Lounge, 2F Billiards Room",
+  "1F Kitchen, 1F Service Entrance",
+  "2F Penthouse, 2F Theater",
+]
+spawns = ["Pool Side", "Ruins", "Main Entrance"]
+
+[[map]]
+id = "chalet"
+payload_name = "Chalet"
+world_ids = [407558616688]
+name_source = "site_labels"
+rounds_seen = 4
+sites = [
+  "2F Master Bedroom, 2F Office",
+  "B Wine Cellar, B Snowmobile Garage",
+  "1F Kitchen, 1F Dining Room",
+]
+spawns = ["Lakeside", "Cliffside", "Campfire"]
+
+[[map]]
+id = "border"
+payload_name = "Border"
+world_ids = [407987100456]
+name_source = "site_labels"
+rounds_seen = 5
+sites = [
+  "2F Armory Lockers, 2F Archives",
+  "1F Bathroom, 1F Tellers",
+]
+spawns = ["East Vehicle Entrance", "Valley", "West Vehicle Exit"]
+
+# --- seen, but not named (no parser names them; labels are recorded) ----------
+# 398899676157 (57 rounds, Y11S3): sites "2F Bathroom, 2F Commander's Office",
+#   "1F Waiting Room, 1F Cafeteria", "2F Dormitory, 2F Games Room";
+#   spawns Parking, Main Gate, Garden, Stable
+# 419965653950 (10 rounds, Y11S3): sites "2F Cigar Room, 2F Pool",
+#   "B CCTV, B Vault Checkpoint", "1F Blackjack, 1F Poker", "1F Bar, 1F Betting";
+#   spawns Poolside, Helipad, Garden Ruins, Low Spawn
+# 418119057546 (31 rounds, Y11S3): sites "2F Command Center, 2F Servers",
+#   "B Assembly, B Tank", "1F Storage, 1F Control Room", "1F Kitchen, 1F Cafeteria";
+#   spawns Helipad, Generator, Park

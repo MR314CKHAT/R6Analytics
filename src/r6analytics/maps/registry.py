@@ -52,11 +52,16 @@ class MapRegistry:
         entry = self.by_payload_name(payload_name)
         if entry is None or not site:
             return None
-        lowered = site.lower()
+        wanted = _rooms(site)
         for known in entry.sites:
-            if known.lower() == lowered:
+            if _rooms(known) == wanted:
                 return known
         return None
+
+
+def _rooms(label: str) -> frozenset[str]:
+    """A site label as a set of rooms: Y11S3 lists the same two rooms reversed."""
+    return frozenset(" ".join(part.split()).lower() for part in label.split(","))
 
 
 @lru_cache(maxsize=4)
