@@ -41,6 +41,7 @@ class Flag(StrEnum):
     PARTIAL_MATCH = "partial_match"
     CAPABILITY_MISSING = "capability_missing"
     UNSUPPORTED_BUILD = "unsupported_build"
+    DECODER_NOTE = "decoder_note"
 
 
 @dataclass(frozen=True)

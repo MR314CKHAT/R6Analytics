@@ -8,7 +8,11 @@ Rule (config [trade]):
         * K2 a teammate of V1  (the victim's team gets the kill back),
         * within `window_seconds` of countdown time after kill#1.
 
-The countdown runs DOWN, so "after" means `c1 - c2` in `[0, window]`.
+Time axis: `elapsed_action_seconds` (normalize/timeline.py), which stays
+monotonic across a plant - the raw countdown restarts at 45 s after a plant, so
+`c1 - c2` would be wrong for kills on both sides of it. Events without an elapsed
+value (preparation/unknown phase) fall back to the countdown difference and are
+only compared with events of the same phase.
 
 Why the window is flagged, not hidden: r6-dissect hardcodes 3 s, a community
 analyzer uses 8 s; our default (8 s, config/default.toml) is UNVALIDATED against
@@ -46,14 +50,11 @@ def derive_trades(
     config: TradeConfig,
 ) -> list[DerivedFact]:
     out: list[DerivedFact] = []
-    kills = [
-        e
-        for e in sorted(
-            (e for e in events if e.kind is EventKind.KILL),
-            key=lambda e: -(e.clock_seconds_remaining or 0.0),
-        )
-        if e.clock_seconds_remaining is not None
-    ]
+    # payload order is chronological; the sequence number keeps it
+    kills = sorted(
+        (e for e in events if e.kind is EventKind.KILL and e.clock_seconds_remaining is not None),
+        key=lambda e: e.sequence,
+    )
     if not kills:
         return out
 
@@ -71,10 +72,8 @@ def derive_trades(
             victim_2 = second.related_player_ids[0] if second.related_player_ids else None
             if killer_2 is None or victim_2 is None:
                 continue
-            delay = (first.clock_seconds_remaining or 0.0) - (
-                second.clock_seconds_remaining or 0.0
-            )
-            if delay < 0:
+            delay = _delay(first, second)
+            if delay is None or delay < 0:
                 continue
             if delay > config.window_seconds:
                 break  # kills are sorted; later kills are even further away
@@ -109,3 +108,12 @@ def derive_trades(
             seq += 1
             break
     return out
+
+
+def _delay(first: NormalizedEvent, second: NormalizedEvent) -> float | None:
+    """Seconds from *first* to *second* on one consistent clock, else None."""
+    if first.elapsed_action_seconds is not None and second.elapsed_action_seconds is not None:
+        return second.elapsed_action_seconds - first.elapsed_action_seconds
+    if first.phase is second.phase:
+        return (first.clock_seconds_remaining or 0.0) - (second.clock_seconds_remaining or 0.0)
+    return None

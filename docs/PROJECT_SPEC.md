@@ -37,8 +37,9 @@ instrument that was measured to work on this build, or it is explicitly
   then everything spatial is behind `derive/spatial.py`.
 * Gadgets/utility, damage, DBNO, wall destruction, hits, aim — none are decoded;
   metrics needing them return UNIMPLEMENTED.
-* Payload-level decoding of player records/clock/match feedback with our own
-  code (stages S2–S4, decoder parity vs the oracle) — planned after milestone 1.
+* ~~Payload-level decoding of player records/clock/match feedback with our own
+  code~~ — done after milestone 1 as stages S2–S5 (docs/REPLAY_FORMAT.md 11-12);
+  the production pipeline no longer needs the oracle.
 * Live match data, network capture, anything involving the game client.
 * Shipping or importing the third-party oracle (docs/PUBLISHING.md).
 

@@ -6,8 +6,9 @@ IMPLEMENTED (built from verified observables only):
 * breacher_death_timing        - clock value of the breacher's death, if any,
                                  classified against the preparation/action phase.
 * breach_to_plant_relationship - co-occurrence of an observed plant completion and
-                                 the round outcome (plant *attribution* excluded:
-                                 capability `defuser_attribution` = unreliable).
+                                 the round outcome; the planter is named only when
+                                 capability `defuser_attribution` allows values
+                                 (own decoder: verified, oracle: unreliable).
 * role_confidence              - confidence distribution over the assignments.
 
 UNIMPLEMENTED (declaration exists, observable does not):
@@ -153,8 +154,9 @@ class BreachToPlantRelationship:
     name: str = "breach_to_plant_relationship"
     definition: str = (
         "Whether a defuser plant completion was observed in a round where a hard "
-        "breacher was assigned, and whether that round was won. The planter's "
-        "identity is EXCLUDED (capability defuser_attribution = unreliable)."
+        "breacher was assigned, and whether that round was won. The planter is "
+        "reported only when capability defuser_attribution allows values; it is "
+        "never inferred."
     )
     requires: tuple[str, ...] = ("defuser_event_timing", "round_winner_from_score_delta")
 
@@ -170,6 +172,9 @@ class BreachToPlantRelationship:
             (e for e in ctx.events if e.kind is EventKind.ROUND_OUTCOME), None
         )
         winner_side = outcome_event.value.get("winner_side") if outcome_event else None
+        attribution_ok = ctx.capabilities.status("defuser_attribution").allows_values
+        planter = plants[0].player_id if plants and attribution_ok else None
+        breacher_ids = {a.player_id for a in hard_breacher_assignments(ctx)}
         return MetricResult(
             name=self.name,
             status=MetricStatus.IMPLEMENTED,
@@ -180,6 +185,13 @@ class BreachToPlantRelationship:
                     plants[0].clock_seconds_remaining if plants else None
                 ),
                 "attack_won": winner_side == str(Side.ATTACK),
+                "planter_player_id": planter,
+                "planter_is_assigned_breacher": (
+                    planter in breacher_ids if planter is not None else None
+                ),
+                "planter_attribution": (
+                    "verified" if attribution_ok else "unavailable (defuser_attribution not verified)"
+                ),
                 # deliberately NOT 'breach caused plant' - no causal link is observable
                 "causal_link_established": False,
             },

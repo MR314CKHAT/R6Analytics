@@ -4,6 +4,9 @@ Single entry point used by the CLI and by tests. Returns a JSON-serializable
 document; every section declares what it is based on (parser identity,
 capabilities, thresholds, quality flags), so a published analysis stays
 reproducible and auditable.
+
+The default parser is our own decoder (`ingest/own_adapter.py`, kind ``own``);
+the third-party oracle is only used when a caller passes it explicitly.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from ..derive.phases import derive_phases
 from ..derive.trade import derive_trades
 from ..ingest.base import RawRound, ReplayParser
 from ..ingest.capabilities import resolve_capabilities
-from ..ingest.reference_adapter import ReferenceParserAdapter
+from ..ingest.own_adapter import OwnDecoderAdapter
 from ..maps.registry import MapRegistry, load_map_registry
 from ..metrics.base import MetricContext, MetricResult
 from ..metrics.hard_breacher import (
@@ -32,6 +35,7 @@ from ..model.quality import Flag, QualityReport, Severity
 from ..normalize.identity import consolidate_players
 from ..normalize.operators import OperatorKnowledge, load_operator_knowledge
 from ..normalize.primitive_events import build_events
+from ..normalize.rooms import PlayerRoomPath, build_room_paths
 from ..normalize.rounds import build_round_info, derive_outcomes
 from ..roles.base import RoleAssignment, RoleContext, RoleId, RoleRegistry
 from ..roles.prior import build_role_prior
@@ -45,6 +49,7 @@ class RoundAnalysis:
     assignments: tuple[RoleAssignment, ...]
     metrics: tuple[MetricResult, ...]
     derived_facts: tuple[DerivedFact, ...] = ()
+    rooms: tuple[PlayerRoomPath, ...] = ()
 
 
 @dataclass
@@ -100,7 +105,7 @@ def analyze_match(
 ) -> MatchAnalysis:
     """Run the full pipeline over one match folder (all its ``*.rec`` rounds)."""
     cfg = config or load_config()
-    adapter = parser or ReferenceParserAdapter(cfg)
+    adapter = parser or OwnDecoderAdapter(cfg)
     ops = knowledge or load_operator_knowledge()
     maps = registry or load_map_registry()
     roles = role_registry or build_default_registry()
@@ -109,12 +114,23 @@ def analyze_match(
     quality = QualityReport()
 
     code_version = int(raw_rounds[0].payload.get("codeVersion") or 0)
-    capabilities = resolve_capabilities(code_version, parser_supported=adapter.available())
+    capabilities = resolve_capabilities(
+        code_version,
+        parser_supported=adapter.available(),
+        parser_kind=adapter.identity.kind,
+    )
 
-    built: list[RoundInfo] = [
-        build_round_info(r.payload, r.source_path, ops, cfg, quality)
-        for r in raw_rounds
-    ]
+    built: list[RoundInfo] = []
+    for raw in raw_rounds:
+        round_info = build_round_info(raw.payload, raw.source_path, ops, cfg, quality)
+        for note in raw.quality:  # anything the decoder could not decode, by name
+            quality.add(
+                Flag.DECODER_NOTE,
+                note,
+                scope=round_info.round_id,
+                severity=Severity.WARNING,
+            )
+        built.append(round_info)
     ordered = derive_outcomes(tuple(built), quality)
 
     round_analyses: list[RoundAnalysis] = []
@@ -165,6 +181,7 @@ def analyze_match(
                 assignments=tuple(assignments),
                 metrics=tuple(metric_results),
                 derived_facts=tuple(derived),
+                rooms=build_room_paths(round_info, event_result.events, capabilities, cfg.clock),
             )
         )
 

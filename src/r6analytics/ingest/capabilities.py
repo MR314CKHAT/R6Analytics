@@ -5,9 +5,10 @@ This module is the enforcement point for the project's core rule:
     a metric whose underlying observable is not `verified`/`derived`
     must return UNIMPLEMENTED, never a number.
 
-Capabilities come from `config/parser_capabilities.toml` (build-level matrix plus
-version rules) and are adjusted by the ingest adapter (e.g. a parser that cannot
-read this build at all downgrades everything it provides).
+Capabilities come from `config/parser_capabilities.toml`: the base matrix (what the
+format allows with our own decoder), version rules (game build ranges) and parser
+rules (measured weaknesses of a parser kind, e.g. the dev-time oracle). A parser
+that cannot read the build at all downgrades everything it provides.
 """
 
 from __future__ import annotations
@@ -45,6 +46,29 @@ def _status(value: str) -> CapabilityStatus:
         raise ValueError(f"unknown capability status {value!r}") from exc
 
 
+@dataclass(frozen=True)
+class ParserRule:
+    """A downgrade that applies to one parser kind (``own`` | ``oracle``)."""
+
+    kind: str
+    reason: str
+    overrides: dict[str, CapabilityStatus] = field(default_factory=dict)
+
+
+def load_parser_rules(path: str | Path | None = None) -> list[ParserRule]:
+    file = Path(path) if path is not None else DEFAULT_FILE
+    with file.open("rb") as fh:
+        data = tomllib.load(fh)
+    return [
+        ParserRule(
+            kind=str(rule["kind"]),
+            reason=str(rule.get("reason", "")),
+            overrides={k: _status(v) for k, v in rule.get("set", {}).items()},
+        )
+        for rule in data.get("parser_rule", [])
+    ]
+
+
 def load_capability_config(
     path: str | Path | None = None,
 ) -> tuple[dict[str, Capability], list[VersionRule], dict[str, object]]:
@@ -73,6 +97,7 @@ def resolve_capabilities(
     code_version: int,
     *,
     parser_supported: bool = True,
+    parser_kind: str = "own",
     path: str | Path | None = None,
 ) -> CapabilitySet:
     """Resolve the capability matrix for one game build.
@@ -80,6 +105,9 @@ def resolve_capabilities(
     When `parser_supported` is False (build outside the adapter's known range), every
     capability that depends on payload decoding is downgraded to `unavailable`; the
     header-derived ones stay, because our own container layer is build-agnostic.
+
+    `parser_kind` selects the parser rules (measured weaknesses of that parser);
+    the default ``own`` is the production decoder.
     """
     base, rules, build = load_capability_config(path)
     resolved: dict[str, Capability] = {name: cap for name, cap in base.items()}
@@ -108,13 +136,23 @@ def resolve_capabilities(
                 previous = resolved.get(name, Capability(name, CapabilityStatus.UNAVAILABLE))
                 resolved[name] = Capability(name=name, status=status, note=rule.reason or previous.note)
 
+    parser_applied: list[str] = []
+    for prule in load_parser_rules(path):
+        if prule.kind != parser_kind:
+            continue
+        parser_applied.append(prule.reason)
+        for name, status in prule.overrides.items():
+            resolved[name] = Capability(name=name, status=status, note=prule.reason)
+
     note = build.get("measured_on_version", "")
     if applied:
         note = f"{note} | version rules: {'; '.join(applied)}"
+    if parser_applied:
+        note = f"{note} | parser rules ({parser_kind}): {'; '.join(parser_applied)}"
     return CapabilitySet(code_version=code_version, capabilities=resolved, build_note=str(note))
 
 
 def capability_statuses() -> dict[str, str]:
-    """The base matrix without version rules (used by `r6a capabilities`)."""
+    """The base matrix without version/parser rules (used by `r6a capabilities`)."""
     base, _, _ = load_capability_config()
     return {name: str(cap.status) for name, cap in sorted(base.items())}

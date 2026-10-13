@@ -22,7 +22,7 @@ label = "Player record"
 hex = "22 07 94 9B DC"
 emits_event = true
 observed_hits_per_round = 10
-note = "One per player per round. Yields the roster and the 4-byte dissect entity id."
+note = "One per player per round: the field list of the player entity (username, initial operator). decoder/players.py."
 verified = true
 
 [[pattern]]
@@ -31,7 +31,7 @@ label = "Attack operator swap"
 hex = "22 A9 26 0B E4"
 emits_event = true
 observed_hits_per_round = 10
-note = "Hits are NOT events: 10 hits but 0 emitted swaps in sky R01. Needs structural validation."
+note = "The operator field (a9260be4). 270 hits sit inside player records (initial pick); the other 36 are swaps on a player entity (23 [player] f93911f2 ... 22 a9260be4). decoder/players.py."
 verified = true
 
 [[pattern]]
@@ -67,7 +67,7 @@ label = "Defuser timer"
 hex = "22 A9 C8 58 D9"
 emits_event = true
 observed_hits_per_round = 20
-note = "Fires per frame even when nothing is planted, which explains the reference's attribution fallback."
+note = "Timer string of a player's defuser-interaction entity. Empty strings at round start; a countdown per plant/disable attempt. decoder/defuser.py."
 verified = true
 
 [[pattern]]
@@ -93,21 +93,24 @@ id = "scoreboard_score"
 label = "Scoreboard score"
 hex = "EC DA 4F 80"
 emits_event = false
-note = "Hit count not yet measured in our corpus."
-verified = false
+observed_hits_per_round = 79
+note = "Field hash on the per-player scoreboard row entity (match-cumulative values). decoder/scoreboard.py."
+verified = true
 
 [[pattern]]
 id = "scoreboard_assists"
 label = "Scoreboard assists"
 hex = "4D 73 7F 9E"
 emits_event = false
-note = "Hit count not yet measured in our corpus."
-verified = false
+observed_hits_per_round = 14
+note = "Field hash on the per-player scoreboard row entity (match-cumulative values). decoder/scoreboard.py."
+verified = true
 
 [[pattern]]
 id = "scoreboard_kills"
 label = "Scoreboard kills"
 hex = "1C D2 B1 9D"
 emits_event = false
-note = "Hit count not yet measured in our corpus."
-verified = false
+observed_hits_per_round = 16
+note = "Field hash on the per-player scoreboard row entity (match-cumulative values). decoder/scoreboard.py."
+verified = true

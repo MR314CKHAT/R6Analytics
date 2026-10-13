@@ -58,3 +58,45 @@ def reference_exe(repo_root: Path, app_config: dict) -> Path:
     if not exe.is_file():
         pytest.skip(f"reference parser not installed at {exe} (run scripts/setup_parser.py)")
     return exe
+
+
+@pytest.fixture(scope="session")
+def own_rounds(corpus_files: list[Path]):
+    """Every corpus round decoded ONCE by our own adapter (path -> RawRound)."""
+    from r6analytics.ingest.own_adapter import OwnDecoderAdapter
+
+    adapter = OwnDecoderAdapter()
+    return {path: adapter.parse_round(path) for path in corpus_files}
+
+
+@pytest.fixture(scope="session")
+def oracle_rounds(corpus_files: list[Path], reference_exe: Path):
+    """Every corpus round parsed ONCE by the dev-time oracle (path -> RawRound)."""
+    from r6analytics.config.loader import load_config
+    from r6analytics.ingest.reference_adapter import ReferenceParserAdapter
+
+    adapter = ReferenceParserAdapter(load_config())
+    return {path: adapter.parse_round(path) for path in corpus_files}
+
+
+class CachedParser:
+    """`ReplayParser` that serves pre-decoded rounds (keeps corpus tests fast)."""
+
+    def __init__(self, rounds: dict, identity) -> None:
+        self._rounds = rounds
+        self._identity = identity
+
+    @property
+    def identity(self):
+        return self._identity
+
+    def available(self) -> bool:
+        return True
+
+    def parse_round(self, path: Path):
+        return self._rounds[path]
+
+    def parse_match(self, root: Path):
+        rounds = [r for p, r in self._rounds.items() if root in p.parents]
+        rounds.sort(key=lambda r: (int(r.payload.get("roundNumber") or 0), r.filename))
+        return rounds

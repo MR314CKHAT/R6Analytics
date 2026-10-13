@@ -5,11 +5,12 @@ Subcommands:
     r6a info         - what the engine is, which version, which config
     r6a capabilities - the capability matrix for a build (or the base matrix)
     r6a analyze      - run the pipeline on a match folder, write JSON
+    r6a rooms        - readable room-by-room timeline of every player (local use)
     r6a schema       - print the output document schema
     r6a validate     - check a JSONL label file against an analysis document
 
-The oracle parser never runs through this CLI in production paths: `analyze` uses
-whatever `ReplayParser` the config points at, and the reference adapter is dev-only.
+`analyze` runs our own decoder by default (no third-party code). ``--parser oracle``
+switches to the pinned dev-time reference parser for comparisons only.
 """
 
 from __future__ import annotations
@@ -47,7 +48,9 @@ def _cmd_capabilities(args: argparse.Namespace) -> int:
         caps = capability_statuses()
         print(json.dumps({"base_matrix": caps}, indent=2))
         return 0
-    resolved = resolve_capabilities(args.build, parser_supported=not args.unsupported)
+    resolved = resolve_capabilities(
+        args.build, parser_supported=not args.unsupported, parser_kind=args.parser
+    )
     print(json.dumps(resolved.to_dict(), indent=2))
     return 0
 
@@ -61,7 +64,15 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
         print(f"error: not a directory: {folder}", file=sys.stderr)
         return 2
     cfg = load_config()
-    analysis = analyze_match(folder, config=cfg)
+    parser = None
+    if args.parser == "oracle":
+        from .ingest.reference_adapter import ReferenceParserAdapter
+
+        parser = ReferenceParserAdapter(cfg)
+        if not parser.available():
+            print(f"error: reference parser missing at {parser.exe}", file=sys.stderr)
+            return 2
+    analysis = analyze_match(folder, config=cfg, parser=parser)
     out = Path(args.out) if args.out else (
         Path(cfg.paths.out_dir) / f"{folder.name}.analysis.json"
     )
@@ -76,12 +87,39 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_rooms(args: argparse.Namespace) -> int:
+    from .ingest.own_adapter import OwnDecoderAdapter
+    from .io.room_report import render_match
+
+    target = Path(args.target)
+    if not target.exists():
+        print(f"error: not found: {target}", file=sys.stderr)
+        return 2
+    rounds = OwnDecoderAdapter(load_config()).parse_match(target)
+    if args.round is not None:
+        rounds = [r for r in rounds if int(r.payload.get("roundNumber") or 0) + 1 == args.round]
+        if not rounds:
+            print(f"error: no round {args.round} in {target}", file=sys.stderr)
+            return 2
+    text = render_match(r.payload for r in rounds)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"wrote {len(rounds)} round(s) -> {out}")
+    else:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")
+        print(text)
+    return 0
+
+
 def _cmd_schema(args: argparse.Namespace) -> int:
     schema = {
         "schema_version": "int",
         "generated_at": "ISO-8601 UTC timestamp",
         "provenance": {
-            "parser": {"name": "str", "version": "str", "kind": "oracle|own"},
+            "parser": {"name": "str", "version": "str", "kind": "own|oracle"},
             "config_hash": "sha256 of config/default.toml",
             "thresholds_used": "flat map of every threshold in effect",
             "capabilities": "resolved capability matrix for the build",
@@ -98,6 +136,10 @@ def _cmd_schema(args: argparse.Namespace) -> int:
                 "metrics": (
                     "each carries status; IMPLEMENTED has value+confidence+evidence, "
                     "UNIMPLEMENTED has reason+requires+missing_capabilities and NO value"
+                ),
+                "rooms": (
+                    "per player: room path (HUD labels, not coordinates) with phase and "
+                    "clock, death_room, seconds_in_room; empty without room_locations"
                 ),
             }
         ],
@@ -165,6 +207,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--unsupported", action="store_true",
         help="pretend the payload parser does not support this build",
     )
+    p_caps.add_argument(
+        "--parser", choices=("own", "oracle"), default="own",
+        help="apply the measured parser rules of this parser kind (default: own)",
+    )
     p_caps.set_defaults(func=_cmd_capabilities)
 
     p_an = sub.add_parser("analyze", help="analyze one match folder")
@@ -174,7 +220,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--include-player-ids", action="store_true",
         help="include player ids/usernames (off by default for publishable output)",
     )
+    p_an.add_argument(
+        "--parser", choices=("own", "oracle"), default="own",
+        help="own decoder (default) or the dev-time reference parser for comparison",
+    )
     p_an.set_defaults(func=_cmd_analyze)
+
+    p_rooms = sub.add_parser(
+        "rooms", help="room-by-room timeline of every player (real names, local use)"
+    )
+    p_rooms.add_argument("target", help="match folder or single .rec file")
+    p_rooms.add_argument("--round", type=int, default=None, help="only this round (1-based)")
+    p_rooms.add_argument("--out", default=None, help="write the report to a text file")
+    p_rooms.set_defaults(func=_cmd_rooms)
 
     p_schema = sub.add_parser("schema", help="print the output document schema")
     p_schema.set_defaults(func=_cmd_schema)

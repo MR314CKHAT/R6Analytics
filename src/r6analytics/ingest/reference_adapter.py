@@ -5,8 +5,8 @@ part of the product, it is never shipped, and nothing above the ingest boundary 
 know that it exists.
 
 Its only job: turn `.rec` files into `RawRound` payloads in a schema we can compare
-against. When our own decoders land, an adapter with `ParserIdentity.kind == "own"`
-replaces it and the analysis layers stay untouched.
+against. Production uses `own_adapter.OwnDecoderAdapter` (kind ``own``); this
+adapter is selected only explicitly (`r6a analyze --parser oracle`, tests).
 """
 
 from __future__ import annotations

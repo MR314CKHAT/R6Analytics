@@ -1,0 +1,23 @@
+# ---------------------------------------------------------------------------
+# Header id -> display name tables used by the own decoder (ingest/game_ids.py).
+# ---------------------------------------------------------------------------
+# MEASURED only: every entry below was observed in the 27-round corpus
+# (Y10S1_Alpha02) and its name cross-checked against the reference parser's
+# output for the same file. An id that is not listed is reported with
+# `name = null` and the raw id - never with a guessed name.
+#
+# Operator names live in config/operators.toml ([measured.operators]) and map
+# names in config/maps.toml (`world_id`).
+
+[schema]
+version = 1
+measured_on = "27 rounds / 5 matches (Y10S1_Alpha02)"
+
+[match_type]
+# header `matchtype`
+2 = "Ranked"
+
+[game_mode]
+# header `gamemodeid`
+327933806 = "Bomb"
+

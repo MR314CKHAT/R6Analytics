@@ -8,7 +8,7 @@ build Y10S1_Alpha02 (CodeVersion 9000883).
 
 | Instrument | Evidence it exists / why missing |
 |---|---|
-| `positions` | 119,886 FC-UPDATE packets per round are present but no coordinate extraction exists — separate research stage (spatial seam: `derive/spatial.py`) |
+| `positions` | no **coordinates**: 119,886 FC-UPDATE packets per round are present but not decoded — research stage (spatial seam: `derive/spatial.py`). Room-level location IS available (`room_locations`, below) |
 | `movement_rotation` | quaternion data not decoded |
 | `utility_events` | no gadget deployment/reinforcement/breach-tool events exposed |
 | `damage_events` | health/damage stream not decoded |
@@ -26,24 +26,43 @@ the metrics exist with definitions and reasons, not with numbers.
 
 | Instrument | Status | Detail |
 |---|---|---|
-| `win_condition` | partial | present on the winning team in only 6/27 rounds |
-| `team_won_flag` | unreliable | 4/27 rounds flag BOTH teams as won → never a verdict; outcomes come from score deltas |
-| `defuser_attribution` | unreliable | credited username equals `players[0]` in 8/8 defuser events (upstream falls back to index 0) → events are emitted with `player_id = None` + `Flag.PLANT_ATTRIBUTION_UNRELIABLE` |
+| `win_condition` | partial | only bomb outcomes are decoded (6/27 rounds); elimination/time wins carry no condition |
+| `scoreboard kills` | — | the in-game scoreboard credits 2 of 199 kills to a different player than the kill feed; `kills` stays kill-feed based, the scoreboard value is reported separately |
+
+Only with the dev-time oracle (`--parser oracle`, parser rule in
+`config/parser_capabilities.toml`): `defuser_attribution` = unreliable (always
+`players[0]`), `plant_start_events` = unavailable, `operator_swap` /
+`scoreboard_stats` = partial, `team_won_flag` = unreliable. The production
+decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
+
+## Room locations (`room_locations` = verified)
+
+* A room is the game's HUD label, not a coordinate: no distance, line of sight or
+  position inside a room. Two players in the same room can still be far apart.
+* At room boundaries the label can flicker (`1F Gong Room > 1F Red Corridor >
+  1F Gong Room` within one second); paths keep every change as recorded.
+* After a death the body can still cross a boundary (14/199 deaths); paths are cut
+  at the kill-feed death, so those samples never appear.
+* The view location (drones, cameras, spectating) exists in the replay but is not
+  decoded — a player's path is where their body is.
+* `seconds_in_room` covers action + post-plant on the elapsed axis; when the plant
+  completed at `0:00`, post-plant durations are lower bounds (see clock below).
 
 ## Known data quirks handled visibly
 
-* **Clock out-of-order tails**: 2 of 27 rounds have a late non-monotonic
-  countdown → `Flag.CLOCK_OUT_OF_ORDER`, never silently re-sorted.
-* **Phase ambiguity**: the preparation/action phase of a single clock value is
-  not knowable in isolation; classification uses the sequence jump rule and can
-  yield `unknown` → `Flag.CLOCK_UNKNOWN_PHASE`.
-* **Hibana side conflict**: in one measured round Hibana sits on the team whose
-  other operators contradict it — the operator is inconsistent, not the team.
-  Hibana is marked `side = conflict` and excluded from side voting until
-  reviewed (`config/operators.toml [side_conflicts]`).
-* **Operator swaps**: 29 prep-phase swaps mean the roster operator is not
+* **Post-plant clock**: after a completed plant the round clock restarts as a
+  45 s defuser countdown. Events there are classified `post_plant`; their
+  `elapsed_action_seconds` continues from the plant and is marked
+  `elapsed_is_lower_bound` when the plant completed at `0:00` (time spent
+  planting after the action clock expired is not recorded). The two formerly
+  "out-of-order" rounds were exactly this.
+* **Phase ambiguity**: a round whose only clocked events all fit the
+  preparation clock (≤ 45 s) and show no phase jump cannot be placed →
+  `unknown` + `Flag.CLOCK_UNKNOWN_PHASE`. Does not occur on the corpus.
+* **Operator swaps**: 36 prep-phase swaps mean the roster operator is not
   always the played operator; `PlayerRound.effective_operator` applies the last
-  observed swap.
+  observed swap. (The former "Hibana side conflict" was an oracle swap
+  misattribution and is gone with the own decoder.)
 * **Trade window UNVALIDATED**: default 8 s (r6-dissect hardcodes 3 s, a
   community tool uses 8 s). Configurable; always reported with the result.
 
@@ -52,9 +71,9 @@ the metrics exist with definitions and reasons, not with numbers.
 * Role assignments are `provisional` — operator prior only; no behaviour
   confirms a breach yet.
 * `breach_to_plant_relationship` is correlation only (`causal_link_established:
-  false`).
-* Single-file analysis cannot reliably derive outcomes for rounds where the
-  score delta is inconclusive (first observed round with 0-0 or ambiguous
-  split) → `Flag.OUTCOME_UNRELIABLE`.
+  false`); it names the planter only when attribution is verified.
+* Round outcomes come from the round's own header score delta, so single files
+  work; only payloads without starting scores fall back to the match sequence
+  and can end up `Flag.OUTCOME_UNRELIABLE`.
 * All measurements come from ONE build (Y10S1_Alpha02). Version rules exist for
   ≥ Y9S1 message feedback, but other builds are untested.

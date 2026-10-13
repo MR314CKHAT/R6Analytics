@@ -131,6 +131,25 @@ def test_outcome_derived_from_score_sequence() -> None:
     assert outcomes[1].outcome.source == "score_delta"
 
 
+def test_round_own_starting_score_decides_even_for_a_lone_round() -> None:
+    """A single file is enough: header starting score -> final score per round."""
+    cfg = load_config()
+    knowledge = load_operator_knowledge()
+    quality = QualityReport()
+    payload = synthetic_payload(scores=(3, 4))
+    payload["teams"][0]["startingScore"] = 3
+    payload["teams"][1]["startingScore"] = 3
+    # a misplaced win condition (as the oracle emits in 4/27 rounds) must not win
+    payload["teams"][0]["winCondition"] = "DefusedBomb"
+    (only,) = derive_outcomes(
+        (build_round_info(payload, Path("x.rec"), knowledge, cfg, quality),), quality
+    )
+    assert only.outcome.confident is True
+    assert only.outcome.winner_team_index == 1
+    assert only.outcome.source == "score_delta"
+    assert not quality.has(Flag.OUTCOME_UNRELIABLE)
+
+
 def test_won_flag_is_never_the_verdict() -> None:
     cfg = load_config()
     knowledge = load_operator_knowledge()

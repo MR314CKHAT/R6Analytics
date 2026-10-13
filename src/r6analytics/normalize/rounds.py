@@ -175,11 +175,13 @@ def build_round_info(
 def derive_outcomes(
     rounds: Sequence[RoundInfo], quality: QualityReport
 ) -> tuple[RoundInfo, ...]:
-    """Derive each round's winner from the match-level score sequence.
+    """Derive each round's winner from score deltas.
 
-    Primary source is the cumulative score delta: measured on the corpus, every round
-    exactly one team's score rises by exactly one. `winCondition` acts only as a
-    cross-check; the payload's `won` flag never decides anything.
+    Primary source is the round's own score delta (``startingScore`` -> ``score``,
+    both read from the header): measured on the corpus, every round exactly one
+    team gains exactly one point. When a payload lacks starting scores, the delta
+    against the previous round of the match is used instead. `winCondition` is only
+    a last-resort fallback; the payload's `won` flag never decides anything.
     """
     ordered = sorted(rounds, key=lambda r: (r.round_number, r.overtime_round_number))
     out: list[RoundInfo] = []
@@ -195,14 +197,24 @@ def derive_outcomes(
         confident = False
         note = ""
 
-        if previous is None:
+        starts = {t.index: t.starting_score for t in round_info.teams}
+        if scores and all(v is not None for v in starts.values()) and all(
+            t.score_after_round is not None for t in round_info.teams
+        ):
+            own_deltas = {i: scores[i] - (starts[i] or 0) for i in scores}
+            gained = [i for i, delta in own_deltas.items() if delta == 1]
+            if len(gained) == 1 and all(delta in (0, 1) for delta in own_deltas.values()):
+                winner_index, source, confident = gained[0], "score_delta", True
+                note = f"this round's score delta {own_deltas} (starting score -> final score)"
+
+        if winner_index is None and previous is None:
             non_zero = [i for i, s in scores.items() if s > 0]
             if len(non_zero) == 1 and len(scores) > 1:
                 winner_index, source, confident = non_zero[0], "score_delta", True
                 note = "first observed round: derived from the cumulative score split"
             else:
                 note = f"first observed round, score split {scores} is not conclusive"
-        else:
+        elif winner_index is None and previous is not None:
             deltas = {i: scores[i] - previous.get(i, 0) for i in scores}
             increased = [i for i, delta in deltas.items() if delta == 1]
             if len(increased) == 1:

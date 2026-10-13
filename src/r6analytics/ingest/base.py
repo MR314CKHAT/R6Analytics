@@ -4,9 +4,10 @@ The engine never talks to a specific parser. It consumes `RawRound` values, whos
 only contract is "here is a payload dict from *some* parser, plus what that parser
 can and cannot do".
 
-In this stage the payload comes from the pinned third-party parser, which is a
-**dev-time oracle**. Our own decoders (stages S2-S4) will produce the same shape and
-replace it without touching a single line above this boundary.
+Production payloads come from our own decoders (`own_adapter.py`, kind ``own``).
+The pinned third-party parser (`reference_adapter.py`, kind ``oracle``) produces
+the same shape and remains a dev-time comparison tool; nothing above this boundary
+knows which one ran, except through `ParserIdentity` and the capability set.
 """
 
 from __future__ import annotations

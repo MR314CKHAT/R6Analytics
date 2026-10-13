@@ -3,8 +3,10 @@
 Layering, strictly one-directional (each layer may only import layers ABOVE it):
 
 ```
-decoder/    own .rec reader: container framing, zstd chunks, byte patterns
-ingest/     parser-facing boundary: RawRound + CapabilitySet; oracle adapter is dev-only
+decoder/    own .rec reader: container, zstd chunks, byte patterns, entity framing,
+            header, players/swaps, kill feed, defuser, scoreboard, site
+ingest/     parser-facing boundary: RawRound + CapabilitySet; own_adapter (default),
+            reference_adapter (dev-time oracle only)
 model/      normalized entities, events, facts, quality flags, queryable state
 normalize/  raw payload -> RoundInfo, identity, clock phases, primitive events
 derive/     derived facts (phases, trades) + the spatial SEAM
@@ -25,11 +27,13 @@ cli.py      r6a info|capabilities|analyze|schema|validate
    `normalize`).
 2. **The parser is behind a boundary.** Everything above `ingest/` consumes
    `RawRound`; no payload key or byte pattern appears above that line. Our own
-   decoders (S2–S4) will replace the dev-time oracle adapter without touching
-   higher layers.
+   decoders (S1–S5, `ingest/own_adapter.py`) replaced the dev-time oracle
+   adapter as the default without touching higher layers.
 3. **Capabilities gate values.** `metrics/` checks `requires` against the
    resolved `CapabilitySet` BEFORE computing. Not `verified`/`derived` → the
    result is `status=unimplemented` with `reason` + `missing_capabilities`.
+   The set is resolved per build AND per parser kind: the oracle's measured
+   weaknesses are parser rules in `config/parser_capabilities.toml`.
 4. **Thresholds live in config.** Every number that affects output is in
    `config/*.toml` with a `# why:` comment, reachable via `Config.thresholds_used()`
    and embedded into every published document.
@@ -47,5 +51,6 @@ cli.py      r6a info|capabilities|analyze|schema|validate
 
 `scripts/setup_parser.py` downloads a pinned third-party parser used ONLY to
 cross-check our decoder during development (see docs/PUBLISHING.md). It is
-gitignored, never imported by `src/`, and `r6a analyze` works without it once
-our own payload decoders land (stages S2–S4).
+gitignored and never imported by `src/` except by the dev-only reference
+adapter (as a subprocess). `r6a analyze` runs entirely on our own decoders
+(stages S1–S5 done); `--parser oracle` exists for comparisons.

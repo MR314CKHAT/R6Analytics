@@ -5,6 +5,13 @@
 # enforced in code: a metric whose required capability is not `verified`/`derived`
 # returns UNIMPLEMENTED with a reason instead of a number.
 #
+# Resolution order (ingest/capabilities.py):
+#   1. base matrix   - what the replay format allows on this build, read with our
+#                      own decoder (the production path, parser kind "own");
+#   2. version rules - what changes for a game build range;
+#   3. parser rules  - measured weaknesses of a specific parser kind (the dev-time
+#                      oracle), applied last so they can only DOWNGRADE.
+#
 # Status vocabulary: verified | derived | partial | unreliable | unavailable
 #   verified    - measured to work on the build range
 #   derived     - computed from verified facts by a documented rule
@@ -32,47 +39,59 @@ note = "Map id, mode id, match id, round number, timestamps: all 27 files."
 
 [capability.roster_and_operators]
 status = "verified"
-note = "10 players per round with profileID, team index, operator name+id: 270/270 entries."
+note = "10 players per round: profileID, numeric id (= header playerid), team index, operator with swaps applied - 270/270, operator cross-checked against the header rolename 270/270."
 
 [capability.spawn_points]
 status = "verified"
-note = "Populated 270/270. Attackers give a spawn label, defenders repeat the site label."
+note = "Attacker spawn label decoded 135/135. Defenders spawn on the site, so their spawn is the site label (27/27 sites decoded)."
 
 [capability.team_sides]
 status = "verified"
-note = "teams[].role is derived upstream from operator ids and alternates per round."
+note = "Header alliance per player: 3 = attack, 4 = defense (270/270); alternates per round."
 
 [capability.round_winner_from_score_delta]
 status = "derived"
-note = "Every round exactly one team's cumulative score rises by 1; used as the primary outcome source."
+note = "Header startingteamscore -> teamscore: exactly one team gains one point in every round (27/27)."
 
 [capability.win_condition]
 status = "partial"
-note = "Present on the winning team in only 6/27 rounds (DefusedBomb, DisabledDefuser)."
+note = "Only bomb outcomes are decoded (DefusedBomb = completed plant won by attack, DisabledDefuser = completed disable): 6/27 rounds."
 
 [capability.team_won_flag]
-status = "unreliable"
-note = "4/27 rounds flag BOTH teams as won. Never a verdict on its own."
+status = "derived"
+note = "Own decoder sets won from the round's header score delta (exactly one winner, 27/27)."
 
 [capability.kill_feed]
 status = "verified"
-note = "199 kills with killer, victim, headshot flag and clock; matches stats[] on all rounds."
+note = "199 kills with killer, victim, headshot flag and clock; 27/27 rounds identical to the reference parser."
 
 [capability.scoreboard_stats]
 status = "verified"
-note = "Per-round per-player kills/died/assists/headshots/1vX; 0 mismatches against the kill feed."
+note = "In-game scoreboard rows: per-round score/assists/kills/deaths; deaths equal the kill feed 270/270, kills 268/270 (the game credits 2 kills differently from the feed)."
 
 [capability.operator_swap]
 status = "verified"
-note = "29 events with the new operator; all inside the preparation window."
+note = "36 swap writes on player entities; initial operator + swaps == header rolename for 270/270 players."
 
 [capability.defuser_event_timing]
 status = "verified"
-note = "6 plant + 2 defuse completions, consistent with the 6 rounds whose win condition implies a plant."
+note = "6 plant + 2 disable completions, identical in type and clock to the reference parser on 27/27 rounds."
+
+[capability.defuser_attribution]
+status = "verified"
+note = "Actor = owner of the defuser-interaction entity the timer runs on; 19/19 plant/disable sequences resolve to a player on the correct side who is alive at that clock."
+
+[capability.plant_start_events]
+status = "verified"
+note = "Start of every plant/disable attempt (state write 0/1 + first timer frame): 19 sequences, 11 of them aborted."
+
+[capability.room_locations]
+status = "verified"
+note = "Room label per player over the round (the HUD location), from each player's location entity: 270/270 players; 8/8 plant/disable actors in a site room; labels end at the kill-feed death."
 
 [capability.positions]
 status = "unavailable"
-note = "No coordinate is exposed. 119886 FC-UPDATE packets per round prove the data exists in the payload, but decoding it is a separate research stage."
+note = "No coordinate is exposed (room labels are, see room_locations). 119886 FC-UPDATE packets per round prove the data exists in the payload, but decoding it is a separate research stage."
 
 [capability.movement_rotation]
 status = "unavailable"
@@ -113,5 +132,18 @@ objective_located = "unavailable"
 battleye_events = "unavailable"
 player_leave = "unavailable"
 death_events = "unavailable"
-plant_start_events = "unavailable"
+
+# --- parser rules: measured weaknesses of a specific parser kind -------------
+# Applied after the version rules. The production decoder (kind "own") needs no
+# rule; the dev-time oracle (kind "oracle", r6-dissect v0.24.0) does.
+
+[[parser_rule]]
+kind = "oracle"
+reason = "r6-dissect v0.24.0 on this build: defuser events credited to players[0] (8/8), no plant/disable start events, 2/29 swaps misattributed + 7 missed, scoreboard score/assists 0 for 270/270, both teams 'won' in 4/27 rounds."
+[parser_rule.set]
 defuser_attribution = "unreliable"
+plant_start_events = "unavailable"
+operator_swap = "partial"
+scoreboard_stats = "partial"
+team_won_flag = "unreliable"
+room_locations = "unavailable"

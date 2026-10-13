@@ -124,6 +124,7 @@ def _round_dict(
             "derived_facts": [f.to_dict() for f in round_analysis.derived_facts],
             "role_assignments": [a.to_dict() for a in round_analysis.assignments],
             "metrics": [m.to_dict() for m in round_analysis.metrics],
+            "rooms": [r.to_dict() for r in round_analysis.rooms],
         }
         if include_player_ids:
             entry["players"] = [
@@ -207,6 +208,7 @@ def to_document(
             "Round outcomes come from the score delta, never from the payload's won flag.",
             "findings[] are interpretations; events[] and metrics[] stay factual.",
             "derived_facts[] name their rule and thresholds; the trade window is UNVALIDATED.",
+            "rooms[] are HUD room labels per player (not coordinates), cut at each death.",
         ],
     }
 

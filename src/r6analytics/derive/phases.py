@@ -5,6 +5,7 @@ this module turns that classification into matchable phase spans:
 
 * preparation -> action boundary index (from the jump threshold rule),
 * action phase start clock / elapsed duration,
+* post-plant phase (defuser countdown) when a plant completed,
 * round end (clock 0 in the observed data).
 
 It does NOT infer an "execute window": that would need positions/utility events.
@@ -24,14 +25,16 @@ from ..model.ids import derived_id
 _PHASE_RULE = RuleRef(
     rule_id="clock_phase_classification",
     description=(
-        "Classify each recorded countdown value as preparation/action using the "
-        "jump threshold between phases; values <= prep_clock_seconds before the "
-        "jump are preparation, everything after the jump is action."
+        "Classify each recorded countdown value as preparation/action/post_plant: "
+        "values after a completed plant run on the defuser countdown; before it, the "
+        "jump threshold separates preparation from action, and without a jump a "
+        "sequence that starts above the preparation clock is on the action clock."
     ),
     thresholds={
         "prep_clock_seconds": "clock.prep_clock_seconds",
         "action_clock_seconds": "clock.action_clock_seconds",
         "phase_jump_threshold_seconds": "clock.phase_jump_threshold_seconds",
+        "defuse_clock_seconds": "clock.defuse_clock_seconds",
     },
 )
 
@@ -49,6 +52,7 @@ def derive_phases(
 
     action_events = [e for e in clocked if e.phase is ClockPhase.ACTION]
     prep_events = [e for e in clocked if e.phase is ClockPhase.PREPARATION]
+    post_plant_events = [e for e in clocked if e.phase is ClockPhase.POST_PLANT]
 
     if action_events:
         start_clock = max(e.clock_seconds_remaining for e in action_events)
@@ -88,6 +92,42 @@ def derive_phases(
                 confidence=Confidence.HIGH,
                 capability=CapabilityStatus.DERIVED,
                 detail="observed preparation-phase countdown range from event clocks",
+            )
+        )
+
+    if post_plant_events:
+        plant = next(
+            (e for e in clocked if e.kind is EventKind.DEFUSER_PLANT_COMPLETE), None
+        )
+        out.append(
+            DerivedFact(
+                derived_id=derived_id(round_id, "post_plant_phase_span", 3),
+                round_id=round_id,
+                kind="post_plant_phase_span",
+                value={
+                    "plant_clock_seconds_remaining": (
+                        plant.clock_seconds_remaining if plant else None
+                    ),
+                    "plant_elapsed_action_seconds": (
+                        plant.elapsed_action_seconds if plant else None
+                    ),
+                    "events_in_post_plant": len(post_plant_events),
+                    "min_clock": min(e.clock_seconds_remaining for e in post_plant_events),
+                    "elapsed_is_lower_bound": any(
+                        e.elapsed_is_lower_bound for e in post_plant_events
+                    ),
+                },
+                method=_PHASE_RULE,
+                inputs=tuple(
+                    ([plant.event_id] if plant else [])
+                    + [e.event_id for e in post_plant_events[:5]]
+                ),
+                confidence=Confidence.HIGH,
+                capability=CapabilityStatus.DERIVED,
+                detail=(
+                    f"events after the plant completion run on the "
+                    f"{clock.defuse_clock_seconds}s defuser countdown"
+                ),
             )
         )
 

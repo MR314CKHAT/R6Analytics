@@ -1,0 +1,538 @@
+"""Production ingest adapter built entirely on our own decoders (stage S5).
+
+`OwnDecoderAdapter` turns a `.rec` file into a `RawRound` with
+``parser.kind == "own"``. It needs nothing but the standard library: container
+(S1), kill feed (S2), roster/swaps/scoreboard/site (S3) and defuser (S4).
+
+The payload deliberately uses the same schema as the dev-time oracle, so every
+layer above the ingest boundary works unchanged. Where our decoders know MORE or
+BETTER than the oracle, the payload says so explicitly instead of silently
+diverging (docs/REPLAY_FORMAT.md section 12):
+
+* ``players[].id`` is the real numeric player id (oracle: a constant garbage
+  value for 84/270 players) and ``players[].operator`` has swaps applied with
+  correct attribution (oracle: 12/270 wrong).
+* ``teams[].won`` / ``winCondition`` come from this round's header score delta
+  and sit on the actual winner (oracle: both teams "won" in 4/27 rounds).
+* defuser events carry the real planter/disabler (oracle: always players[0]),
+  and plant/disable *start* events are emitted.
+* ``stats[].score`` / ``assists`` come from the in-game scoreboard as per-round
+  deltas (oracle: 0 for all 270 entries); cumulative values sit under
+  ``stats[].scoreboard``.
+* ``playerRooms`` (not in the oracle schema) is every player's room-by-room path
+  with clock and phase, cut at the player's death; kill and defuser entries carry
+  the rooms of the players involved (``killerRoom`` / ``targetRoom`` / ``room``).
+
+Anything that cannot be decoded is ``None``/absent plus a note in
+`RawRound.quality` - never a placeholder value.
+"""
+
+from __future__ import annotations
+
+from bisect import bisect_left, bisect_right
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+from .. import __version__
+from ..config.models import Config
+from ..decoder.container import RecContainer, available_backend, load
+from ..decoder.defuser import DefuserAction, decode_defuser_actions
+from ..decoder.header import HeaderPlayer, decode_header
+from ..decoder.match_feedback import TimeRecord, decode_kill_records, decode_time_records
+from ..decoder.players import PlayerRecord, decode_operator_swaps, decode_player_records
+from ..decoder.rooms import RoomSample, decode_room_samples
+from ..decoder.scanner import PatternSet, load_patterns
+from ..decoder.scoreboard import ScoreboardRow, decode_scoreboard
+from ..decoder.site import decode_site_records, site_for_defending_team
+from .base import ParserIdentity, RawRound
+from .game_ids import GameIds, load_game_ids
+
+# Match-feedback type ids, identical to the oracle's vocabulary.
+_FEEDBACK_IDS = {
+    "Kill": 0,
+    "DefuserPlantStart": 2,
+    "DefuserPlantComplete": 3,
+    "DefuserDisableStart": 4,
+    "DefuserDisableComplete": 5,
+    "OperatorSwap": 7,
+}
+
+
+def _clock(seconds: int) -> str:
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+#: Measured preparation countdown (config `clock.prep_clock_seconds`): ticks above
+#: it can only belong to the action clock.
+_PREP_CLOCK_SECONDS = 45
+
+
+class _Clock:
+    """Latest validated tick at or before a payload offset, plus its phase.
+
+    The tick stream itself shows the phases (docs/REPLAY_FORMAT.md 11.6): the first
+    tick above the preparation clock starts the action phase, and everything after
+    a completed plant runs on the defuser countdown.
+    """
+
+    def __init__(self, ticks: tuple[TimeRecord, ...], plant_offset: int | None = None) -> None:
+        self._ticks = ticks
+        self._offsets = [t.offset for t in ticks]
+        self._action_start = next(
+            (t.offset for t in ticks if t.seconds > _PREP_CLOCK_SECONDS), None
+        )
+        self._plant_offset = plant_offset
+
+    def at(self, offset: int) -> int | None:
+        index = bisect_right(self._offsets, offset) - 1
+        if index < 0:
+            return None
+        if index == 0 and self._opens_with_zero():
+            # The stream opens with a 0 tick before the 44..0 preparation countdown;
+            # what is written there is the round-start state (full prep clock).
+            return _PREP_CLOCK_SECONDS
+        return self._ticks[index].seconds
+
+    def _opens_with_zero(self) -> bool:
+        return (
+            len(self._ticks) > 1
+            and self._ticks[0].seconds == 0
+            and 0 < self._ticks[1].seconds <= _PREP_CLOCK_SECONDS
+        )
+
+    def phase(self, offset: int) -> str:
+        if self._plant_offset is not None and offset > self._plant_offset:
+            return "post_plant"
+        if self._action_start is not None and offset >= self._action_start:
+            return "action"
+        return "preparation"
+
+    def round_end(self) -> dict[str, Any] | None:
+        """Clock at round end: the tick before the trailing ``0`` end marker.
+
+        Measured: every round's tick stream ends with ``0`` after the last real
+        value (e.g. ``... 19 18 0`` - the round ended at 18).
+        """
+        if not self._ticks:
+            return None
+        last = self._ticks[-1]
+        if last.seconds == 0 and len(self._ticks) > 1 and self._ticks[-2].seconds > 1:
+            last = self._ticks[-2]
+        return {
+            "time": _clock(last.seconds),
+            "timeInSeconds": last.seconds,
+            "phase": self.phase(last.offset),
+        }
+
+
+class _Rooms:
+    """Room samples per player entity, cut at the player's death.
+
+    Measured: in 14/199 deaths the dead body still crosses a room boundary 1-3 s
+    later; those samples are not the player's position and are dropped.
+    """
+
+    def __init__(self, samples: tuple[RoomSample, ...], deaths: dict[int, int]) -> None:
+        self._by_player: dict[int, list[RoomSample]] = defaultdict(list)
+        for sample in samples:
+            death = deaths.get(sample.player_entity_id)
+            if death is not None and sample.offset > death:
+                continue
+            self._by_player[sample.player_entity_id].append(sample)
+        self._offsets = {p: [s.offset for s in ss] for p, ss in self._by_player.items()}
+
+    def at(self, player: int | None, offset: int) -> str | None:
+        """Last room the player was in before *offset*."""
+        if player is None:
+            return None
+        samples = self._by_player.get(player, [])
+        index = bisect_left(self._offsets.get(player, []), offset) - 1
+        while index >= 0 and samples[index].room is None:
+            index -= 1
+        return samples[index].room if index >= 0 else None
+
+    def path(self, player: int | None, clock: _Clock) -> list[dict[str, Any]]:
+        """Room changes in time order (consecutive duplicates and "nowhere" removed)."""
+        out: list[dict[str, Any]] = []
+        for sample in self._by_player.get(player, []) if player is not None else []:
+            seconds = clock.at(sample.offset)
+            if sample.room is None or seconds is None:
+                continue
+            if out and out[-1]["room"] == sample.room:
+                continue
+            out.append(
+                {
+                    "time": _clock(seconds),
+                    "timeInSeconds": seconds,
+                    "phase": clock.phase(sample.offset),
+                    "room": sample.room,
+                }
+            )
+        return out
+
+
+def _feedback(name: str, username: str | None, seconds: int | None, **extra: Any) -> dict[str, Any] | None:
+    if seconds is None:
+        return None  # an event without a clock is not emitted (no fabricated time)
+    entry: dict[str, Any] = {"type": {"name": name, "id": _FEEDBACK_IDS[name]}}
+    if username is not None:
+        entry["username"] = username
+    entry.update(extra)
+    entry["time"] = _clock(seconds)
+    entry["timeInSeconds"] = seconds
+    return entry
+
+
+def _percentage(part: int, whole: int) -> float | int:
+    if not whole:
+        return 0
+    value = part / whole * 100
+    return int(value) if value == int(value) else value
+
+
+def _one_vs_x(
+    kills: list[tuple[str, str]], team_of: dict[str, int | None], winner: int | None
+) -> dict[str, int]:
+    """1vX: a winning-team player who became their team's last survivor.
+
+    X = opponents alive at that moment. Reproduces the oracle's 7/7 entries on the
+    corpus with no extra ones (docs/REPLAY_FORMAT.md section 12).
+    """
+    if winner is None:
+        return {}
+    alive: dict[int, set[str]] = {0: set(), 1: set()}
+    for name, team in team_of.items():
+        if team in alive:
+            alive[team].add(name)
+    out: dict[str, int] = {}
+    for _killer, victim in kills:
+        team = team_of.get(victim)
+        if team in alive:
+            alive[team].discard(victim)
+        if len(alive[winner]) == 1:
+            survivor = next(iter(alive[winner]))
+            out.setdefault(survivor, len(alive[1 - winner]))
+    return out
+
+
+class OwnDecoderAdapter:
+    """`ReplayParser` implementation on top of `r6analytics.decoder`."""
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        *,
+        game_ids: GameIds | None = None,
+        pattern_set: PatternSet | None = None,
+    ) -> None:
+        self._config = config
+        self._ids = game_ids or load_game_ids()
+        self._patterns = pattern_set or load_patterns()
+
+    @property
+    def identity(self) -> ParserIdentity:
+        return ParserIdentity(
+            name="r6analytics-decoder",
+            version=__version__,
+            kind="own",
+            note="own stdlib decoder (container, kill feed, roster, swaps, scoreboard, site, defuser)",
+        )
+
+    def available(self) -> bool:
+        return available_backend()
+
+    def parse_round(self, path: Path) -> RawRound:
+        container = load(path)
+        payload, notes = build_round_payload(container, self._ids, self._patterns)
+        return RawRound(source_path=path, payload=payload, parser=self.identity, quality=tuple(notes))
+
+    def parse_match(self, root: Path) -> list[RawRound]:
+        files = sorted(root.rglob("*.rec")) if root.is_dir() else [root]
+        if not files:
+            raise FileNotFoundError(f"no .rec files under {root}")
+        rounds = [self.parse_round(path) for path in files]
+        rounds.sort(
+            key=lambda r: (
+                int(r.payload.get("roundNumber") or 0),
+                int(r.payload.get("overtimeRoundNumber") or 0),
+                r.filename,
+            )
+        )
+        return rounds
+
+
+def build_round_payload(
+    container: RecContainer, ids: GameIds, patterns: PatternSet
+) -> tuple[dict[str, Any], list[str]]:
+    """Decode one container into the oracle-compatible payload (+ quality notes)."""
+    header = decode_header(container)
+    data = container.payload
+    notes: list[str] = []
+
+    records = decode_player_records(data, patterns)
+    by_entity = {r.entity_id: r for r in records if r.entity_id is not None}
+    by_player_id = {r.player_id: r for r in records if r.player_id is not None}
+    swaps = decode_operator_swaps(data, frozenset(by_entity), patterns)
+    kills = decode_kill_records(data, patterns)
+    actions = decode_defuser_actions(data, patterns)
+    plant_offset = next(
+        (a.completion_offset for a in actions if a.kind == "plant" and a.completed), None
+    )
+    clock = _Clock(decode_time_records(data, patterns), plant_offset)
+    rows = {row.owner_entity_id: row for row in decode_scoreboard(data)}
+    sites = decode_site_records(data)
+
+    sides = {team: header.team_side(team) for team in (0, 1)}
+    defending = next((team for team, side in sides.items() if side == "Defense"), None)
+    site_record = site_for_defending_team(sites, defending)
+    site = site_record.label if site_record else None
+    if site is None:
+        notes.append(f"site not decoded ({len(sites)} site records, defending team {defending})")
+
+    last_swap: dict[int, int] = {}
+    for swap in swaps:
+        last_swap[swap.entity_id] = swap.operator_id
+
+    def username_of(entity: int | None) -> str | None:
+        record = by_entity.get(entity) if entity is not None else None
+        return record.username if record else None
+
+    entity_of = {r.username: r.entity_id for r in records}
+    deaths: dict[int, int] = {}
+    for kill in kills:
+        victim = entity_of.get(kill.target_username)
+        if victim is not None:
+            deaths.setdefault(victim, kill.offset)
+    rooms = _Rooms(decode_room_samples(data, frozenset(by_entity)), deaths)
+
+    # --- players (header order, joined on the numeric player id) -------------
+    # Notes never carry usernames or player ids: publishable output pseudonymizes
+    # by exact value, so an identifier inside prose would survive redaction.
+    players: list[dict[str, Any]] = []
+    joined: set[int] = set()
+    for hp in header.players:
+        record = by_player_id.get(hp.player_id)
+        if record is None:
+            notes.append(f"header player #{hp.index} has no payload record")
+        else:
+            joined.add(id(record))
+        players.append(_player_entry(hp.player_id, record, hp, last_swap, ids, site, notes))
+    for index, record in enumerate(records):
+        if id(record) not in joined:
+            notes.append(f"payload player record #{index} has no header row; team unknown")
+            players.append(_player_entry(record.player_id, record, None, last_swap, ids, site, notes))
+
+    # --- teams + outcome -------------------------------------------------------
+    winner = header.round_winner()
+    if winner is None:
+        notes.append(
+            f"round winner not derivable from header scores "
+            f"{header.starting_scores} -> {header.scores}"
+        )
+    plant_done = any(a.kind == "plant" and a.completed for a in actions)
+    disable_done = any(a.kind == "disable" and a.completed for a in actions)
+    teams: list[dict[str, Any]] = []
+    for index in (0, 1):
+        start, end = header.starting_scores[index], header.scores[index]
+        team: dict[str, Any] = {
+            "name": header.team_names[index],
+            "startingScore": start,
+            "score": end,
+            "won": winner == index,
+            "role": sides[index],
+        }
+        condition = None
+        if winner == index:
+            if sides[index] == "Defense" and disable_done:
+                condition = "DisabledDefuser"
+            elif sides[index] == "Attack" and plant_done and not disable_done:
+                condition = "DefusedBomb"
+        if condition:
+            team["winCondition"] = condition
+        teams.append(team)
+
+    # --- match feedback (payload order) ----------------------------------------
+    feedback: list[tuple[int, dict[str, Any]]] = []
+    for kill in kills:
+        feedback.append(
+            (
+                kill.offset,
+                {
+                    "type": {"name": "Kill", "id": 0},
+                    "username": kill.killer_username,
+                    "target": kill.target_username,
+                    "headshot": kill.headshot,
+                    "time": kill.clock,
+                    "timeInSeconds": kill.time_seconds,
+                    "killerRoom": rooms.at(entity_of.get(kill.killer_username), kill.offset),
+                    "targetRoom": rooms.at(entity_of.get(kill.target_username), kill.offset),
+                },
+            )
+        )
+    for swap in swaps:
+        entry = _feedback(
+            "OperatorSwap",
+            username_of(swap.entity_id),
+            clock.at(swap.offset),
+            operator={"name": ids.operator_name(swap.operator_id), "id": swap.operator_id},
+        )
+        if entry:
+            feedback.append((swap.offset, entry))
+    for action in actions:
+        feedback.extend(
+            _defuser_feedback(action, username_of(action.owner_entity_id), clock, rooms)
+        )
+    feedback.sort(key=lambda item: item[0])
+
+    # --- stats -----------------------------------------------------------------
+    stats = _stats(players, kills, rows, by_player_id, winner)
+
+    payload: dict[str, Any] = {
+        "gameVersion": header.game_version,
+        "codeVersion": header.code_version,
+        "timestamp": header.timestamp,
+        "matchType": {"name": ids.match_type(header.match_type_id), "id": header.match_type_id},
+        "map": {"name": ids.map_name(header.world_id), "id": header.world_id},
+        "site": site,
+        "recordingPlayerID": header.recording_player_id,
+        "recordingProfileID": header.recording_profile_id,
+        "additionalTags": header.additional_tags,
+        "gamemode": {"name": ids.game_mode(header.gamemode_id), "id": header.gamemode_id},
+        "roundsPerMatch": header.rounds_per_match,
+        "roundsPerMatchOvertime": header.rounds_per_match_overtime,
+        "roundNumber": header.round_number,
+        "overtimeRoundNumber": header.overtime_round_number,
+        "teams": teams,
+        "players": players,
+        "gmSettings": list(header.gm_settings),
+        "playlistCategory": header.playlist_category,
+        "matchID": header.match_id,
+        "matchFeedback": [entry for _, entry in feedback],
+        "stats": stats,
+        "roundEnd": clock.round_end(),
+        "playerRooms": [
+            {
+                "username": player.get("username"),
+                "rooms": rooms.path(entity_of.get(player.get("username")), clock),
+            }
+            for player in players
+        ],
+    }
+    for label, value in (
+        ("map", payload["map"]["name"]),
+        ("match type", payload["matchType"]["name"]),
+        ("game mode", payload["gamemode"]["name"]),
+    ):
+        if value is None:
+            notes.append(f"{label} id not in the measured name tables (config/)")
+    return payload, notes
+
+
+def _player_entry(
+    player_id: int | None,
+    record: PlayerRecord | None,
+    hp: HeaderPlayer | None,
+    last_swap: dict[int, int],
+    ids: GameIds,
+    site: str | None,
+    notes: list[str],
+) -> dict[str, Any]:
+    operator_id: int | None = None
+    if record is not None:
+        operator_id = last_swap.get(record.entity_id, record.initial_operator_id)
+    operator_name = ids.operator_name(operator_id)
+    role_name = hp.role_name if hp is not None else None
+    if operator_id is not None and operator_name is None:
+        notes.append(f"operator id {operator_id} not in config/operators.toml (header rolename {role_name!r})")
+    if ids.operator_matches_role(operator_id, role_name) is False:
+        notes.append(f"decoded operator {operator_name!r} disagrees with header rolename {role_name!r}")
+
+    side = hp.side if hp is not None else None
+    if side == "Defense":
+        spawn = site  # defenders spawn on the defended site (oracle convention)
+    else:
+        spawn = record.spawn if record is not None and record.spawn else None
+
+    entry: dict[str, Any] = {
+        "id": player_id,
+        "profileID": record.profile_id if record else None,
+        "username": record.username if record else (hp.name if hp is not None else None),
+        "teamIndex": hp.team if hp is not None else None,
+        "operator": {"name": operator_name, "id": operator_id},
+    }
+    if hp is not None:
+        entry.update(
+            {
+                "heroName": hp.hero_name,
+                "alliance": hp.alliance,
+                "roleImage": hp.role_image,
+                "roleName": hp.role_name,
+                "rolePortrait": hp.role_portrait,
+            }
+        )
+    entry["spawn"] = spawn
+    return entry
+
+
+def _defuser_feedback(
+    action: DefuserAction, username: str | None, clock: _Clock, rooms: _Rooms
+) -> list[tuple[int, dict[str, Any]]]:
+    base = "DefuserPlant" if action.kind == "plant" else "DefuserDisable"
+    owner = action.owner_entity_id
+    out: list[tuple[int, dict[str, Any]]] = []
+    start = _feedback(
+        f"{base}Start", username, clock.at(action.start_offset),
+        room=rooms.at(owner, action.start_offset),
+    )
+    if start:
+        out.append((action.start_offset, start))
+    if action.completion_offset is not None:
+        done = _feedback(
+            f"{base}Complete", username, clock.at(action.completion_offset),
+            room=rooms.at(owner, action.completion_offset),
+        )
+        if done:
+            out.append((action.completion_offset, done))
+    return out
+
+
+def _stats(
+    players: list[dict[str, Any]],
+    kills: tuple[Any, ...],
+    rows: dict[int, ScoreboardRow],
+    by_player_id: dict[int, PlayerRecord],
+    winner: int | None,
+) -> list[dict[str, Any]]:
+    kill_count = Counter(k.killer_username for k in kills)
+    headshots = Counter(k.killer_username for k in kills if k.headshot)
+    died = {k.target_username for k in kills}
+    team_of = {p["username"]: p.get("teamIndex") for p in players if p.get("username")}
+    clutch = _one_vs_x([(k.killer_username, k.target_username) for k in kills], team_of, winner)
+    out: list[dict[str, Any]] = []
+    for player in players:
+        name = player.get("username")
+        record = by_player_id.get(player.get("id"))
+        row = rows.get(record.entity_id) if record is not None and record.entity_id is not None else None
+        entry: dict[str, Any] = {
+            "username": name,
+            "score": row.round_delta("score") if row else None,
+            "kills": kill_count[name],
+            "died": name in died,
+            "assists": row.round_delta("assists") if row else None,
+            "headshots": headshots[name],
+            "headshotPercentage": _percentage(headshots[name], kill_count[name]),
+        }
+        if clutch.get(name):
+            entry["1vX"] = clutch[name]
+        if row is not None:
+            entry["scoreboard"] = {
+                "cumulative": dict(row.last),
+                "round": {
+                    name_: row.round_delta(name_)
+                    for name_ in ("kills", "deaths", "assists", "score")
+                    if row.round_delta(name_) is not None
+                },
+            }
+        out.append(entry)
+    return out

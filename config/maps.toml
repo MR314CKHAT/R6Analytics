@@ -1,5 +1,6 @@
 # ---------------------------------------------------------------------------
 # Map registry - MEASURED site and spawn labels only, no invented geometry.
+# `world_id` is the header `worldid`; the own decoder resolves map names with it.
 # ---------------------------------------------------------------------------
 # Every label below was observed in the 27-round corpus (Y10S1_Alpha02). Labels
 # come straight from the replay payload (`site` and `players[].spawn`); nothing
@@ -16,6 +17,7 @@ measured_on = "27 rounds / 5 maps (Y10S1_Alpha02)"
 [[map]]
 id = "skyscraper"
 payload_name = "Skyscraper"
+world_id = 276279025182  # header `worldid`
 rounds_seen = 4
 sites = [
   "2F Karaoke, 2F Tea Room",
@@ -27,6 +29,7 @@ spawns = ["Ventilation Units", "Tower"]
 [[map]]
 id = "villa"
 payload_name = "Villa"
+world_id = 88107330328  # header `worldid`
 rounds_seen = 5
 sites = [
   "2F Games Room, 2F Aviator Room",
@@ -38,6 +41,7 @@ spawns = ["Main Road", "Ruins", "Fountain"]
 [[map]]
 id = "kafe_dostoyevsky"
 payload_name = "KafeDostoyevsky"
+world_id = 1378191338  # header `worldid`
 rounds_seen = 4
 sites = [
   "3F Cocktail Lounge, 3F Bar",
@@ -49,6 +53,7 @@ spawns = ["Christmas Market", "River Docks", "Park"]
 [[map]]
 id = "club_house"
 payload_name = "ClubHouse"
+world_id = 837214085  # header `worldid`
 rounds_seen = 6
 sites = [
   "2F Bedroom, 2F Gym",
@@ -60,6 +65,7 @@ spawns = ["Main Gate", "Warehouse", "Construction Site", "Shipping Dock"]
 [[map]]
 id = "theme_park"
 payload_name = "ThemePark"
+world_id = 199824623654  # header `worldid`
 rounds_seen = 8
 sites = [
   "2F Initiation Room, 2F Office",

@@ -57,6 +57,7 @@ def load_config(path: str | Path | None = None) -> Config:
             prep_clock_seconds=int(clock["prep_clock_seconds"]),
             phase_jump_threshold_seconds=int(clock["phase_jump_threshold_seconds"]),
             round_end_clock_seconds=int(clock["round_end_clock_seconds"]),
+            defuse_clock_seconds=int(clock.get("defuse_clock_seconds", 45)),
         ),
         trade=TradeConfig(
             window_seconds=float(trade["window_seconds"]),

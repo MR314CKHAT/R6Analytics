@@ -149,12 +149,26 @@ def test_document_redacts_local_paths_by_default(analysis) -> None:
 def test_document_embeds_provenance(analysis) -> None:
     document = to_document(analysis)
     prov = document["provenance"]
-    assert prov["parser"]["name"] == "r6-dissect"
+    # production path: our own decoder, no third-party parser involved
+    assert prov["parser"]["kind"] == "own"
+    assert prov["parser"]["name"] == "r6analytics-decoder"
     assert prov["config_hash"] == analysis.config_hash
     assert prov["thresholds_used"]
     assert prov["capabilities"]["capabilities"]["positions"]["status"] == "unavailable"
     assert document["metric_summary"]["unimplemented"] > 0
 
+
+
+def test_room_paths_reach_the_document(analysis) -> None:
+    document = to_document(analysis)
+    for entry in document["rounds"]:
+        rooms = entry["rooms"]
+        assert len(rooms) == 10
+        for player in rooms:
+            assert player["player_id"].startswith("player_"), "rooms must be pseudonymized"
+            assert player["path"]
+            # action + post-plant time cannot exceed the action clock plus the defuser clock
+            assert sum(player["seconds_in_room"].values()) <= 180 + 45 + 10
 
 
 def test_outcomes_never_come_from_the_won_flag(analysis) -> None:

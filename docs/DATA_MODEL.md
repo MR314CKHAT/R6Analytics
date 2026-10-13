@@ -32,7 +32,9 @@ whole point: absence stays visible per-instrument.
 
 `model/events.py::EventKind` is the implemented vocabulary (round_start,
 operator_selected, operator_swap, spawn_selected, kill, death,
-defuser_plant_complete, defuser_disable_complete, round_outcome).
+defuser_plant_start, defuser_plant_complete, defuser_disable_start,
+defuser_disable_complete, round_outcome). Defuser events carry the actor's
+`player_id` only when capability `defuser_attribution` allows values.
 
 `UNIMPLEMENTED_EVENT_KINDS` lists names that findings may REFER to with an
 explicit reason (e.g. `breach_completed` → "needs wall destruction or gadget
@@ -50,16 +52,28 @@ On this build `death_events` is unavailable (version rule ≥ Y9S1). Therefore:
 ## Clock
 
 `clock_seconds_remaining` is the **recorded countdown** (bigger = earlier in
-real time). `phase` ∈ preparation/action/unknown comes from the sequence-based
-jump rule (`normalize/timeline.py`); `elapsed_action_seconds` is derived from
-the configured action clock (180 s, measured max 169 s).
+real time within one phase). `phase` ∈ preparation/action/post_plant/unknown
+comes from `normalize/timeline.py`: everything after a completed plant is
+`post_plant` (45 s defuser countdown); before it the jump rule separates
+preparation from action. `elapsed_action_seconds` is one monotonic axis over
+action and post-plant time (`elapsed_is_lower_bound` when the plant completed
+at `0:00`); derived trades use it.
+
+## Rooms
+
+Every round entry carries `rooms[]`: per player the observed `path` (room, phase,
+clock, elapsed), the `death_room`, and `seconds_in_room` (action + post-plant).
+Kill events add `killer_room` / `victim_room`, defuser events `room` — all only when
+capability `room_locations` allows values (own decoder). Rooms are HUD labels, not
+coordinates.
 
 ## Round outcome
 
 `RoundOutcome.source` ∈ `score_delta | win_condition | unavailable`. Primary
-source is the match-level cumulative score delta (exactly one team +1 per round,
-measured 27/27). The payload's `won` flag never decides (4/27 rounds flag both
-teams); it only triggers `Flag.TEAM_WON_FLAG_AMBIGUOUS`.
+source is the round's own score delta (`startingScore` → `score`, exactly one
+team +1, measured 27/27); the match-level sequence is the fallback. The
+payload's `won` flag never decides; an ambiguous flag only triggers
+`Flag.TEAM_WON_FLAG_AMBIGUOUS` (oracle: 4/27 rounds).
 
 ## Player identity
 

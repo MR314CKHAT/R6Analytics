@@ -5,14 +5,16 @@ values. Two behaviours are enforced so the engine cannot invent anything:
 
 1. A capability that does not `allow_values` (partial/unreliable/unavailable) never
    yields an event - except in the documented case where the event itself is sound
-   but one of its *fields* is not. Defuser events are exactly that case: the
-   completion time is verified, the credited player is known-broken, so the event is
-   emitted with `player_id = None` plus a quality flag.
+   but one of its *fields* is not. Defuser events from a parser whose attribution
+   is not verified (the dev-time oracle) are exactly that case: the timing is
+   verified, the credited player is not, so the event is emitted with
+   `player_id = None` plus a quality flag. The own decoder attributes structurally.
 2. Every event carries a `SourceRef` (payload index or field) and a confidence.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,15 +31,28 @@ _FEEDBACK_KIND_MAP: dict[str, EventKind] = {
     "Kill": EventKind.KILL,
     "Death": EventKind.DEATH,
     "OperatorSwap": EventKind.OPERATOR_SWAP,
+    "DefuserPlantStart": EventKind.DEFUSER_PLANT_START,
     "DefuserPlantComplete": EventKind.DEFUSER_PLANT_COMPLETE,
+    "DefuserDisableStart": EventKind.DEFUSER_DISABLE_START,
     "DefuserDisableComplete": EventKind.DEFUSER_DISABLE_COMPLETE,
 }
+
+_DEFUSER_KINDS = frozenset(
+    {
+        EventKind.DEFUSER_PLANT_START,
+        EventKind.DEFUSER_PLANT_COMPLETE,
+        EventKind.DEFUSER_DISABLE_START,
+        EventKind.DEFUSER_DISABLE_COMPLETE,
+    }
+)
 
 _CAPABILITY_FOR_KIND: dict[EventKind, str] = {
     EventKind.KILL: "kill_feed",
     EventKind.DEATH: "death_events",
     EventKind.OPERATOR_SWAP: "operator_swap",
+    EventKind.DEFUSER_PLANT_START: "plant_start_events",
     EventKind.DEFUSER_PLANT_COMPLETE: "defuser_event_timing",
+    EventKind.DEFUSER_DISABLE_START: "plant_start_events",
     EventKind.DEFUSER_DISABLE_COMPLETE: "defuser_event_timing",
     EventKind.OPERATOR_SELECTED: "roster_and_operators",
     EventKind.SPAWN_SELECTED: "spawn_points",
@@ -172,18 +187,24 @@ def build_feedback_events(
         value: dict[str, Any] = {}
         detail = ""
         confidence = Confidence.OBSERVED
+        rooms_ok = capabilities.status("room_locations").allows_values
         if kind is EventKind.KILL:
             value = {
                 "killer_username": username,
                 "victim_username": target,
                 "headshot": update.get("headshot"),
             }
+            if rooms_ok:
+                value["killer_room"] = update.get("killerRoom")
+                value["victim_room"] = update.get("targetRoom")
         elif kind is EventKind.OPERATOR_SWAP:
             value = {"operator": _operator_name(update.get("operator"))}
-        elif kind in (EventKind.DEFUSER_PLANT_COMPLETE, EventKind.DEFUSER_DISABLE_COMPLETE):
+        elif kind in _DEFUSER_KINDS:
             attribution = capabilities.status("defuser_attribution")
             if attribution.allows_values:
                 value = {"credited_username": username}
+                if rooms_ok:
+                    value["room"] = update.get("room")
             else:
                 value = {"credited_username_ignored": username, "attribution": str(attribution)}
                 player_id = None
@@ -236,7 +257,13 @@ def build_events(
     feedback_events, unresolved, _ = build_feedback_events(round_info, capabilities, quality)
 
     clock_model = ClockModel(config.clock)
-    assignment = clock_model.classify([e.clock_seconds_remaining for e in feedback_events])
+    plant_index = next(
+        (i for i, e in enumerate(feedback_events) if e.kind is EventKind.DEFUSER_PLANT_COMPLETE),
+        None,
+    )
+    assignment = clock_model.classify(
+        [e.clock_seconds_remaining for e in feedback_events], plant_index=plant_index
+    )
     clocked: list[NormalizedEvent] = [
         replace_clock(event, observation, index)
         for index, (event, observation) in enumerate(
@@ -297,43 +324,18 @@ def build_events(
 
 def replace_clock(event: NormalizedEvent, observation: Any, sequence: int) -> NormalizedEvent:
     """Copy an event with its clock classified (kept explicit for traceability)."""
-    return NormalizedEvent(
-        event_id=event.event_id,
-        round_id=event.round_id,
-        kind=event.kind,
+    return dataclasses.replace(
+        event,
         sequence=sequence,
-        source=event.source,
-        provenance=event.provenance,
-        confidence=event.confidence,
-        capability=event.capability,
         clock_seconds_remaining=observation.clock_seconds_remaining,
         phase=observation.phase,
         elapsed_action_seconds=observation.elapsed_action_seconds,
-        player_id=event.player_id,
-        related_player_ids=event.related_player_ids,
-        value=event.value,
-        detail=event.detail,
+        elapsed_is_lower_bound=getattr(observation, "elapsed_is_lower_bound", False),
     )
 
 
 def replace_sequence(event: NormalizedEvent, sequence: int) -> NormalizedEvent:
-    return NormalizedEvent(
-        event_id=event.event_id,
-        round_id=event.round_id,
-        kind=event.kind,
-        sequence=sequence,
-        source=event.source,
-        provenance=event.provenance,
-        confidence=event.confidence,
-        capability=event.capability,
-        clock_seconds_remaining=event.clock_seconds_remaining,
-        phase=event.phase,
-        elapsed_action_seconds=event.elapsed_action_seconds,
-        player_id=event.player_id,
-        related_player_ids=event.related_player_ids,
-        value=event.value,
-        detail=event.detail,
-    )
+    return dataclasses.replace(event, sequence=sequence)
 
 
 def attacker_ids(round_info: RoundInfo) -> tuple[str, ...]:

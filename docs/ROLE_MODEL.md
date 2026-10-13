@@ -45,8 +45,9 @@ attackers can carry it is not in the measured data, so it is not guessed
 Ten spec metrics exist in `metrics/hard_breacher.py`:
 
 * **Computing**: breacher_survival, breacher_death_timing,
-  breach_to_plant_relationship (correlation only — planter identity excluded as
-  `defuser_attribution` is unreliable), role_confidence.
+  breach_to_plant_relationship (correlation only — names the planter and
+  whether it was the assigned breacher when `defuser_attribution` is verified,
+  i.e. with the own decoder), role_confidence.
 * **UNIMPLEMENTED** (definitions present, blocked on capabilities):
   breach_success_rate, effective_breach_rate, breach_timing,
   breach_to_execute_delay, team_utilization_of_breach, breach_failure_context,

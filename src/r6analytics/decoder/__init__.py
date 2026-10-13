@@ -13,7 +13,9 @@ from .container import (
     available_backend,
     load,
 )
+from .defuser import DefuserAction, decode_defuser_actions
 from .errors import DecoderUnavailableError, RecFormatError, RecIntegrityError
+from .header import HeaderPlayer, MatchHeader, decode_header
 from .match_feedback import (
     KillRecord,
     TimeRecord,
@@ -21,24 +23,38 @@ from .match_feedback import (
     decode_time_records,
     kill_records_as_payload,
 )
-from .players import PlayerRecord, decode_player_records
+from .players import OperatorSwap, PlayerRecord, decode_operator_swaps, decode_player_records
+from .scoreboard import ScoreboardRow, decode_scoreboard
+from .site import SiteRecord, decode_site_records, site_for_defending_team
 
 __all__ = [
     "DecoderUnavailableError",
+    "DefuserAction",
     "Frame",
+    "HeaderPlayer",
     "KillRecord",
+    "MatchHeader",
+    "OperatorSwap",
+    "PlayerRecord",
     "RecContainer",
     "RecFormatError",
     "RecIntegrityError",
+    "ScoreboardRow",
+    "SiteRecord",
     "StdlibZstdBackend",
     "StringPair",
     "TimeRecord",
     "ZstdBackend",
     "available_backend",
+    "decode_defuser_actions",
+    "decode_header",
     "decode_kill_records",
+    "decode_operator_swaps",
+    "decode_player_records",
+    "decode_scoreboard",
+    "decode_site_records",
     "decode_time_records",
     "kill_records_as_payload",
-    "PlayerRecord",
-    "decode_player_records",
     "load",
+    "site_for_defending_team",
 ]

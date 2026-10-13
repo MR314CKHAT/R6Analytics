@@ -3,6 +3,10 @@
 **Status:** every statement below was produced by running the pinned parser against the
 27 real replays in our corpus, or by decoding the raw `.rec` bytes ourselves.
 Nothing here is copied from a README, and nothing is assumed.
+
+Sections 1-8 describe what the **dev-time oracle** (r6-dissect v0.24.0) reports;
+where our own decoder later proved the oracle wrong, the section says so and points
+to sections 11-12, which document the **own decoder** that production now uses.
 Raw parser output lives in `out/raw/` (git-ignored).
 
 ## 1. Corpus
@@ -69,10 +73,12 @@ matchFeedback, stats`.
   IDs. Verified to **alternate between rounds** (`teamIndex` is not a side).
 * `teams[i].score` — cumulative match score; **verified consistent**: in all 5 matches every
   round exactly one team's score increased by exactly 1.
-* `teams[i].won` — **UNRELIABLE**: 4 of 27 rounds flag **both** teams as `won: true`.
+* `teams[i].won` — **UNRELIABLE** (oracle): 4 of 27 rounds flag **both** teams as `won: true`.
   Never use it as the primary outcome source.
-* `teams[i].winCondition` — present on the winning team in only **6/27** rounds
-  (`DefusedBomb` ×4, `DisabledDefuser` ×2). Missing for the other 21 rounds.
+* `teams[i].winCondition` — present in only **6/27** rounds (`DefusedBomb` ×4,
+  `DisabledDefuser` ×2). **Correction (section 12):** in the 4 `DefusedBomb` rounds the
+  oracle puts the condition on the *defending* team, which lost — exactly the 4
+  "both won" rounds. The own decoder places it on the actual winner.
 
 ### 4.3 `stats[]` — 10 entries per round
 
@@ -103,14 +109,18 @@ and for swaps `operator{name,id}`. Verbatim example:
 * `time` is **exactly** `mm:ss` of `timeInSeconds` (0 formatting mismatches in 27 rounds).
 * Stored in chronological order; the clock values **decrease** over a round → `timeInSeconds`
   is *remaining* time, not elapsed time.
-* 25/27 rounds are monotonically non-increasing. 2 rounds contain a late out-of-order tail
-  (e.g. `… 29, 27, 8, 38, 25`) → flagged, never silently re-sorted.
+* 25/27 rounds are monotonically non-increasing. 2 rounds contain a late "out-of-order"
+  tail (e.g. `… 29, 27, 8, 38, 25`). **Explained (section 11.6):** that tail is the
+  post-plant defuser countdown — both rounds had a plant complete at `0:00`.
 
 ### 5.2 Operator swaps — verified
 
 29 events in 9 rounds, each carrying the username and the **new** operator. All land inside
 the preparation window (`0:03 … 0:37`), matching "attacker swaps during prep".
 Consequence: a player's operator for a round is not always the roster-header operator.
+
+**Correction (section 11.3):** the oracle credits 2 of these 29 swaps to the wrong player
+and misses 7 more; the own decoder finds 36 swaps, all consistent with the header.
 
 ### 5.3 Defuser events — type/time usable, **attribution is broken**
 
@@ -123,6 +133,8 @@ Consequence: a player's operator for a round is not always the roster-header ope
   * ✅ usable: event type + timestamp
   * ❌ unusable: `username` — we can never say *who* planted from this parser
 * Plant coverage is low: **6/27 rounds (22%)**.
+* **Fixed by the own decoder (section 11.4):** attribution is structural there and
+  checks out on 19/19 plant/disable sequences.
 
 ### 5.4 Raw kill records — independently decoded, **199/199 exact**
 
@@ -148,7 +160,8 @@ not silently discarded. Implementation: `src/r6analytics/decoder/match_feedback.
 ## 6. Clock model (verified)
 
 * `timeInSeconds` is the **current phase countdown**: prep-phase events carry small values
-  (`≤ 45`), action-phase events large values (`≤ 169`); `0` means round end.
+  (`≤ 45`), action-phase events large values (`≤ 169`); `0` means round end. After a
+  completed plant a third countdown (45 s defuser timer) starts — see section 11.6.
 * Observed range 0…169, consistent with a 180 s action clock. We never assume the phase: the
   prep→action boundary is detected by a sustained upward jump in the countdown
   (threshold configurable), otherwise the phase is recorded as `UNKNOWN` and no timing
@@ -156,32 +169,41 @@ not silently discarded. Implementation: `src/r6analytics/decoder/match_feedback.
 
 ## 7. Capability matrix (enforced in code, not just documented)
 
-| Capability | Status | Evidence |
-|---|---|---|
-| Match/round/map/site metadata | `verified` | all 27 rounds |
-| Per-round roster + operator + team + spawn | `verified` | 270/270 |
-| Round winner | `derived` | score deltas across the match (reliable) |
-| Round win condition | `partial` | 6/27 rounds only |
-| `teams[].won` flag | `unreliable` | 4 rounds flag both teams |
-| Kill feed (killer/target/headshot/time) | `verified` | 199 kills, cross-checked vs `stats[]` |
-| Explicit `Death` events | `unavailable` | never emitted; deaths are derived from kill targets |
-| Operator swap | `verified` | 29 events incl. operator payload |
-| Plant/defuse **timing** | `verified` | 8 events matching win conditions |
-| Plant/defuse **attribution** | `unreliable` | always `players[0]` (8/8) |
-| Positions / movement / spacing | `unavailable` | not decoded; upstream lists "movement packets" as *planned* |
-| Utility, damage, DBNO, wall destruction, bullets, aim | `unavailable` | not decoded |
-| `LocateObjective` / `BattlEye` / `PlayerLeave` / text messages | `unavailable` | gated off for `>= Y9S1` |
+Machine-readable: `config/parser_capabilities.toml`. "Own" is the production decoder;
+"oracle" is what the dev-time reference parser supports (applied as a parser rule).
+
+| Capability | Own | Oracle | Evidence |
+|---|---|---|---|
+| Match/round/map/site metadata | `verified` | `verified` | 27/27 identical (section 12) |
+| Roster: profile id, team, operator with swaps | `verified` | `verified`* | own: 270/270 vs header; *oracle: 11 operators wrong |
+| Spawn points | `verified` | `verified` | 135 attackers + 27 sites |
+| Team sides | `verified` | `verified` | header `alliance` 270/270 |
+| Round winner | `derived` | `derived` | the round's own score delta (header) |
+| Round win condition | `partial` | `partial` | bomb outcomes only, 6/27; oracle puts 4 on the loser |
+| `teams[].won` flag | `derived` | `unreliable` | own: score delta; oracle: both teams in 4/27 |
+| Kill feed (killer/target/headshot/time) | `verified` | `verified` | 199/199 identical |
+| Explicit `Death` events | `unavailable` | `unavailable` | deaths are derived from kill targets |
+| Operator swap | `verified` | `partial` | own 36 header-consistent; oracle 2 misattributed, 7 missed |
+| Scoreboard stats (score/assists/kills/deaths) | `verified` | `partial` | oracle score/assists 0 for 270/270 |
+| Plant/defuse **timing** | `verified` | `verified` | 8/8 identical |
+| Plant/defuse **attribution** | `verified` | `unreliable` | own 19/19 side+alive; oracle always `players[0]` |
+| Plant/defuse **start** (attempts) | `verified` | `unavailable` | own: 19 attempts, 11 aborted |
+| Room locations (HUD room label per player over time) | `verified` | `unavailable` | 270/270 players, 8/8 plant/disable in site rooms (11.7) |
+| Positions (coordinates) / movement / spacing | `unavailable` | `unavailable` | not decoded (section 12.1) |
+| Utility, damage, DBNO, wall destruction, bullets, aim | `unavailable` | `unavailable` | not decoded |
+| `LocateObjective` / `BattlEye` / `PlayerLeave` / text messages | `unavailable` | `unavailable` | gated off for `>= Y9S1` |
 
 ## 8. Consequences for the analysis engine
 
 1. Anything spatial (distance, spacing, trade *availability*, map control, breach location,
    execute detection) is **UNIMPLEMENTED** and blocked on a separate position-decoding
    research track — see `docs/KNOWN_LIMITATIONS.md` and `derive/spatial.py`.
-2. Round outcome must come from **match-level score deltas**, therefore the primary unit of
-   analysis is a **match folder**, not a lone `.rec`. Single-file analysis is still possible
-   but its outcome carries `UNRELIABLE`.
-3. Plant-based Hard Breacher metrics exist but are flagged `LOW_CONFIDENCE` (22% coverage,
-   no attribution) and must never be presented as a stable rate.
+2. Round outcome comes from the round's **own** header score delta (starting score →
+   final score), so a lone `.rec` is enough; the match-level sequence remains a fallback
+   for payloads without starting scores.
+3. Plant-based Hard Breacher metrics exist with medium confidence (22% coverage); the
+   planter is named only when `defuser_attribution` allows values (own decoder).
+
 ## 9. Gate S1 result — our own container is bit-exact
 
 Stage S1 of the roadmap replaces the parser's container work with our own code
@@ -217,7 +239,7 @@ to prove they are real.
 
 
 
-## 10. Stage S3 - own roster decoding (partial, verified)
+## 10. Stage S3 - own roster decoding (first pass)
 
 Field framing is uniform across the payload: ``0x22 [4-byte field hash] [u8 length] [value]``.
 A record is a run of such fields, terminated by a non-``0x22`` tag (``0x1a``/``0x23``/``0x2f``),
@@ -253,7 +275,7 @@ join key is unreliable: **68/270 (25%)** header names do not appear in the paylo
 roster (player renames between header capture and payload capture). Do NOT join
 header to payload by username; a stable per-player join key is still to be found.
 
-### 10.3 nested player table (located, NOT parsed)
+### 10.3 nested player table (superseded by section 11.2)
 
 `profileID` GUIDs are stored as **ASCII** (e.g. `8488afd8-cb5d-...`) and the numeric
 player ids as **LE-u64** in a nested table region separate from `player_record`.
@@ -261,9 +283,192 @@ Framing is protobuf-like (tags `0x22/0x23/0x1a`, sub-fields with the 4-byte hash
 Parsing this table (profileID, numeric id, spawn, team) requires a proper nested
 decoder and is the next S3 step. Until then these fields stay oracle-only.
 
-### 10.4 open for the full own adapter
+### 10.4 status
 
-1. Nested player-table parse -> profileID, numeric id, spawn, team.
-2. Reliable header<->payload join key (not username).
-3. Operator-swap event decode -> effective (final) operator.
-4. Scoreboard (`stats[]`) decode.
+All open points of the first pass are closed in section 11: profile id, numeric
+id, spawn and team (11.2), the header join key (11.2 — the numeric player id, not
+the username), operator swaps (11.3) and the scoreboard (11.5).
+
+## 11. Stages S3/S4 — the entity model and our own payload decoders
+
+Everything in this section was measured with our own code on the 27-file corpus
+and is enforced by tests (`tests/test_entity_decoders.py` on synthetic bytes,
+`tests/test_own_adapter.py` and `tests/test_players.py` on the corpus).
+
+### 11.1 Framing: entities and fields
+
+The decompressed payload is a replication stream of **entities** (u64 ids such as
+`0xF00E4B2F`) carrying **fields** (4-byte hashes). Implementation: `decoder/framing.py`.
+
+| Tag | Layout | Meaning |
+|---|---|---|
+| `0x22` | `[hash4] [u8 len] [value]` | field write on the current entity |
+| `0x23` | `[entity u64] [hash4] [u8 len] [value]` | field write that selects an entity |
+| `0x1a` | `[hash4] [child u64] [class4]` | current entity's field → child entity |
+| `0x1b` | `[parent u64] [hash4] [child u64] [class4]` | parent's field → child entity |
+
+Links (`0x1b`) express ownership. That is what makes attribution *structural*: a
+player entity points at its scoreboard row, its defuser-interaction entity and so
+on — no byte-distance heuristics. The reference parser's 4-byte "dissect id" is
+the low half of a child entity of class `33 D8 3D 4F`; its lookups by that id fail
+on this build, which explains most of its errors listed below.
+
+### 11.2 Players: entity, ids, team, side (`decoder/players.py`, `decoder/header.py`)
+
+| Item | Location | Verified |
+|---|---|---|
+| player entity | `1b [P] 27C08DCA [0×12]` right before the `player_record` | 270/270 |
+| username | first field of the record (`07949BDC`) | 270/270 |
+| profile id | `23 [E] 8A509BD0 24 [36-char GUID]` in the record's segment | 270/270 = oracle |
+| numeric player id | `EED445C8 08 [u64]` in the segment | 270/270 = header `playerid` |
+| team | header `team`, joined on the numeric id | 270/270 = oracle `teamIndex` |
+| side | header `alliance`: `3` = attack, `4` = defense | 135/135 + 135/135 |
+| operator at end of prep | header `rolename` | 270/270 = own decode (11.3) |
+
+The **join key is the numeric player id**, not the username (25% of header names
+differ from the payload name). The oracle joins wrongly: for 84/270 players it
+reports a constant garbage id (`6366317606386794496`, read from a fixed offset)
+and drops their header fields (`alliance: 0`, no `heroName`/`roleName`).
+
+### 11.3 Operators, swaps, spawns and the site
+
+* **Initial operator**: record field `A9260BE4` (u64) — the pick at record time.
+* **Swaps** are later writes of the same field on the *player entity*:
+  `23 [P] F93911F2 08 [u64] 22 A9260BE4 08 [operator]`. All 306 `atk_op_swap` hits
+  are accounted for: 270 record fields + 36 swaps. Initial operator with swaps
+  applied equals the header `rolename` for **270/270** players.
+  The oracle reports 29 swaps: 27 identical to ours, **2 credited to the wrong
+  player** (e.g. Club House R05: the Hibana swap belongs to `brewa1107`, not to the
+  defender `Kenqu.-` — the former "Hibana side conflict" in `config/operators.toml`)
+  and it **misses 7**. Its final operator is wrong for 11/270 players.
+* **Spawn** (attackers): child entity of class `ED2C6469` in the record segment,
+  `23 [E] AF9899CA [len] [label]` — 135/135 = oracle. Defenders spawn on the site;
+  their spawn entity holds a stale label, so the site label is used (oracle convention).
+* **Site**: two records per round,
+  `1a 90F55E89 [E] A4316A42 23 [E] AF9899CA [len] [label]`, one per team in team
+  order, each holding the last site that team defended (empty before it ever
+  defended). Rooms are separated by `<br/>`. The round's site is the record at the
+  **defending team's** index: 27/27 = oracle.
+
+### 11.4 Defuser: timing and attribution (`decoder/defuser.py`)
+
+* Each player entity owns a **defuser-interaction entity**:
+  `1b [P] 27C08DCA [I] B2216BF3` (10 per round).
+* An attempt runs on the actor's own `I`: `23 [I] E58C06E9 04 [state]` with state
+  `0` = plant, `1` = disable, `2` = idle; every frame then writes the progress
+  float `E9A37FEB` and the timer string `22 A9C858D9 [len] "6.976"`, counting down.
+* **Complete** = the timer reaches `0.00x`. Completed attempts end at ≤ 0.006 s;
+  the closest aborted one stops at 0.059 s (Theme Park R08).
+
+| Check | Result |
+|---|---|
+| completions vs oracle (type + clock) | 8/8, identical on 27/27 rounds |
+| plant/disable attempts found | 19 (11 aborted — the oracle reports none of them) |
+| actor on the correct side (plant → attack, disable → defense) | 19/19 |
+| actor alive at that clock (kill feed) | 19/19 |
+| oracle actor | `players[0]` in 8/8 events |
+
+Two events are decided by elimination and confirm the rule independently: in Theme
+Park R06 the planter is the only attacker alive at the plant and the disabler the
+only defender alive at the disable; both match.
+
+### 11.5 Scoreboard (`decoder/scoreboard.py`)
+
+`1b [P] EB219B38 [row] 18A591A1` links each player to a scoreboard row, updated
+with `23 [row] [hash] 04 [i32]` chains. Values are **match-cumulative**; a row
+starts each round at the previous round's final value (continuity checked across
+every match).
+
+| Hash | Meaning | Evidence |
+|---|---|---|
+| `CD9C5D72` | deaths | per-round delta = kill-feed deaths, 270/270 |
+| `1CD2B19D` | kills | per-round delta = kill feed 268/270 (the game credits 2 kills to a different player than the feed, e.g. Skyscraper R01) |
+| `4D737F9E` | assists | non-zero for 50 entries — the oracle reports 0 for all 270 |
+| `ECDA4F80` | score | non-zero for 270 entries — the oracle reports 0 for all 270 |
+| `31A3D4D2`, `8310F4F4` | unknown | exposed under their hash only |
+
+### 11.6 Round clock (`time` ticks)
+
+The tick stream shows all three countdowns explicitly, e.g. Kafe R04:
+`0 44 43 … 1 0 | 179 178 … 66 65 | 44 44 44 44 43 … 35 34 | 0`
+(preparation, action, plant at 65 → 45 s defuser countdown, round end). A plant
+can complete after the action clock expired (Villa R05, Theme Park R06: plant at
+`0`). `normalize/timeline.py` therefore classifies events after a completed plant
+as `post_plant` and keeps `elapsed_action_seconds` monotonic across the plant.
+Before, post-plant kills got wrong elapsed times and two rounds were flagged
+"out of order".
+
+### 11.7 Room locations — where every player is (`decoder/rooms.py`)
+
+The game shows each player's current room in the HUD ("2F Hallway"). The replay
+stores that label as text, so player movement can be followed **room by room**
+without decoding coordinates.
+
+* Each player entity owns a **location entity**, linked inside the player's own
+  field chain: `23 [P] … 1a 9DEBE8A7 [L] 41360CE6` (270/270 players).
+* Every room change is written to it:
+  `23 [L] AF9899CA 08 [-1] 26 AF9899CA [index 0] [len] [label] 26 AF9899CA [index 1] 01 00`.
+  An empty label means "nowhere" (before spawning, or dead).
+* Labels sometimes contain double spaces (`1F  Kitchen Cooking`, `2F  Office`); they
+  are normalized to single spaces. 258 distinct labels on the 5 maps.
+* A second location entity hangs off a child of the player (`1b [P] FB2CE469 [X]
+  D135E272`, then `X.9DEBE8A7`). It follows the player's *view*: attackers' drones
+  during preparation, cameras, and spectating after death. It is **not** decoded as
+  a position.
+
+| Check | Result |
+|---|---|
+| players with a room path | 270/270 |
+| kills with killer room and victim room | 199/199 |
+| actor of a completed plant/disable inside one of the two site rooms | 8/8 |
+| defenders whose first room is a site room | most; others start next to it (`2F Hunting Vault`, `2F Reading Room Corridor`) |
+| label after the kill-feed death | becomes empty; in 14/199 deaths the body still crosses a room boundary 1-3 s later — those samples are dropped |
+
+`ingest/own_adapter.py` emits `playerRooms` (room changes with clock + phase, cut at
+the player's death), `roundEnd` (the tick before the trailing `0` end marker) and
+adds `killerRoom` / `targetRoom` to kills and `room` to defuser events.
+`normalize/rooms.py` turns this into per-player `path`, `death_room` and
+`seconds_in_room` (action + post-plant). `r6a rooms <match>` prints it as text.
+
+## 12. Stage S5 — the own adapter replaces the oracle
+
+`ingest/own_adapter.py` (`ParserIdentity.kind = "own"`) builds the
+oracle-compatible payload from sections 9-11 with the standard library only.
+`r6a analyze` uses it by default; `--parser oracle` exists for comparisons.
+Gates (`tests/test_own_adapter.py`):
+
+| Gate | Result |
+|---|---|
+| top-level fields (versions, map, site, mode, ids, timestamps, rounds) | 27/27 identical |
+| teams: name, startingScore, score, role | 27/27 identical |
+| players: profileID, teamIndex, spawn | 270/270 identical |
+| kill feed | 199/199 identical |
+| defuser completions (type + clock) | 27/27 rounds identical |
+| stats: kills, died, headshots, headshotPercentage, 1vX | 270/270 identical |
+| analysis (outcomes, kill events, trades) own vs oracle | 5/5 matches identical |
+
+Documented differences — every one is a measured oracle defect:
+
+| Field | Own decoder | Oracle |
+|---|---|---|
+| `players[].id` | header `playerid`, 270/270 | garbage constant for 84/270 |
+| `players[].operator` | = header `rolename`, 270/270 | wrong for 11/270 |
+| `OperatorSwap` | 36, all header-consistent | 29, 2 misattributed, 7 missing |
+| `teams[].won` / `winCondition` | from the round's header score delta, on the winner | both teams "won" in 4/27, condition on the loser |
+| defuser `username` | owner of the interaction entity | `players[0]` (8/8) |
+| `DefuserPlantStart` / `DefuserDisableStart` | emitted (19) | never |
+| `stats[].score` / `assists` | scoreboard per-round deltas (+ `scoreboard` block) | 0 for 270/270 |
+| `players[]` order | header order | header order with unjoined players moved to the end |
+
+The 1vX rule (undocumented upstream) was reconstructed and reproduces all 7 oracle
+entries with no extra ones: a player on the round's winning team who became their
+team's last survivor, with X = opponents alive at that moment.
+
+### 12.1 Not decoded (unchanged)
+
+Coordinates (FC-UPDATE, ~120k packets per round), utility, damage, DBNO, wall
+destruction, hits and aim remain `unavailable` (docs/KNOWN_LIMITATIONS.md). Room
+level locations ARE decoded (11.7). A short probe of the FC-UPDATE stream found a
+generic packet type that references entity ids; the sampled payloads hold small
+local-transform floats, not world coordinates, and no ground truth (map geometry)
+exists in the repo to validate a decode — exact coordinates stay a research item.

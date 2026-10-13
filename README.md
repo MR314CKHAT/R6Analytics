@@ -8,7 +8,7 @@ Unofficial project — not affiliated with or endorsed by Ubisoft.
 A pipeline that turns local `.rec` replays into an auditable JSON analysis:
 
 ```
-.rec -> decoder/ (own container reader) -> ingest/ (RawRound boundary)
+.rec -> decoder/ (own container + payload decoders) -> ingest/ (RawRound boundary)
      -> normalize/ (rounds, identity, clock phases, primitive events)
      -> derive/    (phase spans, kill trades, spatial seam)
      -> roles/     (per-round role assignment, evidence + confidence)
@@ -26,13 +26,15 @@ The core rule, enforced in code: **a metric whose underlying observable is not
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -e .[dev]
 
-# optional, DEV ONLY: pinned third-party parser as a comparison oracle
-.\.venv\Scripts\python scripts\setup_parser.py
-
 .\.venv\Scripts\python -m pytest            # unit tests (no corpus needed for most)
 .\.venv\Scripts\python -m r6analytics.cli info
 .\.venv\Scripts\python -m r6analytics.cli capabilities
 .\.venv\Scripts\python -m r6analytics.cli analyze <folder-with-.rec> --out out\result.json
+.\.venv\Scripts\python -m r6analytics.cli rooms <folder-with-.rec> --round 3   # who was where, room by room
+
+# optional, DEV ONLY: pinned third-party parser as a comparison oracle
+.\.venv\Scripts\python scripts\setup_parser.py
+.\.venv\Scripts\python -m r6analytics.cli analyze <folder> --parser oracle --out out\oracle.json
 .\.venv\Scripts\python -m r6analytics.cli schema
 .\.venv\Scripts\python -m r6analytics.cli validate <result.json> <labels.jsonl>
 ```
@@ -54,13 +56,27 @@ override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
 | [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | third-party components |
 | [docs/examples/milestone1_output.json](docs/examples/milestone1_output.json) | real example output |
 
-## Status (milestone 1)
+## Status (milestone 1 + stages S2-S5)
 
-* Own `.rec` container decoder: bit-exact vs reference on 27/27 corpus replays.
+* **The pipeline runs on our own code only** (Python standard library): container
+  (bit-exact on 27/27), kill feed (199/199), roster, operator swaps, scoreboard,
+  site and defuser are decoded by `src/r6analytics/decoder/`. The third-party
+  parser is a dev-time oracle for tests and `--parser oracle` comparisons.
+* Our decoder matches the oracle wherever the oracle is right and fixes it where
+  it is measurably wrong: plant/defuse attribution (oracle: always `players[0]`),
+  operator swaps (2 misattributed, 7 missed), player ids (84/270 garbage),
+  win flags (4/27 "both won"), scoreboard score/assists (always 0). Evidence:
+  [docs/REPLAY_FORMAT.md](docs/REPLAY_FORMAT.md) sections 11-12.
+* **Room-by-room tracking**: every player's path through the map (the game's
+  room labels, e.g. `2F Hallway`), the room of every kill, plant and disable, and
+  time spent per room. `r6a rooms` prints it readably; `analyze` puts it in the
+  JSON (`rounds[].rooms`).
+* Clock model knows the post-plant defuser countdown; outcomes come from each
+  round's own header score delta (single files work).
 * Full analysis pipeline producing validated JSON with embedded provenance.
 * Hard Breacher role wired end-to-end; the other nine roles are **declared** with
   explicit reasons for not being implemented.
 * 11 of 11 hard-breacher metrics exist; 4 compute values, 7 are blocked by
   missing capabilities and say so.
-* Positions/utility/destruction decoding: **not started** (separate research
-  stage; see `derive/spatial.py`).
+* Exact coordinates, utility and destruction: **research** (stage S6b, see
+  `derive/spatial.py` and REPLAY_FORMAT 12.1).

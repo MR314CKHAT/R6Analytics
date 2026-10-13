@@ -36,6 +36,10 @@ prep_clock_seconds = 45
 phase_jump_threshold_seconds = 40
 # why: 0 s countdown == round end in the observed data.
 round_end_clock_seconds = 0
+# why: measured with the own decoder's tick stream - after a completed plant the
+#      round clock restarts at 44 (a 45 s defuser countdown), e.g. "... 66 65 | 44 43".
+#      Events after the plant are classified `post_plant` against this clock.
+defuse_clock_seconds = 45
 
 [trade]
 # why: interpretation layer, not a fact. r6-dissect hardcodes 3 s inside the parser;

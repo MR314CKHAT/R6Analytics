@@ -1,0 +1,103 @@
+"""Human-readable room timeline of a match (``r6a rooms``).
+
+Built straight from the own decoder's round payloads (``playerRooms`` plus the
+match feedback). Meant for the local operator: it prints real usernames, exactly
+like the replay shows them - use ``r6a analyze`` for publishable, pseudonymized
+output.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Iterable
+
+_PHASE_TITLES = (
+    ("preparation", "prep"),
+    ("action", "action"),
+    ("post_plant", "post-plant"),
+)
+
+
+def _clock(seconds: int) -> str:
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def _path_line(rooms: list[dict[str, Any]], phase: str) -> str | None:
+    stays = [r for r in rooms if r.get("phase") == phase]
+    if not stays:
+        return None
+    return " > ".join(f"{_clock(r['timeInSeconds'])} {r['room']}" for r in stays)
+
+
+def render_round(payload: dict[str, Any]) -> list[str]:
+    teams = payload.get("teams") or []
+    winner = next((t for t in teams if t.get("won")), None)
+    outcome = "unknown"
+    if winner:
+        outcome = f"{winner.get('role', '?').lower()} won"
+        if winner.get("winCondition"):
+            outcome += f" ({winner['winCondition']})"
+    number = int(payload.get("roundNumber") or 0) + 1
+    lines = [
+        f"=== Round {number} | {payload.get('map', {}).get('name')} | "
+        f"site: {payload.get('site')} | {outcome}"
+    ]
+    role_of_team = {i: t.get("role") for i, t in enumerate(teams)}
+    rooms_by_name = {r["username"]: r.get("rooms") or [] for r in payload.get("playerRooms") or []}
+    deaths: dict[str, dict[str, Any]] = {}
+    for update in payload.get("matchFeedback") or []:
+        if update.get("type", {}).get("name") == "Kill":
+            deaths.setdefault(update.get("target"), update)
+
+    for side in ("Defense", "Attack"):
+        lines.append(f"  {side.upper()}")
+        for player in payload.get("players") or []:
+            if role_of_team.get(player.get("teamIndex")) != side:
+                continue
+            name = player.get("username")
+            operator = (player.get("operator") or {}).get("name") or "?"
+            death = deaths.get(name)
+            fate = (
+                f"died {death['time']} in {death.get('targetRoom') or '?'}"
+                if death
+                else "survived"
+            )
+            lines.append(f"    {name} ({operator}) - {fate}")
+            for phase, title in _PHASE_TITLES:
+                line = _path_line(rooms_by_name.get(name, []), phase)
+                if line:
+                    lines.append(f"        {title:10s} {line}")
+
+    events = [
+        u for u in payload.get("matchFeedback") or []
+        if u.get("type", {}).get("name") != "OperatorSwap"
+    ]
+    if events:
+        lines.append("  EVENTS")
+    for update in events:
+        kind = update["type"]["name"]
+        if kind == "Kill":
+            hs = " (headshot)" if update.get("headshot") else ""
+            lines.append(
+                f"    {update['time']}  {update['username']} [{update.get('killerRoom') or '?'}]"
+                f" killed {update['target']} [{update.get('targetRoom') or '?'}]{hs}"
+            )
+        else:
+            label = {
+                "DefuserPlantStart": "starts planting",
+                "DefuserPlantComplete": "PLANTED",
+                "DefuserDisableStart": "starts disabling",
+                "DefuserDisableComplete": "DISABLED the defuser",
+            }.get(kind, kind)
+            lines.append(
+                f"    {update['time']}  {update.get('username')} {label} "
+                f"[{update.get('room') or '?'}]"
+            )
+    return lines
+
+
+def render_match(payloads: Iterable[dict[str, Any]]) -> str:
+    out: list[str] = []
+    for payload in payloads:
+        out.extend(render_round(payload))
+        out.append("")
+    return "\n".join(out)

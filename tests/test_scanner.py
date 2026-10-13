@@ -23,6 +23,9 @@ EXPECTED_R01_HITS = {
     "defuser_timer": 20,
     "fc_update": 119886,
     "spawn_record": 367,
+    "scoreboard_score": 79,
+    "scoreboard_assists": 14,
+    "scoreboard_kills": 16,
 }
 
 
@@ -33,7 +36,7 @@ def test_registry_loads_and_verifies_patterns(repo_root: Path) -> None:
     ids = [p.id for p in pattern_set.patterns]
     assert len(ids) == len(set(ids)), "pattern ids must be unique"
     verified = [p for p in pattern_set.patterns if p.verified]
-    assert len(verified) == 8, "the eight measured patterns are marked verified"
+    assert len(verified) == 11, "every registered pattern is measured and marked verified"
     for pattern in verified:
         assert pattern.observed_hits_per_round is not None
         assert len(pattern.bytes) >= 4

@@ -28,7 +28,9 @@ class EventKind(StrEnum):
     SPAWN_SELECTED = "spawn_selected"
     KILL = "kill"
     DEATH = "death"
+    DEFUSER_PLANT_START = "defuser_plant_start"
     DEFUSER_PLANT_COMPLETE = "defuser_plant_complete"
+    DEFUSER_DISABLE_START = "defuser_disable_start"
     DEFUSER_DISABLE_COMPLETE = "defuser_disable_complete"
     ROUND_OUTCOME = "round_outcome"
 
@@ -38,6 +40,7 @@ class ClockPhase(StrEnum):
 
     PREPARATION = "preparation"
     ACTION = "action"
+    POST_PLANT = "post_plant"  # defuser countdown after a completed plant
     UNKNOWN = "unknown"
 
 
@@ -56,6 +59,7 @@ class NormalizedEvent:
     clock_seconds_remaining: float | None = None
     phase: ClockPhase = ClockPhase.UNKNOWN
     elapsed_action_seconds: float | None = None
+    elapsed_is_lower_bound: bool = False
     player_id: str | None = None
     related_player_ids: tuple[str, ...] = ()
     value: dict[str, Any] = field(default_factory=dict)
@@ -77,6 +81,8 @@ class NormalizedEvent:
             out["clock_seconds_remaining"] = self.clock_seconds_remaining
         if self.elapsed_action_seconds is not None:
             out["elapsed_action_seconds"] = self.elapsed_action_seconds
+            if self.elapsed_is_lower_bound:
+                out["elapsed_is_lower_bound"] = True
         if self.player_id:
             out["player_id"] = self.player_id
         if self.related_player_ids:
@@ -122,7 +128,6 @@ UNIMPLEMENTED_EVENT_KINDS: dict[str, str] = {
     "team_used_breach": "needs positions and line-of-sight awareness",
     "execute_started": "needs positions and utility events",
     "breach_converted_to_site_advantage": "needs positions and map control model",
-    "plant_started": "start-of-plant records are not emitted on this build",
     "dbno": "DBNO state is not decoded",
     "utility_used": "gadget usage is not decoded",
     "hit_registered": "bullet hits are not decoded",
