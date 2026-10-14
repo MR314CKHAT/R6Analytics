@@ -91,7 +91,7 @@ note = "Room label per player over the round (the HUD location), from each playe
 
 [capability.positions]
 status = "unavailable"
-note = "No coordinate is exposed (room labels are, see room_locations). 119886 FC-UPDATE packets per round prove the data exists in the payload, but decoding it is a separate research stage."
+note = "Not exposed yet. Research state (docs/REPLAY_FORMAT.md 14): world x/y/z floats were found in the movement packets of the 10 pawns per round, but the pawn->player mapping and the movement-section clock are still missing."
 
 [capability.movement_rotation]
 status = "unavailable"
@@ -123,11 +123,31 @@ note = "Deaths without a killer (empty killer field: suicide, fall, own gadget),
 
 [capability.wall_destruction]
 status = "unavailable"
-note = "Destruction events are not decoded, so a breach cannot be observed directly."
+note = "Found but not decoded: destruction packets (FC-UPDATE sub 0x40) in the movement section name the wall panel (spawn position known) and the pawn that made the hole; the pawn->player mapping and the movement-section clock are still missing (docs/REPLAY_FORMAT.md 14)."
 
 [capability.hit_events]
 status = "unavailable"
-note = "Bullet hits/misses are not decoded."
+note = "Bullet hits/misses are not decoded; shots are (shot_events), hits on players only through damage_attribution."
+
+[capability.shot_events]
+status = "verified"
+note = "Magazine decreases of every weapon that resolves to a player through the ownership map (Y10S1: 27/27 rounds, defenders and attackers; Y11S3 sample). A reload raises the count and is ignored; the weapon type is not decoded."
+
+[capability.damage_attribution]
+status = "partial"
+note = "Probable only: a hit is credited to the enemy whose shot is nearest before it (within 3000 payload bytes). Validated on fatal hits against the kill feed: 122/133 agree (92 %); 683/1583 hits get an attacker at all (melee, gadgets, explosions and unowned weapons stay open). Kept out of metrics; shown in the payload and r6a rooms."
+
+[capability.gadget_placement]
+status = "verified"
+note = "Deployable arrays of class 2165E792 under a player's gadget/drone slot: state 1 = deployed, with owner, clock and room (Y10S1 + Y11S3). The gadget type is not decoded."
+
+[capability.gadget_destruction]
+status = "partial"
+note = "Deployable state 2 = removed, which is destroyed OR picked up; the data does not say which, nor by whom."
+
+[capability.reinforcement_attribution]
+status = "unavailable"
+note = "The pool elements (10 per round) switch to deployed exactly when the team pool counts down, but carry no wall and no player reference; interaction-state and score-delta rules were tested on 198 reinforcements and are not reliable (docs 11.14)."
 
 [capability.aim_direction]
 status = "unavailable"
@@ -163,3 +183,7 @@ gadget_usage = "unavailable"
 death_events = "unavailable"
 dbno_events = "unavailable"
 damage_events = "unavailable"
+shot_events = "unavailable"
+damage_attribution = "unavailable"
+gadget_placement = "unavailable"
+gadget_destruction = "unavailable"

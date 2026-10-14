@@ -14,7 +14,7 @@ production analysis independent of it.
 | S4 | Own defuser decoder + attribution fix | timing parity; attribution better than oracle | **done** |
 | S5 | `ingest/own_adapter.py` replaces oracle | analysis output identical vs oracle-fed run | **done** |
 | S6a | Room-level locations (HUD labels) | every player's room path; plant/disable rooms = site | **done** (REPLAY_FORMAT 11.7) |
-| S6b | Coordinates (FC-UPDATE) | a probe proves coordinate extraction | open (research; first probe in REPLAY_FORMAT 12.1) |
+| S6b | Coordinates (FC-UPDATE) | a probe proves coordinate extraction | wip: x/y/z of the 10 pawns found, pawn -> player and the movement clock missing (REPLAY_FORMAT 14) |
 | S7 | Roles beyond hard_breacher | per-role evidence | blocked by S6 + utility decoding |
 
 ## Exit criteria per stage

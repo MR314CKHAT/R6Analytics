@@ -211,7 +211,7 @@ def to_document(
             "findings[] are interpretations; events[] and metrics[] stay factual.",
             "derived_facts[] name their rule and thresholds; trades follow the owner's rule (5 s window, room proximity), UNVALIDATED.",
             "rooms[] are HUD room labels per player (not coordinates), cut at each death.",
-            "health[] sums each player's own health component; the damage source is not decoded.",
+            "health[] sums each player's own health component; the damage source is not in the data - the payload's probable attribution (nearest enemy shot) stays out of this document.",
         ],
     }
 

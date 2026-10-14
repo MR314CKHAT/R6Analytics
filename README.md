@@ -75,6 +75,11 @@ override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
   deaths without a killer - per event and summed per player (`rounds[].health`).
 * **Utility**: reinforcements used per round (team), and per-player gadget uses
   (operator gadget, secondary gadget, drones - experimental, type not decoded).
+* **Shots and damage dealt**: every shot per player (magazine decreases), and
+  each hit credited to the enemy whose shot is nearest before it (`probable`,
+  92 % agreement with the kill feed on fatal hits; `r6a rooms` shows the sums).
+* **Deployables**: gadgets and drones placed / removed per player with clock and
+  room (removed = destroyed or picked up; the destroyer is not in the data).
 * **Newer game version Y11S3** (the game's own `MatchReplay` folder) is supported;
   there the replay no longer records room changes, so room paths are Y10S1-only.
 * Clock model knows the post-plant defuser countdown; outcomes come from each

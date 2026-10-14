@@ -490,6 +490,150 @@ Everything this project decodes lives in the event section, which is why clock
 attribution by "latest preceding tick" is valid. Entity spawn records sit before
 the first real tick and carry no usable time.
 
+### 11.12 Ownership map: every declaration form (`decoder/ownership.py`)
+
+"Who" is always the player entity reached by walking parent links upwards.
+Besides the two forms in 11.1 (`1b` links, `1a` links inside a `23` chain) the
+loadout uses two more, measured on both builds:
+
+| Form | Layout | Carries |
+|---|---|---|
+| array link | `1e [field] [u32 index] [child] [class]` inside a chain | gadget instances, drones, the reinforcement pool (class `2165E792`) |
+| items after a `1b` link | `1b [P] [field] [child] [class]` followed by `22`/`26`/`1a`/`1e` items | the chain continues on **P**; defenders' weapon slots are declared as `1b [I] EDE5ACBC [0] 0 1a 9327A12B [slot] 0EAA2BE0` |
+
+Ignoring the second form is why an earlier probe saw every defender weapon as
+unowned. `build_ownership()` scans both once per payload; only ids shaped like
+the measured ones (`0x00000000F0xxxxxx`) become edges. Loadout tree of a player
+(fields → class): interaction `E8D1E539/579FB57B` → weapon slots
+`9327A12B`, `03994083` (`0EAA2BE0`) → weapon `1ED17FD6` / `2F4C6E7B`
+(`AF99E10B`) → weapon part `8A836285` (`C45881F6`); gadget slots `4CD6A0C7`,
+`D890B5F7`, drone slot `EDE5ACBC` (`9F44690A`) → arrays of deployables (11.14).
+
+### 11.13 Weapons: shots and probable damage attribution (`decoder/weapons.py`)
+
+* Weapon field `77CA96DE` is the **magazine**: written with the new round count on
+  every shot (`400AC829` beside it is the total). A decrease = one shot (a burst
+  can fold into one write; the decrease size is kept). A reload raises it again
+  and is ignored. Y10S1: 296 decreases in round 1 of the first match, every one
+  on a weapon that resolves to a player; 27/27 rounds; the same on Y11S3.
+* Weapon sub-component (`C45881F6`): `B08000A8` 0/1 and `4F6DB478` 0/1 flip
+  around reloads, `B6F474A3` ramps 0→75 after a reload - weapon state, not used.
+* Slot field `3BD73FC1` 0/1 = item in hand (weapon slots, gadget slots, drone).
+
+**Damage attribution.** The health component (11.8) holds only the victim's
+values. The event section is chronological, so a hit sits a few hundred bytes
+after the shooter's ammo write. Rule: credit the hit to the enemy whose shot is
+nearest before it within `SHOT_WINDOW_BYTES` = 3000; `probable` when all enemy
+shots in the window are one player's, `ambiguous` when several enemies shot.
+
+| Measurement (27 Y10S1 rounds) | Result |
+|---|---|
+| hp drops with an enemy shot in the window | 683 / 1583 |
+| gap shooter-write → hp-write: median / p90 / p99 | 300 / 1985 / 2767 bytes |
+| fatal hits: nearest shooter == kill-feed killer | 122 / 133 (92 %) |
+| … of the 11 misses, two enemies shooting at once | 7 |
+| nearest shot of a *different* enemy within the window (false-positive rate) | 3 / 39 sampled |
+| Y11S3 sample (10 rounds) | 125 / 173 attributed, fatal 32 / 38 (84 %) |
+
+Unattributed hits are melee, gadgets, explosions, fire, and weapons whose slot
+is not declared (rare). Capability `damage_attribution` = **partial**: shown in
+the payload (`healthEvents[].attacker` / `attribution`) and `r6a rooms`, kept
+out of metrics.
+
+### 11.14 Deployables: gadgets, drones, reinforcements (`decoder/deployables.py`)
+
+Every placeable object is an entity of class `2165E792` declared as an **array
+element** (`1e`). The array field names the pool, the owner says whose it is:
+
+| Array field | Kind | Declared under | State writes (`FFFD5262`) |
+|---|---|---|---|
+| `B010FA49` | gadget | the player's gadget slot (`D890B5F7` secondary, `4CD6A0C7` operator) | 1 placed, 2 removed |
+| `42C233E7` | drone | the player's drone slot (`EDE5ACBC`), 2 entities per drone | 1 active, 2 gone, 0 reset at phase change |
+| `952DB413` | reinforcement | defending team, 10 elements | element *n* → 1 exactly at the *n*-th pool decrement (11.10) |
+| `C9D37776` | drone pool | team, 10 elements | mirrors the attackers' drones |
+| `50A98191` | team mirror | team | copies of the players' gadget states |
+
+Measured: Y10S1 round 1 has 82 deployables, Y11S3 round 1 has 90, every
+player-owned one resolves to its player. A gadget placed in the action phase is
+never placed by a dead player (test). State 2 means **removed** - destroyed or
+picked up, the data does not say which, and never by whom.
+
+**Reinforcement attribution - tested and rejected.** The 10 pool elements carry
+no wall and no player reference (3 occurrences each: declaration + 2 state
+writes, no movement packet). Two attribution rules were measured on all 198
+reinforcements of the corpus:
+
+| Rule | exactly one defender fits | none | several |
+|---|---|---|---|
+| interaction component (`66AC7724` / `6FD528EB` ≠ 0) at the decrement | 27 | 8 | 163 |
+| weapon-slot `03994083` in hand (`3BD73FC1` = 1) at the decrement | 84 | 43 | 71 |
+| scoreboard score +10/+5 of a defender within 6000 bytes before | 77 | 88 | 33 |
+
+None is usable; `reinforcement_attribution` stays `unavailable`. The player's
+position next to the wall would settle it (section 14).
+
+## 14. Movement section (first ~80 % of the payload) - research state
+
+Everything below was measured on Y10S1 round 1 of the first match (74 MB
+payload, 119 886 FC-UPDATE packets, all before the event section) and spot-
+checked on Y11S3. Nothing here is decoded by the adapter yet.
+
+**Packet frame.** `[entity u64][u32 size] 60 73 85 FE [sub u8][b u8] [size-6 bytes]`;
+the entity id sits 12 bytes before the magic. Inventory (top kinds, count /
+distinct entities): `30/1` 19 777 / 16, `38/1` 15 927 / 15, **`B8/3` 15 193 / 11**,
+`20/4` 14 635 / 27, `40/4` 11 734 / 18, `B0/1` 6 326 / 10, `30/6` 5 631 / 11,
+`10/4` 4 945 / 23, `B8/1` 3 190 / 10, `E0/3` 1 616 / 12, `C0/1` 798 / 5,
+`80/4` 522 / 112, `40/1` 278 / 72, `C0/31` 272 / 272 (one per entity: spawn),
+`E0/31` 121 / 121 (spawn).
+
+**Coordinates.** `B8/3`, `B8/1`, `B0/1`, `E0/3`, `C0/1` carry world `x y z`
+floats at body offset +6 (metres; e.g. `54.4, -16.6, 5.73`; z steps match the
+floors). Exactly **10 entities per round have ≥ 100 `B8/3` packets - the player
+pawns** (5 defenders from the first packet, 5 attackers from 12.4 % of the file
+= end of preparation). 4-5 entities with `C0/1` packets at z ≈ 1 m are the
+**drones**. A pawn's packets reference a companion entity (pawn id + 0x1C),
+other visible pawns, and nothing player-owned.
+
+**Pawn → player is NOT linked anywhere.** Checked: no `1a`/`1b`/`1e` edge, no
+8-byte reference from any player-owned entity, no reference in the pawn
+packets. Available anchors: attackers' pawns start at the end of preparation;
+a pawn's packets stop at its death (track ends follow the kill-feed death
+order); the view component (11.7, `FB2CE469/D135E272` → array `18B061D2[]`,
+field `3EAAD30A`) references the **drone** an attacker controls, so drones map
+to players. Plan: order pawn track ends ↔ death clocks per team, survivors by
+elimination; validate on Y10S1 against the room labels (positions of one player
+must cluster per label). A frame counter inside the packets was searched
+(monotonic u32/u16 over 400-byte `B8/3` bodies) and not found, so the movement
+clock must come from anchors too.
+
+**Destruction = `40/1` and `40/2` packets of world entities.** World objects
+have 5-byte ids (`4D B5 C0 21 EC`), 160 of them get a `C0/31` spawn with a
+position. `40/1` (248 of 271 packets) and `40/2` (21 of 25) carry at body
+offset 36 the **pawn that made the hole**, plus local floats; `40/2` bodies
+(387-707 bytes) shrink across updates of the same panel - the remaining wall
+polygon. Hits per pawn in round 1: 116, 65, 57, 14, 9, 7, 7, 6, 5, 2. So "who
+made which hole where" = pawn → player (missing) + panel spawn position (known)
++ clock (missing); hole size and kind (foot hole, head hole, rotation) would be
+a geometry rule on the polygon.
+
+**Interaction and view components (event section, for completeness).**
+Interaction `E8D1E539/579FB57B`: `66AC7724` / `6FD528EB` state (0 idle, 2 in
+progress, 3/4/5 transitions), `EBF61650` target (always 0 here), `CC1832C4`
+kind. View `FB2CE469/D135E272`: `5BE84728` = name of the player whose drone /
+camera is watched, `DEAECA09` 0/1, `3EAAD30A` = watched entity. Per-player
+component `31788A3C/49894157` holds arrays `6F47BA86[]` / `8B8FD180[]`
+(`0D6A40C1` float ramps with `FC2E24DA` = active: operator abilities such as
+Solis' scan) and `4C37235C/FF8AE162` → `B504BF0F[]` (`5C8373D3` accumulators on
+defenders' gadgets, e.g. Mute/Kapkan) - candidates for the operators that
+`gadget_usage` misses.
+
+**Rooms on Y11S3.** The room label is written once per location entity at
+spawn (`AF9899CA`, e.g. `Jewelry Front`) and never again; no hash or index
+replaces it (`76FEE40A` stays 0, no event-section write). Rooms there need
+positions + the room-from-position classifier that the Y10S1 labels can train
+for ClubHouse, Kafe, Skyscraper, Villa and Theme Park (the maps both corpora
+share); Fortress, Nighthaven Labs, Calypso Casino and Bank have no labels at all.
+
 ## 13. Build Y11S3_Alpha04 (code 9918362) — what changed
 
 Measured on the game's own replay folder (Steam `MatchReplay`, Oct 2026; the folder
@@ -505,6 +649,7 @@ rotates, so counts below are a snapshot of 216 rounds / 31 matches).
 | room locations | the location entity is set once per round (a reference), the per-room label writes are gone | **room paths are unavailable on Y11S3** |
 | kill feed | extra field between killer and target; deaths without killer | decoder tolerant; `Death` entries |
 | reference parser | r6-dissect v0.24.0 panics (unknown operator Solid Snake) | own decoder only; checks are internal (header, health, scoreboard) |
+| shots, deployables | same fields and classes as Y10S1 (`77CA96DE`, `2165E792`, arrays); entity ids `F005xxxx` | unchanged decoders; damage attribution 125/173 hits, fatal 32/38 on a 10-round sample |
 
 Cross-checks on Y11S3 (no oracle): decoded operator == header `rolename` for every
 player where both exist (1615/1615); health deaths == feed deaths 1463/1464;
@@ -545,11 +690,10 @@ The 1vX rule (undocumented upstream) was reconstructed and reproduces all 7 orac
 entries with no extra ones: a player on the round's winning team who became their
 team's last survivor, with X = opponents alive at that moment.
 
-### 12.1 Not decoded (unchanged)
+### 12.1 Not decoded
 
-Coordinates (FC-UPDATE, ~120k packets per round), utility, damage, DBNO, wall
-destruction, hits and aim remain `unavailable` (docs/KNOWN_LIMITATIONS.md). Room
-level locations ARE decoded (11.7). A short probe of the FC-UPDATE stream found a
-generic packet type that references entity ids; the sampled payloads hold small
-local-transform floats, not world coordinates, and no ground truth (map geometry)
-exists in the repo to validate a decode — exact coordinates stay a research item.
+Coordinates, wall destruction, hits and aim remain `unavailable`
+(docs/KNOWN_LIMITATIONS.md) - section 14 records what the movement section
+holds and what is missing (pawn → player, movement clock). Decoded since: room
+labels (11.7), health (11.8), reinforcements and gadget counters (11.10), shots
+with probable damage attribution (11.13), deployables (11.14).

@@ -8,11 +8,12 @@ build Y10S1_Alpha02 (CodeVersion 9000883).
 
 | Instrument | Evidence it exists / why missing |
 |---|---|
-| `positions` | no **coordinates**: 119,886 FC-UPDATE packets per round are present but not decoded — research stage (spatial seam: `derive/spatial.py`). Room-level location IS available (`room_locations`, below) |
+| `positions` | world x/y/z of the 10 player pawns per round were FOUND in the movement packets (REPLAY_FORMAT 14), but which pawn is which player is not linked anywhere and the movement section has no clock — research stage. Room-level location IS available on Y10S1 (`room_locations`, below) |
 | `movement_rotation` | quaternion data not decoded |
 | `utility_events` | gadget/breach EFFECTS are not decoded (what a gadget hit, whether a wall opened). Reinforcement counts and gadget-use counts ARE decoded, see below |
-| `wall_destruction` | destruction events not decoded → a breach cannot be observed directly |
-| `hit_events` | bullet hits/misses not decoded |
+| `wall_destruction` | destruction packets FOUND (REPLAY_FORMAT 14): wall panel with spawn position + the pawn that made the hole + shrinking wall polygon; not decodable until pawn → player and the movement clock exist |
+| `hit_events` | bullet hits/misses not decoded; shots ARE (`shot_events`), hits on players only through `damage_attribution` |
+| `reinforcement_attribution` | the 10 pool elements carry no wall and no player; three attribution rules measured on 198 reinforcements, none reliable (REPLAY_FORMAT 11.14) |
 | `aim_direction` | aim/bone data not decoded |
 | message-based feedback (free text, objective_located, battleye, player_leave, death_events, plant_start) | upstream skips all message feedback for CodeVersion ≥ Y9S1 (verified: none appear on our corpus) |
 
@@ -35,8 +36,15 @@ decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
 
 ## Health (`damage_events`, `dbno_events`, `death_events` = verified)
 
-* Damage is decoded on the **victim** side only (hp before/after). Who dealt it,
-  and with which weapon or gadget, is not decoded.
+* Damage is decoded on the **victim** side only (hp before/after). The attacker
+  is **not in the data**; `damage_attribution` = partial names the enemy whose
+  shot is nearest before the hit (within 3000 payload bytes). Validated on
+  fatal hits: 122/133 agree with the kill feed; 683/1583 hits get an attacker
+  at all (melee, gadgets, explosions, fire stay open). Two enemies shooting at
+  once → `ambiguous`. Shown in the payload and `r6a rooms`, never in metrics.
+* Shots (`shot_events` = verified) are magazine decreases per weapon; a burst
+  can fold into one write (`rounds` keeps the size), the weapon type is not
+  decoded.
 * A player who reconnects mid-round (Y11S3) can die without a kill-feed entry
   (1/1464 deaths measured).
 
@@ -48,7 +56,11 @@ decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
   missed, and a picked-up gadget (count rising) is not a use. Because of that the
   capability is `partial`: shown in `r6a rooms` and the payload, kept out of
   metrics and the analysis document.
-* Wall/hatch destruction is not decoded at all.
+* Deployables (`gadget_placement` = verified, `gadget_destruction` = partial):
+  gadgets and drones per player with place / remove clock and room. `removed`
+  is destroyed OR picked up (the data does not say which, nor by whom); a drone
+  is two entities, so it can appear twice; the gadget type is not decoded.
+* Wall/hatch destruction: found in the movement section, not decoded (above).
 
 ## Room locations (`room_locations` = verified, Y10S1 only)
 

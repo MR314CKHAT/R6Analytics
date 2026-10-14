@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-10-13T23:03:06+00:00",
+  "generated_at": "2026-10-14T00:21:52+00:00",
   "provenance": {
     "parser": {
       "name": "r6analytics-decoder",
@@ -37,6 +37,10 @@
           "status": "unavailable",
           "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
         },
+        "damage_attribution": {
+          "status": "partial",
+          "note": "Probable only: a hit is credited to the enemy whose shot is nearest before it (within 3000 payload bytes). Validated on fatal hits against the kill feed: 122/133 agree (92 %); 683/1583 hits get an attacker at all (melee, gadgets, explosions and unowned weapons stay open). Kept out of metrics; shown in the payload and r6a rooms."
+        },
         "damage_events": {
           "status": "verified",
           "note": "Victim side only: every hp change of each player's health component (hits, heals, revives); the state field reads 'dead' exactly at the kill-feed death for 270/270 players. Who dealt the damage is NOT decoded."
@@ -61,13 +65,21 @@
           "status": "unavailable",
           "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
         },
+        "gadget_destruction": {
+          "status": "partial",
+          "note": "Deployable state 2 = removed, which is destroyed OR picked up; the data does not say which, nor by whom."
+        },
+        "gadget_placement": {
+          "status": "verified",
+          "note": "Deployable arrays of class 2165E792 under a player's gadget/drone slot: state 1 = deployed, with owner, clock and room (Y10S1 + Y11S3). The gadget type is not decoded."
+        },
         "gadget_usage": {
           "status": "partial",
           "note": "Per-player gadget slot counts (operator gadget, secondary gadget, drones); a decrease = one use. Gadget TYPE not decoded and some operators count elsewhere (Solis, Iana, Amaru). Uses after death: 0/488 (Y10S1), 1/785 (Y11S3 sample)."
         },
         "hit_events": {
           "status": "unavailable",
-          "note": "Bullet hits/misses are not decoded."
+          "note": "Bullet hits/misses are not decoded; shots are (shot_events), hits on players only through damage_attribution."
         },
         "kill_feed": {
           "status": "verified",
@@ -99,7 +111,11 @@
         },
         "positions": {
           "status": "unavailable",
-          "note": "No coordinate is exposed (room labels are, see room_locations). 119886 FC-UPDATE packets per round prove the data exists in the payload, but decoding it is a separate research stage."
+          "note": "Not exposed yet. Research state (docs/REPLAY_FORMAT.md 14): world x/y/z floats were found in the movement packets of the 10 pawns per round, but the pawn->player mapping and the movement-section clock are still missing."
+        },
+        "reinforcement_attribution": {
+          "status": "unavailable",
+          "note": "The pool elements (10 per round) switch to deployed exactly when the team pool counts down, but carry no wall and no player reference; interaction-state and score-delta rules were tested on 198 reinforcements and are not reliable (docs 11.14)."
         },
         "reinforcements": {
           "status": "verified",
@@ -121,6 +137,10 @@
           "status": "verified",
           "note": "In-game scoreboard rows: per-round score/assists/kills/deaths; deaths equal the kill feed 270/270, kills 268/270 (the game credits 2 kills differently from the feed)."
         },
+        "shot_events": {
+          "status": "verified",
+          "note": "Magazine decreases of every weapon that resolves to a player through the ownership map (Y10S1: 27/27 rounds, defenders and attackers; Y11S3 sample). A reload raises the count and is ignored; the weapon type is not decoded."
+        },
         "spawn_points": {
           "status": "verified",
           "note": "Attacker spawn label decoded 135/135. Defenders spawn on the site, so their spawn is the site label (27/27 sites decoded)."
@@ -139,7 +159,7 @@
         },
         "wall_destruction": {
           "status": "unavailable",
-          "note": "Destruction events are not decoded, so a breach cannot be observed directly."
+          "note": "Found but not decoded: destruction packets (FC-UPDATE sub 0x40) in the movement section name the wall panel (spawn position known) and the pawn that made the hole; the pawn->player mapping and the movement-section clock are still missing (docs/REPLAY_FORMAT.md 14)."
         },
         "win_condition": {
           "status": "partial",
@@ -9256,6 +9276,6 @@
     "findings[] are interpretations; events[] and metrics[] stay factual.",
     "derived_facts[] name their rule and thresholds; trades follow the owner's rule (5 s window, room proximity), UNVALIDATED.",
     "rooms[] are HUD room labels per player (not coordinates), cut at each death.",
-    "health[] sums each player's own health component; the damage source is not decoded."
+    "health[] sums each player's own health component; the damage source is not in the data - the payload's probable attribution (nearest enemy shot) stays out of this document."
   ]
 }

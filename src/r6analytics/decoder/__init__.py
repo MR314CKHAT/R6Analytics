@@ -14,8 +14,11 @@ from .container import (
     load,
 )
 from .defuser import DefuserAction, decode_defuser_actions
+from .deployables import Deployable, DeployableWrite, decode_deployable_entities, decode_deployables
 from .errors import DecoderUnavailableError, RecFormatError, RecIntegrityError
 from .header import HeaderPlayer, MatchHeader, decode_header
+from .ownership import Edge, Ownership, build_ownership
+from .weapons import HitAttribution, Shot, attribute_hits, decode_shots
 from .match_feedback import (
     KillRecord,
     TimeRecord,
@@ -30,6 +33,12 @@ from .site import SiteRecord, decode_site_records, site_for_defending_team
 __all__ = [
     "DecoderUnavailableError",
     "DefuserAction",
+    "Deployable",
+    "DeployableWrite",
+    "Edge",
+    "HitAttribution",
+    "Ownership",
+    "Shot",
     "Frame",
     "HeaderPlayer",
     "KillRecord",
@@ -45,13 +54,18 @@ __all__ = [
     "StringPair",
     "TimeRecord",
     "ZstdBackend",
+    "attribute_hits",
     "available_backend",
+    "build_ownership",
+    "decode_deployable_entities",
+    "decode_deployables",
     "decode_defuser_actions",
     "decode_header",
     "decode_kill_records",
     "decode_operator_swaps",
     "decode_player_records",
     "decode_scoreboard",
+    "decode_shots",
     "decode_site_records",
     "decode_time_records",
     "kill_records_as_payload",

@@ -87,6 +87,37 @@ def render_round(payload: dict[str, Any]) -> list[str]:
                 f"(-{g['used']}, {g['remaining']} left) [{g.get('room') or '?'}]"
             )
 
+    shots: dict[str, int] = {}
+    for s in payload.get("shotEvents") or []:
+        shots[s["username"]] = shots.get(s["username"], 0) + 1
+    dealt: dict[str, dict[str, int]] = {}
+    for event in payload.get("healthEvents") or []:
+        if event.get("kind") == "damage" and event.get("attacker"):
+            bucket = dealt.setdefault(event["attacker"], {"probable": 0, "ambiguous": 0})
+            bucket[event.get("attribution") or "ambiguous"] += int(event.get("amount") or 0)
+    if shots or dealt:
+        lines.append(
+            "  SHOTS AND DAMAGE DEALT (attribution = nearest enemy shot before the hit, "
+            "probable; hits without a shot nearby stay unattributed)"
+        )
+        for player in payload.get("players") or []:
+            name = player.get("username")
+            if name not in shots and name not in dealt:
+                continue
+            bucket = dealt.get(name, {})
+            extra = f" (+{bucket['ambiguous']} ambiguous)" if bucket.get("ambiguous") else ""
+            lines.append(
+                f"    {name}: {shots.get(name, 0)} shots, dealt {bucket.get('probable', 0)} hp{extra}"
+            )
+    deployables = payload.get("deployableEvents") or []
+    if deployables:
+        lines.append("  DEPLOYABLES (removed = destroyed or picked up; by whom is not decoded)")
+        for d in deployables:
+            lines.append(
+                f"    {d['time']}  {d['username']} {(d.get('slot') or d['kind']).replace('_', ' ')} "
+                f"{d['event']} [{d.get('room') or '?'}]"
+            )
+
     events = [
         u for u in payload.get("matchFeedback") or []
         if u.get("type", {}).get("name") != "OperatorSwap"

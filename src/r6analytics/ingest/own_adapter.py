@@ -26,6 +26,13 @@ diverging (docs/REPLAY_FORMAT.md section 12):
 * ``reinforcements`` (team level: remaining pool over time) and ``gadgetEvents``
   (per player: operator gadget / secondary gadget / drone count decreases) - the
   latter is capability ``gadget_usage`` = partial (type not decoded).
+* ``shotEvents`` (every magazine decrease of a player's weapon) and, on
+  ``healthEvents`` of kind ``damage``, ``attacker`` + ``attribution``
+  (``probable`` / ``ambiguous``): the enemy whose shot is nearest before the
+  hit - capability ``damage_attribution`` = partial (docs 11.13).
+* ``deployableEvents``: gadgets and drones placed (``deployed``) or gone
+  (``removed`` = destroyed or picked up) per player, from the deployable
+  arrays of class 2165E792 (docs 11.14).
 * ``playerRooms`` (not in the oracle schema) is every player's room-by-room path
   with clock and phase, cut at the player's death; kill and defuser entries carry
   the rooms of the players involved (``killerRoom`` / ``targetRoom`` / ``room``).
@@ -60,6 +67,9 @@ from ..decoder.scanner import PatternSet, load_patterns
 from ..decoder.scoreboard import ScoreboardRow, decode_scoreboard
 from ..decoder.site import decode_site_records, site_for_defending_team
 from ..decoder.utility import decode_gadget_counts, decode_reinforcement_pool
+from ..decoder.deployables import PLAYER_KINDS, STATE_DEPLOYED, STATE_REMOVED, decode_deployables
+from ..decoder.ownership import build_ownership
+from ..decoder.weapons import HitAttribution, Shot, attribute_hits, decode_shots
 from .base import ParserIdentity, RawRound
 from .game_ids import GameIds, load_game_ids
 
@@ -323,6 +333,18 @@ def build_round_payload(
         if victim is not None:
             deaths.setdefault(victim, kill.offset)
     rooms = _Rooms(decode_room_samples(data, frozenset(by_entity)), deaths)
+    ownership = build_ownership(data)
+    side_of_entity: dict[int, str | None] = {}
+    for record in records:
+        if record.entity_id is None:
+            continue
+        hp = header.player_by_id(record.player_id) if record.player_id is not None else None
+        side_of_entity[record.entity_id] = hp.side if hp else None
+    shots = tuple(
+        shot
+        for shot in decode_shots(data, frozenset(by_entity), ownership)
+        if clock.at(shot.offset) is not None
+    )
 
     # --- players (header order, joined on the numeric player id) -------------
     # Notes never carry usernames or player ids: publishable output pseudonymizes
@@ -410,7 +432,8 @@ def build_round_payload(
             _defuser_feedback(action, username_of(action.owner_entity_id), clock, rooms)
         )
     health_events, dbno = _health_events(
-        decode_health(data, frozenset(by_entity)), clock, rooms, username_of
+        decode_health(data, frozenset(by_entity)), clock, rooms, username_of,
+        shots=shots, side_of=side_of_entity.get,
     )
     feedback.extend(dbno)
     feedback.sort(key=lambda item: item[0])
@@ -445,6 +468,10 @@ def build_round_payload(
         "reinforcements": _reinforcements(decode_reinforcement_pool(data), clock),
         "gadgetEvents": _gadget_events(
             decode_gadget_counts(data, frozenset(by_entity)), clock, rooms, username_of
+        ),
+        "shotEvents": _shot_events(shots, clock, rooms, username_of),
+        "deployableEvents": _deployable_events(
+            decode_deployables(data, frozenset(by_entity), ownership), clock, rooms, username_of
         ),
         "playerRooms": [
             {
@@ -606,10 +633,14 @@ def _health_events(
     clock: _Clock,
     rooms: _Rooms,
     username_of: Any,
+    shots: tuple[Shot, ...] = (),
+    side_of: Any = None,
 ) -> tuple[list[dict[str, Any]], list[tuple[int, dict[str, Any]]]]:
     """Hits, heals, revives, downs and deaths from health snapshots.
 
     The first snapshot that gives a player hp is the spawn and produces no event.
+    Damage events name the probable attacker (nearest enemy shot before the hit,
+    decoder/weapons.py) when *shots* and *side_of* are given.
     Returns (healthEvents, DBNO feedback entries).
     """
     events: list[dict[str, Any]] = []
@@ -637,8 +668,11 @@ def _health_events(
         }
         state_after = STATE_NAMES.get(snap.state) if snap.state is not None else None
         if before.hp is not None and snap.hp is not None and snap.hp != before.hp:
+            attribution: HitAttribution | None = None
             if snap.hp < before.hp:
                 kind = "damage"
+                if shots and side_of is not None:
+                    attribution = attribute_hits([(snap.offset, player)], shots, side_of)[0]
             elif before.state == STATE_DOWN and snap.state not in (STATE_DOWN, STATE_DEAD):
                 kind = "revive"
             else:
@@ -651,6 +685,14 @@ def _health_events(
                     "hpAfter": snap.hp,
                     "amount": abs(snap.hp - before.hp),
                     "state": state_after,
+                    **(
+                        {
+                            "attacker": username_of(attribution.attacker_entity_id),
+                            "attribution": attribution.confidence,
+                        }
+                        if kind == "damage" and attribution is not None
+                        else {}
+                    ),
                 }
             )
         if snap.state != before.state:
@@ -719,3 +761,60 @@ def _gadget_events(
         )
     return out
 
+
+
+def _shot_events(
+    shots: tuple[Shot, ...], clock: _Clock, rooms: _Rooms, username_of: Any
+) -> list[dict[str, Any]]:
+    """One entry per magazine decrease (decoder/weapons.py); ``rounds`` = size of the decrease."""
+    out: list[dict[str, Any]] = []
+    for shot in shots:
+        seconds = clock.at(shot.offset)
+        if seconds is None:
+            continue
+        out.append(
+            {
+                "username": username_of(shot.player_entity_id),
+                "rounds": shot.rounds,
+                "time": _clock(seconds),
+                "timeInSeconds": seconds,
+                "phase": clock.phase(shot.offset),
+                "room": rooms.at(shot.player_entity_id, shot.offset),
+            }
+        )
+    return out
+
+
+def _deployable_events(
+    writes: tuple[Any, ...], clock: _Clock, rooms: _Rooms, username_of: Any
+) -> list[dict[str, Any]]:
+    """Player-owned deployables entering ``deployed`` or ``removed`` (decoder/deployables.py)."""
+    out: list[dict[str, Any]] = []
+    last: dict[int, int] = {}
+    for write in writes:
+        before = last.get(write.entity_id)
+        last[write.entity_id] = write.state
+        if write.kind not in PLAYER_KINDS or write.state == before:
+            continue
+        if write.state == STATE_DEPLOYED:
+            event = "deployed"
+        elif write.state == STATE_REMOVED and before == STATE_DEPLOYED:
+            event = "removed"
+        else:
+            continue
+        seconds = clock.at(write.offset)
+        if seconds is None:
+            continue
+        out.append(
+            {
+                "username": username_of(write.owner_entity_id),
+                "kind": write.kind,
+                "slot": write.slot,
+                "event": event,
+                "time": _clock(seconds),
+                "timeInSeconds": seconds,
+                "phase": clock.phase(write.offset),
+                "room": rooms.at(write.owner_entity_id, write.offset),
+            }
+        )
+    return out
