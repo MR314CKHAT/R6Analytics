@@ -149,6 +149,12 @@ class _Clock:
             return "action"
         return "preparation"
 
+    def after_end(self, offset: int) -> bool:
+        """Past the trailing ``0`` end marker (round-end state writes, not play)."""
+        if len(self._ticks) > 1 and self._ticks[-1].seconds == 0 and self._ticks[-2].seconds > 1:
+            return offset >= self._ticks[-1].offset
+        return False
+
     def movement_end(self, payload_size: int) -> int:
         """Where the movement section ends: the first real tick (docs 11.11)."""
         if len(self._ticks) > 1:
@@ -377,7 +383,7 @@ def build_round_payload(
     shots = tuple(
         shot
         for shot in decode_shots(data, frozenset(by_entity), ownership)
-        if clock.at(shot.offset) is not None
+        if clock.at(shot.offset) is not None and not clock.after_end(shot.offset)
     )
     snapshots = decode_health(data, frozenset(by_entity))
     movement = _movement(data, clock, records, swaps, ids, side_of_entity, snapshots, username_of, notes)
@@ -400,14 +406,19 @@ def build_round_payload(
             players.append(_player_entry(record.player_id, record, None, last_swap, ids, site, notes))
 
     for entry in players:
-        spawn = movement["spawn_of_player"].get(entity_of.get(entry.get("username")))
+        entity = entity_of.get(entry.get("username"))
+        spawn = movement["spawn_of_player"].get(entity)
         if spawn is not None:
             entry["loadout"] = {
                 slot: {"name": ids.item_name(game_id), "id": game_id}
                 for slot, game_id in spawn.loadout.items()
                 if game_id
             }
-            entry["spawnPosition"] = _xyz(spawn.position)
+            # Measured: on Y10S1 the record's position is the spawn; on Y11S3 it is
+            # a placeholder near the origin. The first position packet is the spawn
+            # on both builds, so it wins when present.
+            first = movement["first_position"].get(entity)
+            entry["spawnPosition"] = _xyz(first) if first is not None else _xyz(spawn.position)
 
     # --- teams + outcome -------------------------------------------------------
     winner = header.round_winner()
@@ -483,6 +494,8 @@ def build_round_payload(
     )
     feedback.extend(dbno)
     feedback.sort(key=lambda item: item[0])
+    for offset, entry in feedback:
+        entry.setdefault("phase", clock.phase(offset))
 
     # --- stats -----------------------------------------------------------------
     stats = _stats(players, kills, rows, by_player_id, winner)
@@ -722,7 +735,7 @@ def _health_events(
                 kind = "damage"
                 if shots and side_of is not None:
                     attribution = attribute_hits([(snap.offset, player)], shots, side_of)[0]
-            elif before.state == STATE_DOWN and snap.state not in (STATE_DOWN, STATE_DEAD):
+            elif before.state == STATE_DOWN and snap.state not in (STATE_DOWN, STATE_DEAD) and snap.hp > 0:
                 kind = "revive"
             else:
                 kind = "heal"
@@ -750,7 +763,7 @@ def _health_events(
                 entry = _feedback("Downed", username, seconds, room=common["room"])
                 if entry:
                     feedback.append((snap.offset, entry))
-            elif before.state == STATE_DOWN and snap.state != STATE_DEAD:
+            elif before.state == STATE_DOWN and snap.state != STATE_DEAD and (snap.hp or 0) > 0:
                 entry = _feedback("Revived", username, seconds, room=common["room"])
                 if entry:
                     feedback.append((snap.offset, entry))
@@ -888,12 +901,19 @@ def _movement(
     """Pawn -> player, position tracks, estimated movement clock, destruction (docs 14)."""
     end = clock.movement_end(len(data))
     spawns = decode_pawn_spawns(data, end)
-    operators: dict[int, set[str]] = {}
+    # operator names per player, FINAL operator first (attackers' spawn records are
+    # written after the preparation swaps), then the initial pick, then the rest
+    played: dict[int, list[str]] = {}
     for record in records:
         if record.entity_id is not None:
-            operators[record.entity_id] = {(ids.operator_name(record.initial_operator_id) or "").upper()}
+            played[record.entity_id] = [(ids.operator_name(record.initial_operator_id) or "").upper()]
     for swap in swaps:
-        operators.setdefault(swap.entity_id, set()).add((ids.operator_name(swap.operator_id) or "").upper())
+        played.setdefault(swap.entity_id, []).append((ids.operator_name(swap.operator_id) or "").upper())
+    operators: dict[int, list[str]] = {}
+    for entity, names in played.items():
+        final, initial = names[-1], names[0]
+        middle = [n for n in names[1:-1] if n not in (final, initial)]
+        operators[entity] = [final] + ([initial] if initial != final else []) + middle
     positions = decode_positions(data, {s.pawn_entity_id for s in spawns}, end)
     mapping = map_pawns_to_players(
         spawns, ids.operator_by_game_id(), operators, {pawn: len(v) for pawn, v in positions.items()}
@@ -974,8 +994,14 @@ def _movement(
                 "t": estimate(update.offset),
             }
         )
+    first_position = {
+        player: (positions[pawn][0].x, positions[pawn][0].y, positions[pawn][0].z)
+        for pawn, player in mapping.items()
+        if positions.get(pawn)
+    }
     return {
         "spawn_of_player": spawn_of_player,
+        "first_position": first_position,
         "tracks": tracks,
         "destruction": destruction,
         "clock": {

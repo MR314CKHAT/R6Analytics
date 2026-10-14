@@ -43,7 +43,9 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | Who reinforced which wall | [open] | pool elements carry no wall/player; next rule: the defender standing still at a wall during the pool decrement (positions + estimated clock) |
 | Wall destruction (holes, rotations) | [wip] | who hit which panel where: 6993/7583 updates with player (`decoder/destruction.py`); hole size/kind (polygon rule) open, time estimated |
 | Loadout names (weapons, gadgets) | [done] | from the spawn record + `config/game_items.toml` (external MIT table); ~97 % named except universal secondary gadgets |
-| Rooms on Y11S3 | [open] | positions exist now; needs a position → room classifier trained on the Y10S1 labels (5 shared maps) |
+| Rooms on the current build | [open] | not in the file; needs room polygons per map (blueprints) or a classifier trained on the Y10S1 labels for the 5 shared maps; the protocol uses site distance + floor meanwhile |
+| Text protocol per round and player | [done] | `r6a protocol` (`io/protocol_report.py`): loadout, movement by zone/floor, shots, hits, kills with distance, gadgets, wall hits, defuser, DBNO; estimated/probable values marked |
+| Primary corpus = the game's own replay folder | [done] | `paths.replay_root` is the Steam `MatchReplay` folder (rotating, spread sample of 30); the old Y10S1 corpus stays `legacy_replay_root` for oracle parity and room-label tests only |
 | Movement clock | [wip] | estimated from anchors (median 1.5 s, p90 18 s); a packet-level tick was not found |
 
 ## Beyond milestone 1

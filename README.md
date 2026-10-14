@@ -31,6 +31,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m r6analytics.cli capabilities
 .\.venv\Scripts\python -m r6analytics.cli analyze <folder-with-.rec> --out out\result.json
 .\.venv\Scripts\python -m r6analytics.cli rooms <folder-with-.rec> --round 3   # who was where, room by room
+.\.venv\Scripts\python -m r6analytics.cli protocol <folder-with-.rec> --round 7     # who did what, when, where - as text
 .\.venv\Scripts\python -m r6analytics.cli positions <folder-with-.rec> --out pos.json   # x/y/z tracks, loadouts, wall hits
 
 # optional, DEV ONLY: pinned third-party parser as a comparison oracle
@@ -81,6 +82,11 @@ override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
   92 % agreement with the kill feed on fatal hits; `r6a rooms` shows the sums).
 * **Deployables**: gadgets and drones placed / removed per player with clock and
   room (removed = destroyed or picked up; the destroyer is not in the data).
+* **Protocol** (`r6a protocol`): per round and player, as text - loadout, spawn,
+  where they were (distance to the site and floor, every 15 s), shots, hits dealt
+  and taken (probable attribution), kills with distance, gadgets placed and lost,
+  wall hits, defuser, DBNO; preparation and action phase separately; every
+  estimated or probable value says so.
 * **Positions**: every player's world x/y/z track from the movement section,
   spawn position and loadout (weapon and gadget names); the time of a sample is
   estimated (the movement section has no clock), see REPLAY_FORMAT 14.

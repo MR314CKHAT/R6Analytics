@@ -12,14 +12,19 @@
 version = 1
 
 [paths]
-# Where the replay corpus lives. Deliberately OUTSIDE the repository: .rec files
-# contain third-party player identifiers and are never committed (see .gitignore).
-# Override with the environment variable R6A_REPLAY_ROOT.
-replay_root = "C:/Levi/r6 games kaosx"
-# why: a second, NEWER corpus (Y11S3_Alpha04): the game's own replay folder. It is
-#      written by the game and rotates (old matches get deleted), so tests on it
-#      check invariants on a sample, never exact counts. Override: R6A_REPLAY_ROOT_LIVE.
-live_replay_root = "C:/Program Files (x86)/Steam/steamapps/common/Tom Clancy's Rainbow Six Siege/MatchReplay"
+# The PRIMARY corpus: the game's own replay folder (current build, Y11S3). It is
+# written by the game and rotates (old matches get deleted), so corpus tests check
+# invariants on a spread sample, never exact counts. Deliberately OUTSIDE the
+# repository: .rec files contain third-party player identifiers and are never
+# committed (see .gitignore). Override with the environment variable R6A_REPLAY_ROOT.
+replay_root = "C:/Program Files (x86)/Steam/steamapps/common/Tom Clancy's Rainbow Six Siege/MatchReplay"
+# why: how many files of the (rotating) primary corpus the tests decode.
+corpus_sample = 30
+# why: the OLD Y10S1 corpus (27 rounds). Only two things still need it: the
+#      dev-time oracle parity gates (r6-dissect cannot read Y11S3) and the room-label
+#      checks (Y11S3 no longer records rooms). Everything else runs on the primary
+#      corpus. Override: R6A_REPLAY_ROOT_LEGACY.
+legacy_replay_root = "C:/Levi/r6 games kaosx"
 out_dir = "out"
 
 [parser]

@@ -49,7 +49,8 @@ def test_missing_operator_field_yields_none_not_a_guess() -> None:
 
 @pytest.mark.oracle
 @pytest.mark.real_replay
-def test_player_records_match_oracle(corpus_files: list[Path]) -> None:
+def test_player_records_match_oracle(legacy_corpus_files: list[Path]) -> None:
+    corpus_files = legacy_corpus_files  # the oracle reads the Y10S1 corpus only
     adapter = ReferenceParserAdapter(load_config())
     total = operator_checked = swap_cases = 0
     for rec in corpus_files:

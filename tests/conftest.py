@@ -36,18 +36,33 @@ def app_config() -> dict:
 
 @pytest.fixture(scope="session")
 def corpus_root(app_config: dict) -> Path:
-    """Replay corpus root, overridable via R6A_REPLAY_ROOT."""
+    """PRIMARY replay corpus (the game's own, rotating folder), overridable via R6A_REPLAY_ROOT."""
     configured = os.environ.get("R6A_REPLAY_ROOT") or app_config["paths"]["replay_root"]
     return Path(configured)
 
 
 @pytest.fixture(scope="session")
-def corpus_files(corpus_root: Path) -> list[Path]:
+def corpus_files(corpus_root: Path, app_config: dict) -> list[Path]:
+    """A spread sample of the primary corpus (it rotates, so counts are never exact)."""
     if not corpus_root.is_dir():
         pytest.skip(f"replay corpus not available at {corpus_root}")
     files = sorted(corpus_root.rglob("*.rec"))
     if not files:
         pytest.skip(f"no .rec files under {corpus_root}")
+    sample = int(app_config["paths"].get("corpus_sample", 30))
+    step = max(1, len(files) // sample)
+    return files[::step][:sample]
+
+
+@pytest.fixture(scope="session")
+def legacy_corpus_files(app_config: dict) -> list[Path]:
+    """The OLD Y10S1 corpus: oracle parity and room-label checks only."""
+    root = Path(os.environ.get("R6A_REPLAY_ROOT_LEGACY") or app_config["paths"].get("legacy_replay_root", ""))
+    if not root.is_dir():
+        pytest.skip(f"legacy replay corpus not available at {root}")
+    files = sorted(root.rglob("*.rec"))
+    if not files:
+        pytest.skip(f"no .rec files under {root}")
     return files
 
 
@@ -70,13 +85,22 @@ def own_rounds(corpus_files: list[Path]):
 
 
 @pytest.fixture(scope="session")
-def oracle_rounds(corpus_files: list[Path], reference_exe: Path):
-    """Every corpus round parsed ONCE by the dev-time oracle (path -> RawRound)."""
+def legacy_rounds(legacy_corpus_files: list[Path]):
+    """Every legacy (Y10S1) round decoded ONCE by our own adapter (path -> RawRound)."""
+    from r6analytics.ingest.own_adapter import OwnDecoderAdapter
+
+    adapter = OwnDecoderAdapter()
+    return {path: adapter.parse_round(path) for path in legacy_corpus_files}
+
+
+@pytest.fixture(scope="session")
+def oracle_rounds(legacy_corpus_files: list[Path], reference_exe: Path):
+    """Every legacy round parsed ONCE by the dev-time oracle (path -> RawRound)."""
     from r6analytics.config.loader import load_config
     from r6analytics.ingest.reference_adapter import ReferenceParserAdapter
 
     adapter = ReferenceParserAdapter(load_config())
-    return {path: adapter.parse_round(path) for path in corpus_files}
+    return {path: adapter.parse_round(path) for path in legacy_corpus_files}
 
 
 class CachedParser:
@@ -102,23 +126,7 @@ class CachedParser:
         return rounds
 
 
-#: How many files of the live (rotating) Y11S3 folder the invariant tests decode.
-LIVE_SAMPLE = 24
-
-
 @pytest.fixture(scope="session")
-def live_rounds(app_config: dict):
-    """A spread sample of the newer, rotating replay folder, decoded once (own adapter)."""
-    from r6analytics.ingest.own_adapter import OwnDecoderAdapter
-
-    root = Path(
-        os.environ.get("R6A_REPLAY_ROOT_LIVE") or app_config["paths"].get("live_replay_root", "")
-    )
-    if not root.is_dir():
-        pytest.skip(f"live replay folder not available at {root}")
-    files = sorted(root.rglob("*.rec"))
-    if not files:
-        pytest.skip(f"no .rec files under {root}")
-    step = max(1, len(files) // LIVE_SAMPLE)
-    adapter = OwnDecoderAdapter()
-    return {path: adapter.parse_round(path) for path in files[::step][:LIVE_SAMPLE]}
+def live_rounds(own_rounds):
+    """Kept for older tests: the primary corpus IS the live folder now."""
+    return own_rounds

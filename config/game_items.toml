@@ -348,8 +348,9 @@ kind = "operator"
 
 [[item]]
 id = 433090050328
-name = "DIAMOND"
+name = "SOLID SNAKE"
 kind = "operator"
+note = "replay-tool names this id DIAMOND; the game header rolename on our corpus is SOLID SNAKE"
 
 [[item]]
 id = 238373639850

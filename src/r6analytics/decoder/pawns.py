@@ -128,26 +128,46 @@ def decode_positions(
 def map_pawns_to_players(
     spawns: tuple[PawnSpawn, ...],
     operator_name_of_game_id: dict[int, str],
-    player_operators: dict[int, set[str]],
+    player_operators: dict[int, list[str] | set[str]],
     position_counts: dict[int, int] | None = None,
 ) -> dict[int, int]:
     """pawn entity -> player entity, by the operator the pawn spawned as.
 
-    *player_operators* maps a player entity to the UPPER-CASE names of every
-    operator it played this round (initial pick and swaps). A player with two
-    spawn records (e.g. a hologram) keeps the one with the most positions.
+    *player_operators* maps a player entity to the UPPER-CASE names of the
+    operators it played this round, most relevant first: the FINAL operator
+    (attackers' records are written at the end of preparation, after swaps),
+    then the initial pick, then anything in between. Matching runs in that
+    order of priority so that a player who swapped away from X and a player
+    who swapped to X are told apart. A player with two spawn records (e.g. a
+    hologram) keeps the one with the most positions.
     """
     counts = position_counts or {}
-    best: dict[int, tuple[int, int]] = {}
-    for spawn in spawns:
-        name = (operator_name_of_game_id.get(spawn.operator_game_id) or "").upper()
-        if not name:
+    ordered = {player: list(names) for player, names in player_operators.items()}
+    depth = max((len(names) for names in ordered.values()), default=0)
+    named = [
+        (spawn, (operator_name_of_game_id.get(spawn.operator_game_id) or "").upper())
+        for spawn in spawns
+    ]
+    assigned: dict[int, tuple[int, int]] = {}  # player -> (pawn, positions)
+    taken_spawns: set[int] = set()
+    for rank in range(depth):
+        for spawn, name in named:
+            if not name or spawn.offset in taken_spawns:
+                continue
+            players = [
+                p for p, names in ordered.items()
+                if p not in assigned and len(names) > rank and names[rank] == name
+            ]
+            if len(players) == 1:
+                assigned[players[0]] = (spawn.pawn_entity_id, counts.get(spawn.pawn_entity_id, 0))
+                taken_spawns.add(spawn.offset)
+    # a second record of an already assigned player (hologram): keep the busier pawn
+    for spawn, name in named:
+        if not name or spawn.offset in taken_spawns:
             continue
-        players = [p for p, names in player_operators.items() if name in names]
-        if len(players) != 1:
-            continue
-        player = players[0]
-        score = counts.get(spawn.pawn_entity_id, 0)
-        if player not in best or score > best[player][1]:
-            best[player] = (spawn.pawn_entity_id, score)
-    return {pawn: player for player, (pawn, _) in best.items()}
+        players = [p for p, names in ordered.items() if name in names]
+        if len(players) == 1 and players[0] in assigned:
+            score = counts.get(spawn.pawn_entity_id, 0)
+            if score > assigned[players[0]][1]:
+                assigned[players[0]] = (spawn.pawn_entity_id, score)
+    return {pawn: player for player, (pawn, _) in assigned.items()}

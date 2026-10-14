@@ -40,13 +40,15 @@ decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
 
 * Damage is decoded on the **victim** side only (hp before/after). The attacker
   is **not in the data**; `damage_attribution` = partial names the enemy whose
-  shot is nearest before the hit (within 3000 payload bytes). Validated on
-  fatal hits: 122/133 agree with the kill feed; 683/1583 hits get an attacker
-  at all (melee, gadgets, explosions, fire stay open). Two enemies shooting at
-  once → `ambiguous`. Shown in the payload and `r6a rooms`, never in metrics.
-* Shots (`shot_events` = verified) are magazine decreases per weapon; a burst
-  can fold into one write (`rounds` keeps the size), the weapon type is not
-  decoded.
+  shot is nearest to the hit (within 3000 payload bytes either way). Validated
+  on fatal hits against the kill feed: current build 55/58 attributed ones
+  correct, Y10S1 66/69; about half of all hits get an attacker at all (melee,
+  gadgets, explosions, fire stay open). Two enemies shooting at once →
+  `ambiguous`. Shown in the payload, `r6a protocol` and `r6a rooms`, never in
+  metrics.
+* Shots (`shot_events` = verified) are decreases of a weapon's total ammo; a
+  burst can fold into one write (`rounds` keeps the size). Reloads are not
+  shots. The weapon name comes from the spawn record (`loadout_items`).
 * A player who reconnects mid-round (Y11S3) can die without a kill-feed entry
   (1/1464 deaths measured).
 
@@ -66,8 +68,16 @@ decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
 
 ## Room locations (`room_locations` = verified, Y10S1 only)
 
-* **Y11S3 does not record room changes any more**: the location entity is set once
-  per round. Room paths are empty there; kill/plant rooms are `null`.
+* **The current build (Y11S3) does not record room names**: the location entity
+  is set once per round, the HUD label is computed on the client from map
+  volumes that are not in the file. Room paths are empty there; kill/plant rooms
+  are `null`. The protocol reports positions as distance to the site centre
+  (mean of the defenders' first positions) and floor level instead. Real room
+  names on the current build need map geometry (room polygons per map) from
+  outside the replay.
+* On Y11S3 the spawn record's position field is a placeholder near the origin;
+  `spawnPosition` therefore uses the pawn's first position packet (both builds).
+* Skopós' two bodies emit no `B8 03` position packets: no track for that player.
 
 * A room is the game's HUD label, not a coordinate: no distance, line of sight or
   position inside a room. Two players in the same room can still be far apart.

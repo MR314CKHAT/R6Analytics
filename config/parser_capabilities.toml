@@ -139,11 +139,11 @@ note = "Bullet hits/misses are not decoded; shots are (shot_events), hits on pla
 
 [capability.shot_events]
 status = "verified"
-note = "Magazine decreases of every weapon that resolves to a player through the ownership map (Y10S1: 27/27 rounds, defenders and attackers; Y11S3 sample). A reload raises the count and is ignored; the weapon type is not decoded."
+note = "Decreases of a weapon's TOTAL ammo (magazine + reserve, field 400AC829) for every weapon that resolves to a player through the ownership map; a reload only moves rounds between magazine and reserve and is not a shot (measured on both builds). The weapon type comes from the spawn record (loadout_items)."
 
 [capability.damage_attribution]
 status = "partial"
-note = "Probable only: a hit is credited to the enemy whose shot is nearest before it (within 3000 payload bytes). Validated on fatal hits against the kill feed: 122/133 agree (92 %); 683/1583 hits get an attacker at all (melee, gadgets, explosions and unowned weapons stay open). Kept out of metrics; shown in the payload and r6a rooms."
+note = "Probable only: a hit is credited to the enemy whose shot is nearest to it (within 3000 payload bytes either way; the current build writes the shot before or after the hit). Validated on fatal hits against the kill feed: current build 55/58 attributed fatal hits correct (probable 45/47), Y10S1 66/69 (probable 53/53); about half of all hits get an attacker (melee, gadgets, explosions and unowned weapons stay open). Kept out of metrics; shown in the payload, r6a protocol and r6a rooms."
 
 [capability.gadget_placement]
 status = "verified"

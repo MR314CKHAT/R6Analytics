@@ -77,7 +77,8 @@ def test_empty_payload_yields_no_hits() -> None:
 
 
 @pytest.mark.real_replay
-def test_corpus_hit_counts_match_evidence_log(corpus_files: list[Path]) -> None:
+def test_corpus_hit_counts_match_evidence_log(legacy_corpus_files: list[Path]) -> None:
+    corpus_files = legacy_corpus_files  # the evidence log was measured on the Y10S1 corpus
     """Counts recorded in docs/REPLAY_FORMAT.md must be reproducible."""
     target = next(f for f in corpus_files if f.name.endswith("-R01.rec") and "06-04" in f.name)
     container = load(target)
@@ -88,7 +89,8 @@ def test_corpus_hit_counts_match_evidence_log(corpus_files: list[Path]) -> None:
 
 
 @pytest.mark.real_replay
-def test_swap_hits_are_not_events(corpus_files: list[Path]) -> None:
+def test_swap_hits_are_not_events(legacy_corpus_files: list[Path]) -> None:
+    corpus_files = legacy_corpus_files  # measured on the Y10S1 corpus
     """Guard the 'pattern != event' rule so no decoder can forget it."""
     pattern_set = load_patterns()
     target = next(f for f in corpus_files if f.name.endswith("-R01.rec") and "06-04" in f.name)

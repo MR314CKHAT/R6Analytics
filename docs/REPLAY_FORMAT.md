@@ -511,20 +511,23 @@ the measured ones (`0x00000000F0xxxxxx`) become edges. Loadout tree of a player
 
 ### 11.13 Weapons: shots and probable damage attribution (`decoder/weapons.py`)
 
-* Weapon field `77CA96DE` is the **magazine**: written with the new round count on
-  every shot (`400AC829` beside it is the total). A decrease = one shot (a burst
-  can fold into one write; the decrease size is kept). A reload raises it again
-  and is ignored. Y10S1: 296 decreases in round 1 of the first match, every one
-  on a weapon that resolves to a player; 27/27 rounds; the same on Y11S3.
+* Weapon field `77CA96DE` is the **magazine**, `400AC829` beside it the **total**
+  ammo (magazine + reserve). A shot decreases both; a reload writes the magazine
+  as `1` and then refilled while the total stays (measured on the current build:
+  Vector 25→24, then 1, then 26). Shots are therefore the decreases of the
+  TOTAL (a burst can fold into one write; the size is kept); counting the
+  magazine would turn every reload into a 20-30 round burst. Every shot's weapon
+  resolves to a player on both builds.
 * Weapon sub-component (`C45881F6`): `B08000A8` 0/1 and `4F6DB478` 0/1 flip
   around reloads, `B6F474A3` ramps 0→75 after a reload - weapon state, not used.
 * Slot field `3BD73FC1` 0/1 = item in hand (weapon slots, gadget slots, drone).
 
 **Damage attribution.** The health component (11.8) holds only the victim's
 values. The event section is chronological, so a hit sits a few hundred bytes
-after the shooter's ammo write. Rule: credit the hit to the enemy whose shot is
-nearest before it within `SHOT_WINDOW_BYTES` = 3000; `probable` when all enemy
-shots in the window are one player's, `ambiguous` when several enemies shot.
+after the shooter's ammo write - on the current build before or after it. Rule:
+credit the hit to the enemy whose shot is nearest within `SHOT_WINDOW_BYTES` =
+3000 either way; `probable` when all enemy shots in the window are one player's,
+`ambiguous` when several enemies shot.
 
 | Measurement (27 Y10S1 rounds) | Result |
 |---|---|
@@ -533,7 +536,9 @@ shots in the window are one player's, `ambiguous` when several enemies shot.
 | fatal hits: nearest shooter == kill-feed killer | 122 / 133 (92 %) |
 | … of the 11 misses, two enemies shooting at once | 7 |
 | nearest shot of a *different* enemy within the window (false-positive rate) | 3 / 39 sampled |
-| Y11S3 sample (10 rounds) | 125 / 173 attributed, fatal 32 / 38 (84 %) |
+| Y11S3: the shot is written before OR after the hit (median signed gap −92 bytes, 45/48 fatal within ±3000) | window made symmetric |
+| after that, 14-round samples: attributed fatal hits correct | current build 55/58 (probable 45/47), Y10S1 66/69 (probable 53/53) |
+| hits attributed at all | current build 245/482, Y10S1 342/553 |
 
 Unattributed hits are melee, gadgets, explosions, fire, and weapons whose slot
 is not declared (rare). Capability `damage_attribution` = **partial**: shown in
@@ -705,6 +710,7 @@ rotates, so counts below are a snapshot of 216 rounds / 31 matches).
 | kill feed | extra field between killer and target; deaths without killer | decoder tolerant; `Death` entries |
 | reference parser | r6-dissect v0.24.0 panics (unknown operator Solid Snake) | own decoder only; checks are internal (header, health, scoreboard) |
 | shots, deployables | same fields and classes as Y10S1 (`77CA96DE`, `2165E792`, arrays); entity ids `F005xxxx` | unchanged decoders; damage attribution 125/173 hits, fatal 32/38 on a 10-round sample |
+| pawn spawn record | 478 bytes (482 on Y10S1); the position field is a placeholder near the origin; Solid Snake's operator id is listed as DIAMOND in the external table; Skopós has two records with no `B8 03` packets | first position packet = spawn; alias in `config/game_items.toml`; mapping prefers the FINAL operator so swaps to/from the same operator are told apart |
 
 Cross-checks on Y11S3 (no oracle): decoded operator == header `rolename` for every
 player where both exist (1615/1615); health deaths == feed deaths 1463/1464;
