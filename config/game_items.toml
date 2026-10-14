@@ -3421,3 +3421,9 @@ kind = "other"
 id = 412054322144
 name = "BASH"
 kind = "other"
+
+[[item]]
+id = 445003708757
+name = "Noor"
+kind = "operator"
+note = "measured Y11S3_Alpha04 (Match-2026-10-14_20-37-49 R01): spawn record of the player whose header rolename is NOOR; loadout item ids of this operator are not named yet"

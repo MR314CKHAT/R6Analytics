@@ -193,3 +193,16 @@ sites = [
   "1F Kitchen, 1F Cafeteria",
 ]
 spawns = ["Helipad", "Generator", "Park"]
+
+[[map]]
+id = "lair"
+payload_name = "Lair"
+world_ids = [417890697769]
+name_source = "names.go (game_items.toml) + sites/spawns measured Y11S3_Alpha04 (Match-2026-10-14_20-37-49, 9 rounds)"
+rounds_seen = 9
+sites = [
+  "2F Master Office, 2F R6 Room",
+  "1F Bunks, 1F Briefing",
+  "B Lab Support, B Lab",
+]
+spawns = ["Shooting Range", "Gate", "Lift", "Dock"]

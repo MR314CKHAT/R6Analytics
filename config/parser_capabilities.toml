@@ -55,7 +55,7 @@ note = "Header startingteamscore -> teamscore: exactly one team gains one point 
 
 [capability.win_condition]
 status = "partial"
-note = "Only bomb outcomes are decoded (DefusedBomb = completed plant won by attack, DisabledDefuser = completed disable): 6/27 rounds."
+note = "DERIVED from decoded events, the header has no field: DisabledDefuser (completed disable), KilledOpponents (every opponent in the kill feed), DefusedBomb (completed plant never disabled), Time (defence, no plant, action clock at 0:00); absent otherwise."
 
 [capability.team_won_flag]
 status = "derived"

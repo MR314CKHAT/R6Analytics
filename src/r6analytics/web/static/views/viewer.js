@@ -1,0 +1,199 @@
+import { html, useEffect, useMemo, useRef, useState } from "../vendor/preact-htm-standalone.module.js";
+import { api } from "../lib/api.js";
+import { EVENT_COLOR, EVENT_LABEL, clockLabel, floorBand, fmt, href, useAsync, usePersisted } from "../lib/util.js";
+import { elapsedOf, roundModel } from "../lib/round.js";
+import { positionAt } from "../lib/geometry.js";
+import { MapCanvas } from "../components/MapCanvas.js";
+import { Timeline } from "../components/Timeline.js";
+import { Badge, Card, Empty, ErrorBox, Loading, Select, SideBadge, confirmDialog, toast } from "../components/ui.js";
+import { MatchRoundPicker } from "../components/pickers.js";
+
+export const EVENT_GROUPS = [
+  { id: "fights", label: "Kills / Tode", types: ["kill", "death", "downed", "revived"] },
+  { id: "objective", label: "Plant / Defuse", types: ["plant_start", "plant_complete", "disable_start", "disable_complete"] },
+  { id: "gadgets", label: "Gadgets / Drohnen", types: ["gadget_deployed", "gadget_removed", "drone_deployed", "drone_removed"] },
+  { id: "walls", label: "Wandtreffer", types: ["wall_hit"] },
+  { id: "damage", label: "Schaden", types: ["damage"] },
+  { id: "shots", label: "Schüsse", types: ["shot"] },
+  { id: "other", label: "Sonstiges", types: ["operator_swap", "heal", "reinforcement"] },
+];
+
+// Health of one player at elapsed time t, from the round's health events (hpAfter).
+export function hpAt(health, name, t) {
+  let hp = 100, state = "alive";
+  for (const h of health) {
+    if (h.username !== name) continue;
+    const et = elapsedOf(h);
+    if (et === null || et > t) continue;
+    if (h.hpAfter !== undefined && h.hpAfter !== null) hp = h.hpAfter;
+    if (h.kind === "dead") state = "dead";
+    else if (h.kind === "down") state = "dbno";
+    else if (h.kind === "revive") state = "alive";
+  }
+  return { hp, state };
+}
+
+export function floorOptions(model) {
+  return model.floors.map((b) => ({ value: String(b), label: model.site ? (b === 0 ? "Site-Ebene" : `${b > 0 ? "+" : ""}${b} Ebene${Math.abs(b) > 1 ? "n" : ""}`) : `z ≈ ${b * 3} m` }));
+}
+
+export function floorFilter(model, floor) {
+  if (floor === "all") return null;
+  const band = +floor;
+  const siteZ = model.site ? model.site.z : null;
+  return (z) => floorBand(z, siteZ) === band;
+}
+
+export function eventPoints(model, types, hidden) {
+  const pts = [];
+  for (const e of model.events) {
+    if (!e.pos || !types.has(e.type)) continue;
+    const who = e.type === "damage" ? e.target : e.actor;
+    if (who && hidden.has(who)) continue;
+    const base = { x: e.pos.x, y: e.pos.y, z: e.pos.z, t: e.t, color: EVENT_COLOR[e.type] || "#fff", tip: `${clockLabel(e.t, e.estimated)} ${e.text}` };
+    if (e.type === "kill") pts.push({ ...base, shape: "diamond", size: 6 });
+    else if (e.type === "death") pts.push({ ...base, shape: "x", size: 6 });
+    else if (e.type === "downed" || e.type === "revived") pts.push({ ...base, shape: "ring", size: 6 });
+    else if (e.type === "wall_hit") pts.push({ ...base, shape: "square", size: 5, alpha: 0.7 });
+    else if (e.type.startsWith("plant") || e.type.startsWith("disable")) pts.push({ ...base, shape: "diamond", size: 8 });
+    else if (e.type.startsWith("gadget") || e.type.startsWith("drone")) pts.push({ ...base, shape: "square", size: 6 });
+    else if (e.type === "damage") pts.push({ ...base, shape: "circle", size: 2.5, alpha: 0.7 });
+    else if (e.type === "shot") pts.push({ ...base, shape: "circle", size: 2, alpha: 0.5 });
+  }
+  if (model.site) pts.push({ x: model.site.x, y: model.site.y, z: model.site.z, t: null, color: "#52b8ff", shape: "ring", size: 9, label: "Site-Mitte", tip: "Site-Mitte = Mittel der Verteidiger-Spawns" });
+  return pts;
+}
+
+export function Viewer({ matchId, round, dataVersion, route }) {
+  const initialT = route.query.t !== undefined && route.query.t !== "" ? +route.query.t : null;
+  return html`
+    <div class="page-head"><div><div class="crumbs">Replay</div><h1>Replay Viewer</h1></div>
+      <div class="actions">${matchId && round !== undefined ? html`<a class="btn" href=${href(`/review/${matchId}/${round}`)}>Rundenanalyse</a><a class="btn" href=${href(`/positions/${matchId}/${round}`)}>Positionsanalyse</a><a class="btn" href=${href(`/matches/${matchId}`)}>Match</a>` : null}</div></div>
+    <${MatchRoundPicker} base="/viewer" matchId=${matchId} round=${round} dataVersion=${dataVersion} />
+    ${matchId && round !== undefined
+      ? html`<${RoundViewer} key=${`${matchId}/${round}`} matchId=${matchId} round=${round} dataVersion=${dataVersion} initialT=${initialT} />`
+      : html`<div style="margin-top:14px"><${Empty} title="Runde wählen" text="Oben Match und Runde auswählen. Der Viewer zeigt die geschätzten Bewegungen, Ereignisse und den Zustand jedes Spielers auf einem 10-m-Koordinatenraster (es gibt keine Kartenbilder)." /></div>`}`;
+}
+
+function RoundViewer({ matchId, round, dataVersion, initialT }) {
+  const data = useAsync(() => api.round(matchId, round), [matchId, round, dataVersion]);
+  const model = useMemo(() => (data.data ? roundModel(data.data) : null), [data.data]);
+  const [t, setT] = useState(initialT ?? -45);
+  const [selected, setSelected] = useState(null);
+  const [hidden, setHidden] = useState([]);
+  const [groups, setGroups] = usePersisted("viewer.groups", { fights: true, objective: true, gadgets: true, walls: true, damage: false, shots: false, other: false });
+  const [floor, setFloor] = useState("all");
+  const [trail, setTrail] = usePersisted("viewer.trail", "until");
+  const [names, setNames] = usePersisted("viewer.names", true);
+  const [notes, setNotes] = useState([]);
+  const mapApi = useRef(null);
+  const listRef = useRef(null);
+  useEffect(() => { if (data.data) setNotes(data.data.notes || []); }, [data.data]);
+  const types = useMemo(() => new Set(EVENT_GROUPS.filter((g) => groups[g.id]).flatMap((g) => g.types)), [groups]);
+  const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
+  const events = useMemo(() => (model ? model.events.filter((e) => types.has(e.type) && (!selected || e.actor === selected || e.target === selected)) : []), [model, types, selected]);
+  const points = useMemo(() => (model ? eventPoints(model, types, hiddenSet) : []), [model, types, hiddenSet]);
+  const tracks = useMemo(() => (model ? model.tracks.map((tr) => ({ ...tr, visible: !hiddenSet.has(tr.key), highlight: selected === tr.key })) : []), [model, hiddenSet, selected]);
+  const tMax = model ? Math.max(1, Math.ceil(model.tMax)) : 180;
+  let currentIdx = -1;
+  for (let i = 0; i < events.length; i++) if (events[i].t !== null && events[i].t <= t) currentIdx = i;
+  const nextEvent = (dir) => {
+    const list = events.filter((e) => e.t !== null);
+    const e = dir > 0 ? list.find((x) => x.t > t + 0.01) : [...list].reverse().find((x) => x.t < t - 0.01);
+    if (e) setT(e.t);
+  };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (e.key === "n") nextEvent(1);
+      else if (e.key === "b") nextEvent(-1);
+      else if (e.key === "f" && mapApi.current) mapApi.current.fit();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  useEffect(() => {
+    const el = listRef.current && currentIdx >= 0 ? listRef.current.children[currentIdx] : null;
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+  }, [currentIdx]);
+  if (data.error) return html`<div style="margin-top:14px"><${ErrorBox} error=${data.error} retry=${data.reload} /></div>`;
+  if (data.loading || !model) return html`<${Loading} text="lade Runde …" />`;
+  const meta = data.data.meta;
+  const health = model.payload.healthEvents || [];
+  const addMarker = async () => {
+    const text = window.prompt(`Marker bei ${clockLabel(t)} – Text:`);
+    if (!text) return;
+    try { const n = await api.addNote({ match_pk: +matchId, round_pk: meta.id, t, category: "key", text }); setNotes([...notes, n]); toast("Marker gespeichert", "ok"); } catch (err) { toast(err.message, "error"); }
+  };
+  const removeNote = async (n) => {
+    if (!confirmDialog(`Marker „${n.text}“ löschen?`)) return;
+    try { await api.deleteNote(n.id); setNotes(notes.filter((x) => x.id !== n.id)); } catch (err) { toast(err.message, "error"); }
+  };
+  const noteMarkers = notes.filter((n) => n.t !== null && n.t !== undefined);
+  const markers = [...model.markers, ...noteMarkers.map((n) => ({ t: n.t, type: "marker", label: n.text }))];
+  const clock = model.movementClock;
+  const sides = [["Attack", "Angriff"], ["Defense", "Verteidigung"], [null, "ohne Teamzuordnung"]];
+  const legend = html`<div>◆ Kill/Plant · ✕ Tod · ○ DBNO/Site · ■ Gadget/Wand · Spawn = Ring am Pfadanfang</div><div>Raster 10 m, Spielkoordinaten</div>`;
+  return html`<div class="viewer" style="margin-top:14px">
+    <div>
+      <div class="row" style="margin-bottom:8px">
+        <${Badge}>Site: ${meta.site || "?"}</${Badge}>
+        ${model.winner ? html`<${Badge} kind=${model.winner.role === "Attack" ? "attack" : "defense"}>${model.winner.role === "Attack" ? "Angriff" : "Verteidigung"} gewinnt${model.winner.winCondition ? ` (${model.winner.winCondition})` : ""}</${Badge}>` : html`<${Badge}>Ausgang unbekannt</${Badge}>`}
+        <${Badge}>Ende: ${model.end !== null ? clockLabel(model.end) : "?"}</${Badge}>
+        <${Badge} kind=${clock.usable ? "est" : "bad"} title=${clock.note || ""}>Bewegungsuhr: ${clock.usable ? `geschätzt, ${clock.anchors} Anker` : "nicht nutzbar"}</${Badge}>
+        <${Badge} kind=${model.tracks.length === model.players.length ? "good" : "warn"}>${model.tracks.length}/${model.players.length} Spieler mit Pfad</${Badge}>
+        ${(meta.quality || []).map((q, i) => html`<${Badge} key=${i} kind="warn" title=${q}>Hinweis: ${q.length > 60 ? q.slice(0, 60) + "…" : q}</${Badge}>`)}
+      </div>
+      <div class="row between" style="margin-bottom:8px">
+        <div class="row">
+          <button class="btn sm" onClick=${() => mapApi.current && mapApi.current.fit()} title="Taste f">⤢ Einpassen</button>
+          <button class="btn sm" onClick=${() => mapApi.current && mapApi.current.screenshot(`runde_${+round + 1}_${clockLabel(t).replace(/[^0-9a-z]+/gi, "-")}.png`)}>📷 Screenshot</button>
+          <button class="btn sm" onClick=${() => mapApi.current && mapApi.current.fullscreen()}>⛶ Vollbild</button>
+          <${Select} value=${trail} options=${[{ value: "until", label: "Pfad bis jetzt" }, { value: "all", label: "ganzer Pfad" }, { value: "none", label: "kein Pfad" }]} onChange=${setTrail} />
+          <${Select} value=${floor} options=${[{ value: "all", label: "alle Ebenen" }, ...floorOptions(model)]} onChange=${setFloor} />
+          <label class="chk"><input type="checkbox" checked=${names} onChange=${(e) => setNames(e.target.checked)} /> Namen</label>
+        </div>
+        <span class="faint small">Zoom: Mausrad · Verschieben: Ziehen · Doppelklick: einpassen</span>
+      </div>
+      <${MapCanvas} tracks=${tracks} points=${points} time=${t} trail=${trail} floor=${floorFilter(model, floor)} showNames=${names} height=${560} fitKey=${`${matchId}/${round}`} api=${mapApi} legend=${legend} />
+      <${Timeline} t=${t} min=${-45} max=${tMax} onChange=${setT} markers=${markers} estimated=${true} extraControls=${html`
+        <button class="btn" onClick=${() => nextEvent(-1)} title="voriges Ereignis (b)">◀ Ereignis</button>
+        <button class="btn" onClick=${() => nextEvent(1)} title="nächstes Ereignis (n)">Ereignis ▶</button>
+        <button class="btn" onClick=${addMarker} title="Marker an der aktuellen Zeit speichern (Notiz, Kategorie Schlüsselmoment)">＋ Marker</button>`} />
+      ${noteMarkers.length ? html`<div class="row" style="margin-top:8px"><span class="faint small">Marker:</span>${noteMarkers.map((n) => html`<span key=${n.id} class="chip" title=${n.text} onClick=${() => setT(n.t)}>${clockLabel(n.t)} ${n.text.length > 30 ? n.text.slice(0, 30) + "…" : n.text} <span onClick=${(e) => { e.stopPropagation(); removeNote(n); }} title="löschen">✕</span></span>`)}</div>` : null}
+      ${!clock.usable ? html`<div class="note-box warn" style="margin-top:10px">Die Bewegungsuhr dieser Runde hat zu wenige Anker; Positionen können nicht der Zeit zugeordnet werden. Pfade werden ohne Zeitbezug gezeigt.</div>` : null}
+    </div>
+    <div class="side-panel">
+      <${Card} title="Spieler" hint="Klick = hervorheben">
+        ${sides.map(([side, label]) => {
+          const members = model.players.filter((p) => p.side === side);
+          if (!members.length) return null;
+          return html`<div key=${label} style="margin-bottom:8px">
+            <div class="row between" style="margin-bottom:4px"><${SideBadge} side=${side} /><span class="faint small">${members.filter((p) => { const d = model.deathT[p.username]; return !(d !== null && d !== undefined && t >= d); }).length} lebend</span></div>
+            ${members.map((p) => {
+              const st = hpAt(health, p.username, t);
+              const d = model.deathT[p.username];
+              const dead = (d !== null && d !== undefined && t >= d) || st.state === "dead";
+              const tr = model.trackOf[p.username];
+              const pos = tr ? positionAt(tr.samples, t) : null;
+              return html`<div key=${p.username} class=${"player-row" + (selected === p.username ? " sel" : "") + (hiddenSet.has(p.username) ? " off" : "")} onClick=${() => setSelected(selected === p.username ? null : p.username)}>
+                <span class="dot" style=${`background:${p.color}`}></span>
+                <span class="name" title=${`${p.username} · ${Object.values(p.loadout).filter(Boolean).join(" / ") || "Loadout unbekannt"}`}>${p.username}<div class="meta">${p.operator || "?"} · Spawn ${p.spawn || "?"}${tr ? "" : " · kein Pfad"}</div></span>
+                <span class="meta right" style="min-width:70px">${dead ? html`<b style="color:var(--bad)">tot</b>` : st.state === "dbno" ? html`<b style="color:var(--warn)">DBNO</b>` : `${st.hp} HP`}${pos && !dead ? html`<div>${model.zoneOf(pos)}</div>` : null}</span>
+                <button class="btn sm" title="Pfad ein-/ausblenden" onClick=${(e) => { e.stopPropagation(); setHidden(hiddenSet.has(p.username) ? hidden.filter((x) => x !== p.username) : [...hidden, p.username]); }}>${hiddenSet.has(p.username) ? "○" : "●"}</button>
+              </div>`;
+            })}
+          </div>`;
+        })}
+      </${Card}>
+      <${Card} title="Ereignisse" hint=${`${events.length}${selected ? ` · ${selected}` : ""}`}>
+        <div class="row" style="margin-bottom:6px">${EVENT_GROUPS.map((g) => html`<label key=${g.id} class="chk small"><input type="checkbox" checked=${!!groups[g.id]} onChange=${(e) => setGroups({ ...groups, [g.id]: e.target.checked })} /> ${g.label}</label>`)}</div>
+        <div class="event-list" ref=${listRef} style="max-height:420px">
+          ${events.length ? events.map((e, i) => html`<div key=${i} class=${"ev" + (i === currentIdx ? " now" : "")} onClick=${() => e.t !== null && setT(e.t)} title=${EVENT_LABEL[e.type] || e.type}>
+            <span class="t">${clockLabel(e.t, e.estimated)}</span><span class="dot" style=${`background:${EVENT_COLOR[e.type] || "#fff"};flex:none`}></span><span>${e.text}</span>
+          </div>`) : html`<div class="muted small">keine Ereignisse für diese Auswahl</div>`}
+        </div>
+      </${Card}>
+    </div>
+  </div>`;
+}

@@ -8,6 +8,7 @@ Subcommands:
     r6a rooms        - readable room-by-room timeline of every player (local use)
     r6a positions    - JSON with every player's x/y/z track, loadout and wall hits (local use)
     r6a protocol     - per round and player: who did what, when, where - as text (local use)
+    r6a web          - local web app (dashboard, matches, replay viewer, heatmaps, reports)
     r6a schema       - print the output document schema
     r6a validate     - check a JSONL label file against an analysis document
 
@@ -220,6 +221,20 @@ def _cmd_positions(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_web(args: argparse.Namespace) -> int:
+    """Start the local web app (``python -m r6analytics.web``)."""
+    from .web.__main__ import main as web_main
+
+    argv: list[str] = ["--port", str(args.port)]
+    if args.data_dir:
+        argv += ["--data-dir", args.data_dir]
+    if args.no_open:
+        argv.append("--no-open")
+    if args.verbose:
+        argv.append("--verbose")
+    return web_main(argv)
+
+
 def _cmd_schema(args: argparse.Namespace) -> int:
     schema = {
         "schema_version": "int",
@@ -355,6 +370,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_prot.add_argument("--round", type=int, default=None, help="only this round (1-based)")
     p_prot.add_argument("--out", default=None, help="write the protocol to a text file")
     p_prot.set_defaults(func=_cmd_protocol)
+
+    p_web = sub.add_parser("web", help="start the local web app on 127.0.0.1")
+    p_web.add_argument("--port", type=int, default=8766, help="TCP port (default 8766)")
+    p_web.add_argument("--data-dir", default=None, help="database folder (default out/web)")
+    p_web.add_argument("--no-open", action="store_true", help="do not open the browser")
+    p_web.add_argument("--verbose", action="store_true", help="log every request")
+    p_web.set_defaults(func=_cmd_web)
 
     p_schema = sub.add_parser("schema", help="print the output document schema")
     p_schema.set_defaults(func=_cmd_schema)

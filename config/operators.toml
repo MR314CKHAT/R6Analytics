@@ -68,6 +68,8 @@ Mozzie = { id = 174977508820, side = "defense", seen = 19 }
 Mute = { id = 92270642318, side = "defense", seen = 72 }
 Nokk = { id = 104189663024, side = "attack", seen = 4 }
 Nomad = { id = 161289666248, side = "attack", seen = 59 }
+# Noor: measured 2026-10-14 on Match-2026-10-14_20-37-49 (Y11S3_Alpha04): header rolename NOOR, alliance defense, 2 entries
+Noor = { id = 456757346397, side = "defense", seen = 2 }
 Oryx = { id = 104189664155, side = "defense", seen = 5 }
 Osa = { id = 288200867444, side = "attack", seen = 10 }
 Pulse = { id = 92270642708, side = "defense", seen = 11 }

@@ -47,6 +47,9 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | Text protocol per round and player | [done] | `r6a protocol` (`io/protocol_report.py`): loadout, movement by zone/floor, shots, hits, kills with distance, gadgets, wall hits, defuser, DBNO; estimated/probable values marked |
 | Primary corpus = the game's own replay folder | [done] | `paths.replay_root` is the Steam `MatchReplay` folder (rotating, spread sample of 30); the old Y10S1 corpus stays `legacy_replay_root` for oracle parity and room-label tests only |
 | Movement clock | [wip] | estimated from anchors (median 1.5 s, p90 18 s); a packet-level tick was not found |
+| Win condition | [done] | derived from events: defuse, elimination, bomb, time (`derive_win_condition`, `tests/test_win_condition.py`); header has no field |
+| Y11S3 ids: Lair, Noor | [done] | Lair world id 417890697769 (sites/spawns measured), Noor operator id 456757346397 + spawn-record id 445003708757 (header rolename NOOR); Noor's loadout item ids still unnamed |
+| **Local web app** | [done] | `python -m r6analytics.web`: SQLite store, background import, dashboard, matches, viewer, tactical map, heatmaps, players, teams, positions, events, review with notes, compare, reports, settings (`src/r6analytics/web/`, `tests/test_web.py`, `FEATURE_STATUS.md`); verified in the browser on 2 real Y11S3 matches |
 
 ## Beyond milestone 1
 
@@ -54,8 +57,8 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 |---|---|---|
 | Remaining 9 roles | [blocked] | each needs positions/utility/damage it names |
 | Team analysis (trading, spacing, executes) | [blocked] | needs positions |
-| FastAPI + DB | [open] | deliberately deferred; JSON document is the contract |
-| Frontend / map canvas | [open] | deferred until analytics are validated |
+| HTTP API + DB | [done] | stdlib `http.server` + `sqlite3` (`web/server.py`, `web/store.py`); the JSON document stays the contract (`/api/matches/{id}/analysis`) |
+| Frontend / map canvas | [done] | no-build Preact+htm frontend with a metre-grid canvas (no map images: blueprints/calibration are still open) |
 
 ## Standing rules (do not regress)
 

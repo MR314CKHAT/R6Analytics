@@ -27,7 +27,7 @@ the metrics exist with definitions and reasons, not with numbers.
 | `movement_clock` | partial | interpolation by payload offset between anchors (prep start, attacker spawn, deaths, round end); never a tick |
 | `wall_destruction` | partial | who hit which panel where (92 % of 7 583 updates carry the player); hole size and kind (foot/head hole, rotation) are not decoded, time estimated |
 | `loadout_items` | partial | weapon/gadget names from the spawn record via `config/game_items.toml` (external MIT table): primaries/secondaries/operator gadgets ~97 % named, universal secondary gadgets ~40 % |
-| `win_condition` | partial | only bomb outcomes are decoded (6/27 rounds); elimination/time wins carry no condition |
+| `win_condition` | partial | DERIVED, not read: `DisabledDefuser` (defuse completed), `KilledOpponents` (every opponent in the kill feed), `DefusedBomb` (plant never disabled), `Time` (defence, no plant, action clock at 0:00); anything else stays absent. The header has no win-condition field (`ingest/own_adapter.derive_win_condition`) |
 | `scoreboard kills` | — | the in-game scoreboard credits 2 of 199 kills to a different player than the kill feed; `kills` stays kill-feed based, the scoreboard value is reported separately |
 
 Only with the dev-time oracle (`--parser oracle`, parser rule in

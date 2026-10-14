@@ -757,3 +757,18 @@ Hits and aim remain `unavailable` (docs/KNOWN_LIMITATIONS.md). Decoded since:
 room labels (11.7), health (11.8), reinforcements and gadget counters (11.10),
 shots with probable damage attribution (11.13), deployables (11.14), positions,
 loadouts and wall destruction with an ESTIMATED clock (14).
+
+## 15. Ids measured on Y11S3 after the web-app import (2026-10-14)
+
+Two ids were missing from the name tables and surfaced as decoder notes on the first
+imported matches (`Match-2026-10-14_20-37-49`, `Match-2026-10-14_21-33-49`):
+
+| Id | Where | Resolved as | Evidence |
+|---|---|---|---|
+| `417890697769` | header map id (`map.id`) | **Lair** (`config/maps.toml`, `config/game_items.toml` already listed it) | 9 rounds; sites `2F Master Office, 2F R6 Room` / `1F Bunks, 1F Briefing` / `B Lab Support, B Lab`, spawns `Shooting Range`, `Gate`, `Lift`, `Dock` |
+| `456757346397` | player operator id | **Noor** (`config/operators.toml`, defence) | header `rolename = NOOR`, `alliance` defence, 2 player-round entries |
+| `445003708757` | operator game id in the pawn spawn record (14.1) | Noor's pawn (`config/game_items.toml`, kind `operator`) | the only spawn record of R01 whose operator id was unknown; its player is the one with rolename NOOR; 1032 position packets; its loadout ids are not in the item table (names stay `null`): primary `452023047367`, secondary `455522585083`, operator gadget `445464353362`, secondary gadget `445003709047`, reinforcement slot `445003709062` |
+
+Win conditions are not stored in the header on either build; since this date the
+adapter derives them from decoded events (defuse, elimination, bomb, time) and leaves
+the field absent otherwise (`derive_win_condition`, docs/KNOWN_LIMITATIONS.md).

@@ -41,8 +41,48 @@ python -m venv .venv
 .\.venv\Scripts\python -m r6analytics.cli validate <result.json> <labels.jsonl>
 ```
 
-The replay corpus lives OUTSIDE the repository (default `C:/Levi/r6 games kaosx`,
-override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
+The replay corpus lives OUTSIDE the repository: `paths.replay_root` in
+`config/default.toml` points at the game's own `MatchReplay` folder (current build,
+Y11S3); `paths.legacy_replay_root` (`C:/Levi/r6 games kaosx`, Y10S1) is used only by
+oracle-parity and room tests. Override with `R6A_REPLAY_ROOT`. `.rec` files are never
+committed.
+
+## Web app (local)
+
+A local web app wraps the same decoder: import, match list, replay viewer, tactical map,
+heatmaps, player/team analytics, round review with notes, exports. Server = standard
+library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build step).
+
+```powershell
+.\.venv\Scripts\python -m r6analytics.web          # starts http://127.0.0.1:8766/ and opens the browser
+.\.venv\Scripts\python -m r6analytics.web --port 9000 --no-open
+.\.venv\Scripts\python -m r6analytics.cli web      # same via the CLI
+```
+
+* **Requirements:** Python >= 3.14 and the editable install above; a current browser
+  (Chrome/Edge/Firefox). No Node, no internet.
+* **Port:** 8766 by default (`--port`), bound to 127.0.0.1 only. The old 2D viewer on
+  8765 (`tools/viewer`) is unrelated. If the port is taken: `error: cannot bind` ->
+  pick another port.
+* **Import:** Matches -> "Replays importieren" -> browse the allowed replay roots ->
+  tick match folders -> start. Runs in the background (progress in the sidebar), ~5-15 s
+  per round, unchanged files are skipped, errors are listed per file, cancel any time.
+  Other roots: Einstellungen -> Replay-Ordner. Re-decode after a decoder update with
+  "neu analysieren" or the "erneut dekodieren" checkbox.
+* **Database:** `out/web/r6a.sqlite` (SQLite, WAL; `--data-dir` to move it). Holds every
+  decoded round (gzip JSON) plus events/positions/player-round tables and notes. It
+  contains usernames; `out/` is git-ignored. Delete the file to start over; an older
+  schema version is refused with a message.
+* **Limitations (shown in the UI as well):** movement times are ESTIMATED (median 1.5 s,
+  p90 18 s), damage source is "probable" (nearest enemy shot), no room names on the
+  current build (distance to the site centre + floor band instead), no map images (10 m
+  grid in world metres), reinforcements are a team counter. Details:
+  [FEATURE_STATUS.md](FEATURE_STATUS.md), [docs/WEBAPP.md](docs/WEBAPP.md).
+* **Troubleshooting:** page stays on "lädt …" -> open the browser console, reload with
+  Ctrl+F5 (modules are served with `no-cache`); "Server nicht erreichbar" in the sidebar
+  -> the Python process stopped, restart it; import shows 403 -> the folder is outside the
+  allowed roots, add it under Einstellungen; a match without "Analyse" -> the analysis
+  failed, the error is shown under Datenqualität, "neu analysieren" retries.
 
 ## Documentation
 
@@ -54,6 +94,8 @@ override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | facts vs derived vs interpretations |
 | [docs/ROLE_MODEL.md](docs/ROLE_MODEL.md) | the ten roles and what implements them |
 | [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) | what is UNIMPLEMENTED and why |
+| [docs/WEBAPP.md](docs/WEBAPP.md) | the local web app: layout, API, security boundaries |
+| [FEATURE_STATUS.md](FEATURE_STATUS.md) | web app feature matrix (implemented / partial / impossible) |
 | [docs/PUBLISHING.md](docs/PUBLISHING.md) | licensing, oracle exclusion, privacy |
 | [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) | third-party components |
 | [docs/examples/milestone1_output.json](docs/examples/milestone1_output.json) | real example output |

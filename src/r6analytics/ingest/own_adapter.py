@@ -429,6 +429,12 @@ def build_round_payload(
         )
     plant_done = any(a.kind == "plant" and a.completed for a in actions)
     disable_done = any(a.kind == "disable" and a.completed for a in actions)
+    dead = {kill.target_username for kill in kills if kill.target_username}
+    members: dict[int, set[str]] = {0: set(), 1: set()}
+    for entry in players:
+        if entry.get("teamIndex") in (0, 1) and entry.get("username"):
+            members[entry["teamIndex"]].add(entry["username"])
+    round_end = clock.round_end()
     teams: list[dict[str, Any]] = []
     for index in (0, 1):
         start, end = header.starting_scores[index], header.scores[index]
@@ -439,14 +445,14 @@ def build_round_payload(
             "won": winner == index,
             "role": sides[index],
         }
-        condition = None
         if winner == index:
-            if sides[index] == "Defense" and disable_done:
-                condition = "DisabledDefuser"
-            elif sides[index] == "Attack" and plant_done and not disable_done:
-                condition = "DefusedBomb"
-        if condition:
-            team["winCondition"] = condition
+            opponents = members[1 - index]
+            condition = derive_win_condition(
+                sides[index], plant_done, disable_done,
+                bool(opponents) and opponents <= dead, round_end,
+            )
+            if condition:
+                team["winCondition"] = condition
         teams.append(team)
 
     # --- match feedback (payload order) ----------------------------------------
@@ -889,6 +895,38 @@ def _deployable_events(
             }
         )
     return out
+
+
+def derive_win_condition(
+    side: str | None,
+    plant_done: bool,
+    disable_done: bool,
+    opponents_dead: bool,
+    round_end: dict[str, Any] | None,
+) -> str | None:
+    """Win condition of the winning team, DERIVED from decoded events.
+
+    The header carries no win condition, so the names of the reference parser
+    are reproduced from what is decoded: a completed defuse, every opponent in
+    the kill feed, a completed plant that was never disabled, or a defence that
+    lasted until the action clock ran out. Anything else stays ``None`` (shown
+    as unknown) rather than guessed.
+    """
+    if side == "Defense" and disable_done:
+        return "DisabledDefuser"
+    if opponents_dead:
+        return "KilledOpponents"
+    if side == "Attack" and plant_done and not disable_done:
+        return "DefusedBomb"
+    if (
+        side == "Defense"
+        and not plant_done
+        and round_end
+        and round_end.get("phase") == "action"
+        and round_end.get("timeInSeconds") == 0
+    ):
+        return "Time"
+    return None
 
 
 def _xyz(position: tuple[float, float, float]) -> dict[str, float]:
