@@ -1,0 +1,3422 @@
+# ---------------------------------------------------------------------------
+# Game item ids -> names (operators, weapons, gadgets, maps).
+# ---------------------------------------------------------------------------
+# Source: the `gameItemNames` table of wnc-replay/replay-tool (MIT licence,
+# https://github.com/wnc-replay/replay-tool, analysis/names.go), which cites the
+# game's own item data. The ids are the u64 'GameID' values found in a player's
+# spawn record (docs/REPLAY_FORMAT.md 14.2): operator, primary/secondary weapon,
+# operator gadget, secondary gadget, reinforcement. Our own corpus confirms the
+# operator ids (every spawn record resolves to the roster operator, 27/27 rounds)
+# and the weapon/gadget ids that appear in it; the rest is carried as-is.
+#
+# Format: [[item]]  id = <u64>, name = "...", kind = "...", note = "..." (optional)
+
+[[item]]
+id = 857538214
+name = "House"
+kind = "map"
+
+[[item]]
+id = 237873412352
+name = "House"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 1466633883
+name = "Oregon"
+kind = "map"
+
+[[item]]
+id = 231702797556
+name = "Oregon"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 434715462383
+name = "Oregon"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 708483531
+name = "Hereford Base"
+kind = "map"
+
+[[item]]
+id = 127951053400
+name = "Hereford Base"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 837214085
+name = "Clubhouse"
+kind = "map"
+
+[[item]]
+id = 407193663917
+name = "Clubhouse"
+kind = "map"
+note = "modernized"
+
+[[item]]
+id = 2609218856
+name = "Plane"
+kind = "map"
+
+[[item]]
+id = 1767965020
+name = "Yatch"
+kind = "map"
+
+[[item]]
+id = 2609221242
+name = "Consulate"
+kind = "map"
+
+[[item]]
+id = 379218689149
+name = "Consulate"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 418126004176
+name = "Consulate"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 2609219334
+name = "Bank"
+kind = "map"
+
+[[item]]
+id = 355496559878
+name = "Bank"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 413779563590
+name = "Bank"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 1460220617
+name = "Kanal"
+kind = "map"
+
+[[item]]
+id = 2609221719
+name = "Chalet"
+kind = "map"
+
+[[item]]
+id = 259816839773
+name = "Chalet"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 407558616688
+name = "Chalet"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 2697268122
+name = "Bartlett U."
+kind = "map"
+
+[[item]]
+id = 1378191338
+name = "Kafe Dostoyevsky"
+kind = "map"
+
+[[item]]
+id = 413845419788
+name = "Kafe Dostoyevsky"
+kind = "map"
+note = "modernized"
+
+[[item]]
+id = 3461067328
+name = "Border"
+kind = "map"
+
+[[item]]
+id = 305979357167
+name = "Border"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 407987100456
+name = "Border"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 32132782462
+name = "Favela"
+kind = "map"
+
+[[item]]
+id = 329867321446
+name = "Favela"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 423767322185
+name = "Skyscraper"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 436375283234
+name = "Coastline"
+kind = "map"
+note = "modernized"
+
+[[item]]
+id = 430788891316
+name = "Theme Park"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 53627213396
+name = "Tower"
+kind = "map"
+
+[[item]]
+id = 409325881472
+name = "Villa"
+kind = "map"
+note = "modernized"
+
+[[item]]
+id = 126196841359
+name = "Fortress"
+kind = "map"
+
+[[item]]
+id = 398899676157
+name = "Fortress"
+kind = "map"
+note = "rework, modernized"
+
+[[item]]
+id = 362605108559
+name = "Outback"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 365284490964
+name = "Emerald Plains"
+kind = "map"
+
+[[item]]
+id = 378595635123
+name = "Nighthaven Labs"
+kind = "map"
+
+[[item]]
+id = 418119057546
+name = "Nighthaven Labs"
+kind = "map"
+note = "modernized"
+
+[[item]]
+id = 388073319671
+name = "Lair"
+kind = "map"
+
+[[item]]
+id = 417890697769
+name = "Lair"
+kind = "map"
+note = "modernized"
+
+[[item]]
+id = 270063334510
+name = "Stadium Bravo"
+kind = "map"
+
+[[item]]
+id = 401502414616
+name = "Stadium Bravo"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 405306299908
+name = "Stadium 2020"
+kind = "map"
+note = "rework"
+
+[[item]]
+id = 263102430533
+name = "ACE"
+kind = "operator"
+
+[[item]]
+id = 238373639839
+name = "ALIBI"
+kind = "operator"
+
+[[item]]
+id = 238373639840
+name = "AMARU"
+kind = "operator"
+
+[[item]]
+id = 282357287251
+name = "ARUNI"
+kind = "operator"
+
+[[item]]
+id = 238373639841
+name = "ASH"
+kind = "operator"
+
+[[item]]
+id = 373332350584
+name = "AZAMI"
+kind = "operator"
+
+[[item]]
+id = 238373639842
+name = "BANDIT"
+kind = "operator"
+
+[[item]]
+id = 238373639843
+name = "BLACKBEARD"
+kind = "operator"
+
+[[item]]
+id = 238373639844
+name = "BLITZ"
+kind = "operator"
+
+[[item]]
+id = 392233463500
+name = "BRAVA"
+kind = "operator"
+
+[[item]]
+id = 238373639845
+name = "BUCK"
+kind = "operator"
+
+[[item]]
+id = 238373639846
+name = "CAPITAO"
+kind = "operator"
+
+[[item]]
+id = 238373639847
+name = "CASTLE"
+kind = "operator"
+
+[[item]]
+id = 238373639848
+name = "CAVEIRA"
+kind = "operator"
+
+[[item]]
+id = 238373639849
+name = "CLASH"
+kind = "operator"
+
+[[item]]
+id = 402828612962
+name = "DEIMOS"
+kind = "operator"
+
+[[item]]
+id = 424122402263
+name = "DENARI"
+kind = "operator"
+
+[[item]]
+id = 433090050328
+name = "DIAMOND"
+kind = "operator"
+
+[[item]]
+id = 238373639850
+name = "DOC"
+kind = "operator"
+
+[[item]]
+id = 238373639851
+name = "DOKKAEBI"
+kind = "operator"
+
+[[item]]
+id = 238373639852
+name = "ECHO"
+kind = "operator"
+
+[[item]]
+id = 238373639853
+name = "ELA"
+kind = "operator"
+
+[[item]]
+id = 393596485499
+name = "FENRIR"
+kind = "operator"
+
+[[item]]
+id = 238373639854
+name = "FINKA"
+kind = "operator"
+
+[[item]]
+id = 319577318637
+name = "FLORES"
+kind = "operator"
+
+[[item]]
+id = 238373639855
+name = "FROST"
+kind = "operator"
+
+[[item]]
+id = 238373639856
+name = "FUZE"
+kind = "operator"
+
+[[item]]
+id = 238373639857
+name = "GLAZ"
+kind = "operator"
+
+[[item]]
+id = 238373639858
+name = "GOYO"
+kind = "operator"
+
+[[item]]
+id = 238373639859
+name = "GRIDLOCK"
+kind = "operator"
+
+[[item]]
+id = 385049521774
+name = "GRIM"
+kind = "operator"
+
+[[item]]
+id = 238373639860
+name = "HIBANA"
+kind = "operator"
+
+[[item]]
+id = 253526782353
+name = "IANA"
+kind = "operator"
+
+[[item]]
+id = 238373639861
+name = "IQ"
+kind = "operator"
+
+[[item]]
+id = 238373639862
+name = "JACKAL"
+kind = "operator"
+
+[[item]]
+id = 238373639863
+name = "JAGER"
+kind = "operator"
+
+[[item]]
+id = 238373639864
+name = "KAID"
+kind = "operator"
+
+[[item]]
+id = 238373639836
+name = "KALI"
+kind = "operator"
+
+[[item]]
+id = 238373639865
+name = "KAPKAN"
+kind = "operator"
+
+[[item]]
+id = 238373639866
+name = "LESION"
+kind = "operator"
+
+[[item]]
+id = 238373639867
+name = "LION"
+kind = "operator"
+
+[[item]]
+id = 238373639868
+name = "MAESTRO"
+kind = "operator"
+
+[[item]]
+id = 238373639869
+name = "MAVERICK"
+kind = "operator"
+
+[[item]]
+id = 263102430512
+name = "MELUSI"
+kind = "operator"
+
+[[item]]
+id = 238373639870
+name = "MIRA"
+kind = "operator"
+
+[[item]]
+id = 238373639871
+name = "MONTAGNE"
+kind = "operator"
+
+[[item]]
+id = 238373639872
+name = "MOZZIE"
+kind = "operator"
+
+[[item]]
+id = 238373639873
+name = "MUTE"
+kind = "operator"
+
+[[item]]
+id = 238373639875
+name = "NOKK"
+kind = "operator"
+
+[[item]]
+id = 238373639874
+name = "NOMAD"
+kind = "operator"
+
+[[item]]
+id = 253526801588
+name = "ORYX"
+kind = "operator"
+
+[[item]]
+id = 365494629907
+name = "OSA"
+kind = "operator"
+
+[[item]]
+id = 238373639876
+name = "PULSE"
+kind = "operator"
+
+[[item]]
+id = 397014073863
+name = "RAM"
+kind = "operator"
+
+[[item]]
+id = 413521658165
+name = "RAUORA"
+kind = "operator"
+
+[[item]]
+id = 238373639887
+name = "ROOK"
+kind = "operator"
+
+[[item]]
+id = 376357903305
+name = "SENS"
+kind = "operator"
+
+[[item]]
+id = 238373639878
+name = "SENTRY"
+kind = "operator"
+
+[[item]]
+id = 408633389989
+name = "SKOPOS"
+kind = "operator"
+
+[[item]]
+id = 238373639888
+name = "SLEDGE"
+kind = "operator"
+
+[[item]]
+id = 238373639889
+name = "SMOKE"
+kind = "operator"
+
+[[item]]
+id = 387456821486
+name = "SOLIS"
+kind = "operator"
+
+[[item]]
+id = 238373639877
+name = "STRIKER"
+kind = "operator"
+
+[[item]]
+id = 238373639890
+name = "TACHANKA"
+kind = "operator"
+
+[[item]]
+id = 238373639891
+name = "THATCHER"
+kind = "operator"
+
+[[item]]
+id = 238373639892
+name = "THERMITE"
+kind = "operator"
+
+[[item]]
+id = 360069612172
+name = "THORN"
+kind = "operator"
+
+[[item]]
+id = 357187762259
+name = "THUNDERBIRD"
+kind = "operator"
+
+[[item]]
+id = 399508304725
+name = "TUBARAO"
+kind = "operator"
+
+[[item]]
+id = 238373639893
+name = "TWITCH"
+kind = "operator"
+
+[[item]]
+id = 238373639894
+name = "VALKYRIE"
+kind = "operator"
+
+[[item]]
+id = 238373639895
+name = "VIGIL"
+kind = "operator"
+
+[[item]]
+id = 238373639837
+name = "WAMAI"
+kind = "operator"
+
+[[item]]
+id = 238373639896
+name = "WARDEN"
+kind = "operator"
+
+[[item]]
+id = 238373639897
+name = "YING"
+kind = "operator"
+
+[[item]]
+id = 276763143335
+name = "ZERO"
+kind = "operator"
+
+[[item]]
+id = 238373639898
+name = "ZOFIA"
+kind = "operator"
+
+[[item]]
+id = 238373641372
+name = ".44 Mag Semi-Auto"
+kind = "weapon"
+
+[[item]]
+id = 238373641848
+name = ".44 Mag Semi-Auto"
+kind = "weapon"
+
+[[item]]
+id = 402828638343
+name = ".44 Vendetta"
+kind = "weapon"
+
+[[item]]
+id = 367839443161
+name = "1911 TACOPS"
+kind = "weapon"
+
+[[item]]
+id = 238373641613
+name = "1911 TACOPS"
+kind = "weapon"
+
+[[item]]
+id = 238373641299
+name = "416-C CARBINE"
+kind = "weapon"
+
+[[item]]
+id = 382578747605
+name = "417"
+kind = "weapon"
+
+[[item]]
+id = 418757778123
+name = "417"
+kind = "weapon"
+
+[[item]]
+id = 238373641524
+name = "417"
+kind = "weapon"
+
+[[item]]
+id = 238373642493
+name = "417"
+kind = "weapon"
+
+[[item]]
+id = 398874672307
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 238373640064
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 238373640455
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 238373641886
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 238373641910
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 238373642432
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 276763143515
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 402481152686
+name = "5.7 USG"
+kind = "weapon"
+
+[[item]]
+id = 385049521869
+name = "552 COMMANDO"
+kind = "weapon"
+
+[[item]]
+id = 238373641184
+name = "552 COMMANDO"
+kind = "weapon"
+
+[[item]]
+id = 365494634225
+name = "556XI"
+kind = "weapon"
+
+[[item]]
+id = 238373642430
+name = "556XI"
+kind = "weapon"
+
+[[item]]
+id = 238373640829
+name = "6P41"
+kind = "weapon"
+
+[[item]]
+id = 238373640941
+name = "6P41"
+kind = "weapon"
+
+[[item]]
+id = 238373640879
+name = "9mm C1"
+kind = "weapon"
+
+[[item]]
+id = 377423979820
+name = "9x19VSN"
+kind = "weapon"
+
+[[item]]
+id = 238373641406
+name = "9x19VSN"
+kind = "weapon"
+
+[[item]]
+id = 238373642306
+name = "9x19VSN"
+kind = "weapon"
+
+[[item]]
+id = 377423979831
+name = "ACS12"
+kind = "weapon"
+
+[[item]]
+id = 238373639997
+name = "ACS12"
+kind = "weapon"
+
+[[item]]
+id = 238373641568
+name = "ACS12"
+kind = "weapon"
+
+[[item]]
+id = 265313144484
+name = "AK-12"
+kind = "weapon"
+
+[[item]]
+id = 238373640942
+name = "AK-12"
+kind = "weapon"
+
+[[item]]
+id = 402828620295
+name = "AK-74M"
+kind = "weapon"
+
+[[item]]
+id = 238373641846
+name = "AK-74M"
+kind = "weapon"
+
+[[item]]
+id = 238373641567
+name = "ALDA 556"
+kind = "weapon"
+
+[[item]]
+id = 399508304825
+name = "AR-15.50"
+kind = "weapon"
+
+[[item]]
+id = 238373641611
+name = "AR-15.50"
+kind = "weapon"
+
+[[item]]
+id = 238373642369
+name = "AR33"
+kind = "weapon"
+
+[[item]]
+id = 319577330443
+name = "AR33"
+kind = "weapon"
+
+[[item]]
+id = 276763154540
+name = "ARGUS LAUNCHER"
+kind = "weapon"
+
+[[item]]
+id = 238373641847
+name = "ARX200"
+kind = "weapon"
+
+[[item]]
+id = 253526792687
+name = "ARX200"
+kind = "weapon"
+
+[[item]]
+id = 238373639964
+name = "AUG A2"
+kind = "weapon"
+
+[[item]]
+id = 238373641183
+name = "AUG A2"
+kind = "weapon"
+
+[[item]]
+id = 238373641370
+name = "AUG A3"
+kind = "weapon"
+
+[[item]]
+id = 360069486366
+name = "BEARING 9"
+kind = "weapon"
+
+[[item]]
+id = 238373640728
+name = "BEARING 9"
+kind = "weapon"
+
+[[item]]
+id = 238373641119
+name = "BEARING 9"
+kind = "weapon"
+
+[[item]]
+id = 374132299648
+name = "BEARING 9"
+kind = "weapon"
+
+[[item]]
+id = 385609900763
+name = "BEARING 9"
+kind = "weapon"
+
+[[item]]
+id = 238373640677
+name = "BOSG.12.2"
+kind = "weapon"
+
+[[item]]
+id = 238373642624
+name = "BOSG.12.2"
+kind = "weapon"
+
+[[item]]
+id = 238373640065
+name = "BREACHING ROUND"
+kind = "weapon"
+
+[[item]]
+id = 253196769729
+name = "BREACHING TORCH"
+kind = "weapon"
+
+[[item]]
+id = 396149171855
+name = "Bailiff 410"
+kind = "weapon"
+
+[[item]]
+id = 238373639999
+name = "Bailiff 410"
+kind = "weapon"
+
+[[item]]
+id = 238373641569
+name = "Bailiff 410"
+kind = "weapon"
+
+[[item]]
+id = 253526801636
+name = "Bailiff 410"
+kind = "weapon"
+
+[[item]]
+id = 419503636139
+name = "Bailiff 410"
+kind = "weapon"
+
+[[item]]
+id = 367839440383
+name = "C75 Auto"
+kind = "weapon"
+
+[[item]]
+id = 238373642625
+name = "C75 Auto"
+kind = "weapon"
+
+[[item]]
+id = 284429376122
+name = "C75 Auto"
+kind = "weapon"
+
+[[item]]
+id = 384304411115
+name = "C75 Auto"
+kind = "weapon"
+
+[[item]]
+id = 402481152675
+name = "C75 Auto"
+kind = "weapon"
+
+[[item]]
+id = 238373641249
+name = "C7E"
+kind = "weapon"
+
+[[item]]
+id = 238373640326
+name = "C8-SFW"
+kind = "weapon"
+
+[[item]]
+id = 392649041753
+name = "CAMRS"
+kind = "weapon"
+
+[[item]]
+id = 238373640327
+name = "CAMRS"
+kind = "weapon"
+
+[[item]]
+id = 238373641760
+name = "COMMANDO 9"
+kind = "weapon"
+
+[[item]]
+id = 402481029991
+name = "COMMANDO 9"
+kind = "weapon"
+
+[[item]]
+id = 238373639950
+name = "CSRX300"
+kind = "weapon"
+
+[[item]]
+id = 377423979842
+name = "D-50"
+kind = "weapon"
+
+[[item]]
+id = 238373641887
+name = "D-50"
+kind = "weapon"
+
+[[item]]
+id = 238373642562
+name = "D-50"
+kind = "weapon"
+
+[[item]]
+id = 413521669960
+name = "DOM PANEL"
+kind = "weapon"
+
+[[item]]
+id = 261359123146
+name = "DP28"
+kind = "weapon"
+
+[[item]]
+id = 434312742729
+name = "EG SCANNER"
+kind = "weapon"
+
+[[item]]
+id = 433090080360
+name = "F2"
+kind = "weapon"
+
+[[item]]
+id = 238373642492
+name = "F2"
+kind = "weapon"
+
+[[item]]
+id = 238373641088
+name = "F90"
+kind = "weapon"
+
+[[item]]
+id = 424122402839
+name = "FMG-9"
+kind = "weapon"
+
+[[item]]
+id = 238373641884
+name = "FMG-9"
+kind = "weapon"
+
+[[item]]
+id = 238373642236
+name = "FMG-9"
+kind = "weapon"
+
+[[item]]
+id = 238373640778
+name = "FO-12"
+kind = "weapon"
+
+[[item]]
+id = 238373640061
+name = "G36C"
+kind = "weapon"
+
+[[item]]
+id = 253526792693
+name = "G36C"
+kind = "weapon"
+
+[[item]]
+id = 238373640039
+name = "G8A1"
+kind = "weapon"
+
+[[item]]
+id = 238373641185
+name = "G8A1"
+kind = "weapon"
+
+[[item]]
+id = 253196784818
+name = "GARRA HOOK"
+kind = "weapon"
+
+[[item]]
+id = 424122407167
+name = "Glaive-12"
+kind = "weapon"
+
+[[item]]
+id = 319015724129
+name = "GONNE-6"
+kind = "weapon"
+
+[[item]]
+id = 319015725383
+name = "GONNE-6"
+kind = "weapon"
+
+[[item]]
+id = 319015725449
+name = "GONNE-6"
+kind = "weapon"
+
+[[item]]
+id = 319015725328
+name = "GONNE-6"
+kind = "weapon"
+
+[[item]]
+id = 385609941389
+name = "GONNE-6"
+kind = "weapon"
+
+[[item]]
+id = 400126349362
+name = "GONNE-6"
+kind = "weapon"
+
+[[item]]
+id = 421473918233
+name = "GSH-18"
+kind = "weapon"
+
+[[item]]
+id = 238373640944
+name = "GSH-18"
+kind = "weapon"
+
+[[item]]
+id = 238373641409
+name = "GSH-18"
+kind = "weapon"
+
+[[item]]
+id = 238373642307
+name = "GSH-18"
+kind = "weapon"
+
+[[item]]
+id = 384304411130
+name = "GSH-18"
+kind = "weapon"
+
+[[item]]
+id = 319577330476
+name = "GSH-18"
+kind = "weapon"
+
+[[item]]
+id = 387456849935
+name = "ITA12L"
+kind = "weapon"
+
+[[item]]
+id = 238373641251
+name = "ITA12L"
+kind = "weapon"
+
+[[item]]
+id = 238373641650
+name = "ITA12L"
+kind = "weapon"
+
+[[item]]
+id = 409245264159
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 416225761468
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 238373641253
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 238373641652
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 322306107707
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 384304411172
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 397997998666
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 439125070074
+name = "ITA12S"
+kind = "weapon"
+
+[[item]]
+id = 238373642623
+name = "K1A"
+kind = "weapon"
+
+[[item]]
+id = 385049526232
+name = "KAWAN"
+kind = "weapon"
+
+[[item]]
+id = 238373639967
+name = "KERATOS .357"
+kind = "weapon"
+
+[[item]]
+id = 238373639998
+name = "KERATOS .357"
+kind = "weapon"
+
+[[item]]
+id = 238373641570
+name = "KERATOS .357"
+kind = "weapon"
+
+[[item]]
+id = 436088136959
+name = "KERATOS .357"
+kind = "weapon"
+
+[[item]]
+id = 238373642757
+name = "KS79 LIFELINE"
+kind = "weapon"
+
+[[item]]
+id = 238373642172
+name = "L85A2"
+kind = "weapon"
+
+[[item]]
+id = 238373642370
+name = "L85A2"
+kind = "weapon"
+
+[[item]]
+id = 238373640608
+name = "LFP586"
+kind = "weapon"
+
+[[item]]
+id = 238373641527
+name = "LFP586"
+kind = "weapon"
+
+[[item]]
+id = 238373641707
+name = "LFP586"
+kind = "weapon"
+
+[[item]]
+id = 238373642112
+name = "LFP586"
+kind = "weapon"
+
+[[item]]
+id = 238373642496
+name = "LFP586"
+kind = "weapon"
+
+[[item]]
+id = 284429329902
+name = "LFP586"
+kind = "weapon"
+
+[[item]]
+id = 397807530658
+name = "LMG-E"
+kind = "weapon"
+
+[[item]]
+id = 238373642754
+name = "LMG-E"
+kind = "weapon"
+
+[[item]]
+id = 258614243446
+name = "LUISON"
+kind = "weapon"
+
+[[item]]
+id = 238373640454
+name = "M1014"
+kind = "weapon"
+
+[[item]]
+id = 238373641907
+name = "M1014"
+kind = "weapon"
+
+[[item]]
+id = 238373642429
+name = "M1014"
+kind = "weapon"
+
+[[item]]
+id = 263102430589
+name = "M1014"
+kind = "weapon"
+
+[[item]]
+id = 238373640507
+name = "M12"
+kind = "weapon"
+
+[[item]]
+id = 413521670400
+name = "M249"
+kind = "weapon"
+
+[[item]]
+id = 238373640394
+name = "M249"
+kind = "weapon"
+
+[[item]]
+id = 266047371657
+name = "M249"
+kind = "weapon"
+
+[[item]]
+id = 238373641089
+name = "M249 SAW"
+kind = "weapon"
+
+[[item]]
+id = 238373641612
+name = "M4"
+kind = "weapon"
+
+[[item]]
+id = 402481055925
+name = "M4"
+kind = "weapon"
+
+[[item]]
+id = 238373640063
+name = "M45 MEUSOC"
+kind = "weapon"
+
+[[item]]
+id = 238373641909
+name = "M45 MEUSOC"
+kind = "weapon"
+
+[[item]]
+id = 238373642431
+name = "M45 MEUSOC"
+kind = "weapon"
+
+[[item]]
+id = 388633857184
+name = "M45 MEUSOC"
+kind = "weapon"
+
+[[item]]
+id = 405146790575
+name = "M590A1"
+kind = "weapon"
+
+[[item]]
+id = 438835290225
+name = "M590A1"
+kind = "weapon"
+
+[[item]]
+id = 238373641790
+name = "M590A1"
+kind = "weapon"
+
+[[item]]
+id = 238373642171
+name = "M590A1"
+kind = "weapon"
+
+[[item]]
+id = 238373642237
+name = "M590A1"
+kind = "weapon"
+
+[[item]]
+id = 335486142176
+name = "M590A1"
+kind = "weapon"
+
+[[item]]
+id = 238373642755
+name = "M762"
+kind = "weapon"
+
+[[item]]
+id = 360069646633
+name = "M870"
+kind = "weapon"
+
+[[item]]
+id = 238373640144
+name = "M870"
+kind = "weapon"
+
+[[item]]
+id = 238373641298
+name = "M870"
+kind = "weapon"
+
+[[item]]
+id = 266047371691
+name = "M870"
+kind = "weapon"
+
+[[item]]
+id = 397807530625
+name = "MK1 9mm"
+kind = "weapon"
+
+[[item]]
+id = 238373640328
+name = "MK1 9mm"
+kind = "weapon"
+
+[[item]]
+id = 238373640880
+name = "MK1 9mm"
+kind = "weapon"
+
+[[item]]
+id = 253526792699
+name = "MK1 9mm"
+kind = "weapon"
+
+[[item]]
+id = 238373640206
+name = "MK17 CQB"
+kind = "weapon"
+
+[[item]]
+id = 238373640605
+name = "MP5"
+kind = "weapon"
+
+[[item]]
+id = 238373642110
+name = "MP5"
+kind = "weapon"
+
+[[item]]
+id = 322306062109
+name = "MP5"
+kind = "weapon"
+
+[[item]]
+id = 238373639965
+name = "MP5K"
+kind = "weapon"
+
+[[item]]
+id = 238373641789
+name = "MP5K"
+kind = "weapon"
+
+[[item]]
+id = 238373640726
+name = "MP5SD"
+kind = "weapon"
+
+[[item]]
+id = 393596493099
+name = "MP7"
+kind = "weapon"
+
+[[item]]
+id = 238373640143
+name = "MP7"
+kind = "weapon"
+
+[[item]]
+id = 276763143521
+name = "MP7"
+kind = "weapon"
+
+[[item]]
+id = 399508304836
+name = "MPX"
+kind = "weapon"
+
+[[item]]
+id = 238373642560
+name = "MPX"
+kind = "weapon"
+
+[[item]]
+id = 238373642680
+name = "MPX"
+kind = "weapon"
+
+[[item]]
+id = 238373640676
+name = "Mk 14 EBR"
+kind = "weapon"
+
+[[item]]
+id = 282357289910
+name = "Mk 14 EBR"
+kind = "weapon"
+
+[[item]]
+id = 238373639996
+name = "Mx4 Storm"
+kind = "weapon"
+
+[[item]]
+id = 238373641006
+name = "OTs-03"
+kind = "weapon"
+
+[[item]]
+id = 238373642681
+name = "P-10C"
+kind = "weapon"
+
+[[item]]
+id = 436088136948
+name = "P-10C"
+kind = "weapon"
+
+[[item]]
+id = 383859039307
+name = "P-10C"
+kind = "weapon"
+
+[[item]]
+id = 238373641761
+name = "P10 RONI"
+kind = "weapon"
+
+[[item]]
+id = 282357289899
+name = "P10 RONI"
+kind = "weapon"
+
+[[item]]
+id = 238373639968
+name = "P12"
+kind = "weapon"
+
+[[item]]
+id = 238373640145
+name = "P12"
+kind = "weapon"
+
+[[item]]
+id = 238373640268
+name = "P12"
+kind = "weapon"
+
+[[item]]
+id = 238373641186
+name = "P12"
+kind = "weapon"
+
+[[item]]
+id = 238373641300
+name = "P12"
+kind = "weapon"
+
+[[item]]
+id = 399508304858
+name = "P226 MK 25"
+kind = "weapon"
+
+[[item]]
+id = 424122402797
+name = "P226 MK 25"
+kind = "weapon"
+
+[[item]]
+id = 238373641791
+name = "P226 MK 25"
+kind = "weapon"
+
+[[item]]
+id = 238373642238
+name = "P226 MK 25"
+kind = "weapon"
+
+[[item]]
+id = 238373642372
+name = "P226 MK 25"
+kind = "weapon"
+
+[[item]]
+id = 383859039296
+name = "P226 MK 25"
+kind = "weapon"
+
+[[item]]
+id = 385049521858
+name = "P229"
+kind = "weapon"
+
+[[item]]
+id = 408633399301
+name = "P229"
+kind = "weapon"
+
+[[item]]
+id = 238373640727
+name = "P229"
+kind = "weapon"
+
+[[item]]
+id = 238373641070
+name = "P229"
+kind = "weapon"
+
+[[item]]
+id = 238373641118
+name = "P229"
+kind = "weapon"
+
+[[item]]
+id = 238373640607
+name = "P9"
+kind = "weapon"
+
+[[item]]
+id = 238373641706
+name = "P9"
+kind = "weapon"
+
+[[item]]
+id = 238373642113
+name = "P9"
+kind = "weapon"
+
+[[item]]
+id = 238373642495
+name = "P9"
+kind = "weapon"
+
+[[item]]
+id = 271622778991
+name = "P9"
+kind = "weapon"
+
+[[item]]
+id = 384304411076
+name = "P9"
+kind = "weapon"
+
+[[item]]
+id = 387456849924
+name = "P90"
+kind = "weapon"
+
+[[item]]
+id = 238373640606
+name = "P90"
+kind = "weapon"
+
+[[item]]
+id = 238373642109
+name = "P90"
+kind = "weapon"
+
+[[item]]
+id = 392233469443
+name = "PARA-308"
+kind = "weapon"
+
+[[item]]
+id = 238373640393
+name = "PARA-308"
+kind = "weapon"
+
+[[item]]
+id = 410390222965
+name = "PCX-33"
+kind = "weapon"
+
+[[item]]
+id = 365494634236
+name = "PDW9"
+kind = "weapon"
+
+[[item]]
+id = 238373641250
+name = "PDW9"
+kind = "weapon"
+
+[[item]]
+id = 238373641764
+name = "PEST LAUNCHER"
+kind = "weapon"
+
+[[item]]
+id = 365494634247
+name = "PMM"
+kind = "weapon"
+
+[[item]]
+id = 238373640831
+name = "PMM"
+kind = "weapon"
+
+[[item]]
+id = 238373640943
+name = "PMM"
+kind = "weapon"
+
+[[item]]
+id = 238373641008
+name = "PMM"
+kind = "weapon"
+
+[[item]]
+id = 238373641408
+name = "PMM"
+kind = "weapon"
+
+[[item]]
+id = 238373642308
+name = "PMM"
+kind = "weapon"
+
+[[item]]
+id = 433965898402
+name = "PMR90A2"
+kind = "weapon"
+
+[[item]]
+id = 436860610160
+name = "PMR90A2"
+kind = "weapon"
+
+[[item]]
+id = 432701173391
+name = "PMR90A2"
+kind = "weapon"
+
+[[item]]
+id = 432701173432
+name = "PMR90A2"
+kind = "weapon"
+
+[[item]]
+id = 432701173457
+name = "PMR90A2"
+kind = "weapon"
+
+[[item]]
+id = 379128591524
+name = "POF9"
+kind = "weapon"
+
+[[item]]
+id = 238373640395
+name = "PRB92"
+kind = "weapon"
+
+[[item]]
+id = 282357289921
+name = "PRB92"
+kind = "weapon"
+
+[[item]]
+id = 284429329875
+name = "PRB92"
+kind = "weapon"
+
+[[item]]
+id = 360069486355
+name = "Q-929"
+kind = "weapon"
+
+[[item]]
+id = 238373641469
+name = "Q-929"
+kind = "weapon"
+
+[[item]]
+id = 238373642705
+name = "Q-929"
+kind = "weapon"
+
+[[item]]
+id = 397807530647
+name = "R4-C"
+kind = "weapon"
+
+[[item]]
+id = 238373640062
+name = "R4-C"
+kind = "weapon"
+
+[[item]]
+id = 238373640779
+name = "RG15"
+kind = "weapon"
+
+[[item]]
+id = 238373642756
+name = "RG15"
+kind = "weapon"
+
+[[item]]
+id = 262301436793
+name = "RG15"
+kind = "weapon"
+
+[[item]]
+id = 417867685318
+name = "Reaper MK2"
+kind = "weapon"
+
+[[item]]
+id = 428900073520
+name = "Reaper MK2"
+kind = "weapon"
+
+[[item]]
+id = 428900073555
+name = "Reaper MK2"
+kind = "weapon"
+
+[[item]]
+id = 428900073580
+name = "Reaper MK2"
+kind = "weapon"
+
+[[item]]
+id = 433955672330
+name = "Reaper MK2"
+kind = "weapon"
+
+[[item]]
+id = 439125073492
+name = "Reaper MK2"
+kind = "weapon"
+
+[[item]]
+id = 393596493110
+name = "SASG-12"
+kind = "weapon"
+
+[[item]]
+id = 238373640830
+name = "SASG-12"
+kind = "weapon"
+
+[[item]]
+id = 238373641407
+name = "SASG-12"
+kind = "weapon"
+
+[[item]]
+id = 276763169094
+name = "SC3000K"
+kind = "weapon"
+
+[[item]]
+id = 424122402828
+name = "SCORPION EVO 3 A1"
+kind = "weapon"
+
+[[item]]
+id = 238373640777
+name = "SCORPION EVO 3 A1"
+kind = "weapon"
+
+[[item]]
+id = 382578747616
+name = "SDP 9mm"
+kind = "weapon"
+
+[[item]]
+id = 238373641763
+name = "SDP 9mm"
+kind = "weapon"
+
+[[item]]
+id = 384304411153
+name = "SDP 9mm"
+kind = "weapon"
+
+[[item]]
+id = 385049521880
+name = "SG-CQB"
+kind = "weapon"
+
+[[item]]
+id = 238373640604
+name = "SG-CQB"
+kind = "weapon"
+
+[[item]]
+id = 238373641525
+name = "SG-CQB"
+kind = "weapon"
+
+[[item]]
+id = 238373642111
+name = "SG-CQB"
+kind = "weapon"
+
+[[item]]
+id = 238373642494
+name = "SG-CQB"
+kind = "weapon"
+
+[[item]]
+id = 261359132230
+name = "SHUMIKHA LAUNCHER"
+kind = "weapon"
+
+[[item]]
+id = 238373642704
+name = "SIX12"
+kind = "weapon"
+
+[[item]]
+id = 238373641467
+name = "SIX12 SD"
+kind = "weapon"
+
+[[item]]
+id = 238373641885
+name = "SIX12 SD"
+kind = "weapon"
+
+[[item]]
+id = 387456849946
+name = "SMG-11"
+kind = "weapon"
+
+[[item]]
+id = 238373640042
+name = "SMG-11"
+kind = "weapon"
+
+[[item]]
+id = 238373641792
+name = "SMG-11"
+kind = "weapon"
+
+[[item]]
+id = 238373642239
+name = "SMG-11"
+kind = "weapon"
+
+[[item]]
+id = 238373640679
+name = "SMG-12"
+kind = "weapon"
+
+[[item]]
+id = 238373642626
+name = "SMG-12"
+kind = "weapon"
+
+[[item]]
+id = 335486142165
+name = "SMG-12"
+kind = "weapon"
+
+[[item]]
+id = 238373642561
+name = "SPAS-12"
+kind = "weapon"
+
+[[item]]
+id = 253526801630
+name = "SPAS-12"
+kind = "weapon"
+
+[[item]]
+id = 357640401845
+name = "SPAS-15"
+kind = "weapon"
+
+[[item]]
+id = 238373640508
+name = "SPAS-15"
+kind = "weapon"
+
+[[item]]
+id = 360069486377
+name = "SPEAR .308"
+kind = "weapon"
+
+[[item]]
+id = 238373640828
+name = "SPEAR .308"
+kind = "weapon"
+
+[[item]]
+id = 238373640573
+name = "SPSMG9"
+kind = "weapon"
+
+[[item]]
+id = 284429329388
+name = "SPSMG9"
+kind = "weapon"
+
+[[item]]
+id = 238373640207
+name = "SR-25"
+kind = "weapon"
+
+[[item]]
+id = 428900073650
+name = "SR-25"
+kind = "weapon"
+
+[[item]]
+id = 319577330454
+name = "SR-25"
+kind = "weapon"
+
+[[item]]
+id = 248730340609
+name = "STIM PISTOL"
+kind = "weapon"
+
+[[item]]
+id = 238373640878
+name = "SUPER 90"
+kind = "weapon"
+
+[[item]]
+id = 262301436787
+name = "SUPER 90"
+kind = "weapon"
+
+[[item]]
+id = 392233469391
+name = "SUPER SHORTY"
+kind = "weapon"
+
+[[item]]
+id = 238373641090
+name = "SUPER SHORTY"
+kind = "weapon"
+
+[[item]]
+id = 269040981136
+name = "SUPER SHORTY"
+kind = "weapon"
+
+[[item]]
+id = 373854081658
+name = "SUPER SHORTY"
+kind = "weapon"
+
+[[item]]
+id = 402481030024
+name = "SUPER SHORTY"
+kind = "weapon"
+
+[[item]]
+id = 433955672319
+name = "SUPER SHORTY"
+kind = "weapon"
+
+[[item]]
+id = 439125156061
+name = "SUPER SHORTY"
+kind = "weapon"
+
+[[item]]
+id = 238373640040
+name = "SUPERNOVA"
+kind = "weapon"
+
+[[item]]
+id = 238373640725
+name = "SUPERNOVA"
+kind = "weapon"
+
+[[item]]
+id = 238373641117
+name = "SUPERNOVA"
+kind = "weapon"
+
+[[item]]
+id = 238373641468
+name = "T-5 SMG"
+kind = "weapon"
+
+[[item]]
+id = 322306062120
+name = "T-5 SMG"
+kind = "weapon"
+
+[[item]]
+id = 238373642703
+name = "T-95 LSW"
+kind = "weapon"
+
+[[item]]
+id = 441481413459
+name = "T-95 LSW"
+kind = "weapon"
+
+[[item]]
+id = 434797458312
+name = "TACIT .45"
+kind = "weapon"
+
+[[item]]
+id = 248730274614
+name = "TACTICAL CROSSBOW"
+kind = "weapon"
+
+[[item]]
+id = 238373641069
+name = "TCSG12"
+kind = "weapon"
+
+[[item]]
+id = 238373641371
+name = "TCSG12"
+kind = "weapon"
+
+[[item]]
+id = 428900073621
+name = "TCSG12"
+kind = "weapon"
+
+[[item]]
+id = 238373641116
+name = "TYPE-89"
+kind = "weapon"
+
+[[item]]
+id = 238373640453
+name = "UMP45"
+kind = "weapon"
+
+[[item]]
+id = 238373641908
+name = "UMP45"
+kind = "weapon"
+
+[[item]]
+id = 392233469402
+name = "USP40"
+kind = "weapon"
+
+[[item]]
+id = 238373641252
+name = "USP40"
+kind = "weapon"
+
+[[item]]
+id = 238373641651
+name = "USP40"
+kind = "weapon"
+
+[[item]]
+id = 253526801642
+name = "USP40"
+kind = "weapon"
+
+[[item]]
+id = 360069646622
+name = "UZK50GI"
+kind = "weapon"
+
+[[item]]
+id = 238373641523
+name = "V308"
+kind = "weapon"
+
+[[item]]
+id = 238373641068
+name = "VECTOR .45 ACP"
+kind = "weapon"
+
+[[item]]
+id = 238373641649
+name = "VECTOR .45 ACP"
+kind = "weapon"
+
+[[item]]
+id = 238373641120
+name = "X-KAIROS"
+kind = "weapon"
+
+[[item]]
+id = 407956311550
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311580
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311610
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311640
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311666
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311692
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311722
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311752
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311782
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311812
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311842
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311868
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311894
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311924
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311954
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956311984
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956312014
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956312044
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 424122402823
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 408633400057
+name = "REINFORCEMENT"
+kind = "gadget"
+
+[[item]]
+id = 407956310995
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311040
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311066
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311111
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311156
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311201
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311246
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311287
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311332
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311373
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311414
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311459
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 407956311489
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 433090050476
+name = "DRONE"
+kind = "gadget"
+
+[[item]]
+id = 311807951223
+name = "DEFUSER"
+kind = "objective"
+
+[[item]]
+id = 238373639946
+name = "LV EXPLOSIVE LANCE"
+kind = "gadget"
+
+[[item]]
+id = 238373641295
+name = "ACTIVE DEFENSE"
+kind = "gadget"
+
+[[item]]
+id = 319577384001
+name = "ADRENAL SURGE"
+kind = "gadget"
+
+[[item]]
+id = 248730227053
+name = "AIRJAB LAUNCHER"
+kind = "gadget"
+
+[[item]]
+id = 310236857403
+name = "ARGUS LAUNCHER"
+kind = "gadget"
+
+[[item]]
+id = 238373642106
+name = "ARMOR PACK"
+kind = "gadget"
+
+[[item]]
+id = 363107682601
+name = "ARMOR PANEL"
+kind = "gadget"
+
+[[item]]
+id = 271542711145
+name = "BALLISTIC SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 357494096310
+name = "BANSHEE"
+kind = "gadget"
+
+[[item]]
+id = 238373642557
+name = "BLACK EYE"
+kind = "gadget"
+
+[[item]]
+id = 238373641646
+name = "BLACK MIRROR"
+kind = "gadget"
+
+[[item]]
+id = 412054303762
+name = "BREACH SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 238373642167
+name = "BREACHING HAMMER"
+kind = "gadget"
+
+[[item]]
+id = 310236830759
+name = "BREACHING ROUND"
+kind = "gadget"
+
+[[item]]
+id = 310236856380
+name = "BREACHING TORCH"
+kind = "gadget"
+
+[[item]]
+id = 354800321934
+name = "CANDELA"
+kind = "gadget"
+
+[[item]]
+id = 362853856579
+name = "CARDIAC SENSOR"
+kind = "gadget"
+
+[[item]]
+id = 415620825710
+name = "CCE SHIELD MK2"
+kind = "gadget"
+
+[[item]]
+id = 238373640936
+name = "CLUSTER CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 402828613593
+name = "DEATHMARK TRACKER"
+kind = "gadget"
+
+[[item]]
+id = 339570004345
+name = "DISABLING GAS CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 413521668058
+name = "DOM PANEL"
+kind = "gadget"
+
+[[item]]
+id = 319577384075
+name = "EE-ONE-D"
+kind = "gadget"
+
+[[item]]
+id = 434312742685
+name = "EG SCANNER"
+kind = "gadget"
+
+[[item]]
+id = 238373641179
+name = "ELECTRONICS DETECTOR"
+kind = "gadget"
+
+[[item]]
+id = 367232063010
+name = "ENTRY DENIAL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 288832246294
+name = "ERC-7"
+kind = "gadget"
+
+[[item]]
+id = 238373641564
+name = "EVIL EYE"
+kind = "gadget"
+
+[[item]]
+id = 400096297883
+name = "EXOTHERMIC CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 238373641701
+name = "EXTENDABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 325532626269
+name = "EYENOX MODEL III"
+kind = "gadget"
+
+[[item]]
+id = 303618727677
+name = "FLASH SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 327947389287
+name = "FLIP SIGHT"
+kind = "gadget"
+
+[[item]]
+id = 393596493700
+name = "F-NATT DREAD MINE"
+kind = "gadget"
+
+[[item]]
+id = 365494665476
+name = "GARRA HOOK"
+kind = "gadget"
+
+[[item]]
+id = 261951860696
+name = "GEMINI REPLICATOR"
+kind = "gadget"
+
+[[item]]
+id = 238373642676
+name = "GLANCE SMART GLASSES"
+kind = "gadget"
+
+[[item]]
+id = 238373640774
+name = "GRZMOT MINE"
+kind = "gadget"
+
+[[item]]
+id = 348621045299
+name = "GU MINE"
+kind = "gadget"
+
+[[item]]
+id = 238373641880
+name = "HEL PRESENCE REDUCTION"
+kind = "gadget"
+
+[[item]]
+id = 385049526227
+name = "KAWAN HIVE LAUNCHER"
+kind = "gadget"
+
+[[item]]
+id = 373332376744
+name = "KIBA BARRIER"
+kind = "gadget"
+
+[[item]]
+id = 392233470736
+name = "KLUDGE DRONE"
+kind = "gadget"
+
+[[item]]
+id = 357187766713
+name = "KONA STATION"
+kind = "gadget"
+
+[[item]]
+id = 310236859030
+name = "KS79 LIFELINE"
+kind = "gadget"
+
+[[item]]
+id = 310236858956
+name = "KULAKOV"
+kind = "gadget"
+
+[[item]]
+id = 319577383929
+name = "LOGIC BOMB"
+kind = "gadget"
+
+[[item]]
+id = 238373639961
+name = "MAG-NET SYSTEM"
+kind = "gadget"
+
+[[item]]
+id = 263102425208
+name = "NAV BOOST"
+kind = "gadget"
+
+[[item]]
+id = 408633399920
+name = "PANTHEON SHELLS"
+kind = "gadget"
+
+[[item]]
+id = 310236856488
+name = "PEST LAUNCHER"
+kind = "gadget"
+
+[[item]]
+id = 348621050630
+name = "PRISMA"
+kind = "gadget"
+
+[[item]]
+id = 365494678721
+name = "QUILL GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 433965828034
+name = "RADAR"
+kind = "gadget"
+
+[[item]]
+id = 397807658736
+name = "RAM BU-GI AUTOBREACHER"
+kind = "gadget"
+
+[[item]]
+id = 319577330914
+name = "RCE-RATERO CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 376357912467
+name = "ROU PROJECTOR"
+kind = "gadget"
+
+[[item]]
+id = 238373641367
+name = "RTILA ELECTROCLAW"
+kind = "gadget"
+
+[[item]]
+id = 263102439738
+name = "S.E.L.M.A."
+kind = "gadget"
+
+[[item]]
+id = 238373642489
+name = "SHOCK DRONE"
+kind = "gadget"
+
+[[item]]
+id = 382651791603
+name = "SHOCK WIRE"
+kind = "gadget"
+
+[[item]]
+id = 238373641786
+name = "SIGNAL DISRUPTOR"
+kind = "gadget"
+
+[[item]]
+id = 238373640504
+name = "SILENT STEP"
+kind = "gadget"
+
+[[item]]
+id = 248730155884
+name = "SKELETON KEY"
+kind = "gadget"
+
+[[item]]
+id = 387456837682
+name = "SPEC-IO ELECTRO-SENSOR"
+kind = "gadget"
+
+[[item]]
+id = 310236847762
+name = "STIM PISTOL"
+kind = "gadget"
+
+[[item]]
+id = 282357292860
+name = "SURYA GATE"
+kind = "gadget"
+
+[[item]]
+id = 310236839723
+name = "TACTICAL CROSSBOW"
+kind = "gadget"
+
+[[item]]
+id = 365494634552
+name = "TALON-8 CLEAR SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 238373641084
+name = "TRAX STINGERS"
+kind = "gadget"
+
+[[item]]
+id = 424122402879
+name = "VIPERSTRIKE MINE (DENARI)"
+kind = "gadget"
+
+[[item]]
+id = 375624856243
+name = "VOLCAN CANISTER"
+kind = "gadget"
+
+[[item]]
+id = 238373640875
+name = "WELCOME MAT"
+kind = "gadget"
+
+[[item]]
+id = 310236853957
+name = "X-KAIROS"
+kind = "gadget"
+
+[[item]]
+id = 238373640722
+name = "YOKAI"
+kind = "gadget"
+
+[[item]]
+id = 399508320710
+name = "ZOTO CANISTER"
+kind = "gadget"
+
+[[item]]
+id = 394148827520
+name = "DRONE WALL"
+kind = "gadget"
+
+[[item]]
+id = 394148827633
+name = "DRONE WALL"
+kind = "gadget"
+
+[[item]]
+id = 394148827510
+name = "DRONE WALL"
+kind = "gadget"
+
+[[item]]
+id = 406770206970
+name = "DRONE WALL"
+kind = "gadget"
+
+[[item]]
+id = 424122402808
+name = "DRONE WALL"
+kind = "gadget"
+
+[[item]]
+id = 238373640569
+name = "BARBED WIRE"
+kind = "gadget"
+
+[[item]]
+id = 238373641758
+name = "BARBED WIRE"
+kind = "gadget"
+
+[[item]]
+id = 238373642303
+name = "BARBED WIRE"
+kind = "gadget"
+
+[[item]]
+id = 284429374213
+name = "BARBED WIRE"
+kind = "gadget"
+
+[[item]]
+id = 389601427408
+name = "BARBED WIRE"
+kind = "gadget"
+
+[[item]]
+id = 420108602870
+name = "BARBED WIRE"
+kind = "gadget"
+
+[[item]]
+id = 238373640451
+name = "BULLETPROOF CAMERA"
+kind = "gadget"
+
+[[item]]
+id = 238373641296
+name = "BULLETPROOF CAMERA"
+kind = "gadget"
+
+[[item]]
+id = 238373641788
+name = "BULLETPROOF CAMERA"
+kind = "gadget"
+
+[[item]]
+id = 266047371711
+name = "BULLETPROOF CAMERA"
+kind = "gadget"
+
+[[item]]
+id = 391047592736
+name = "BULLETPROOF CAMERA"
+kind = "gadget"
+
+[[item]]
+id = 393596493148
+name = "BULLETPROOF CAMERA"
+kind = "gadget"
+
+[[item]]
+id = 403332482981
+name = "BULLETPROOF CAMERA"
+kind = "gadget"
+
+[[item]]
+id = 238373640391
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 238373641610
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 265004201053
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 319577330512
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 381723987641
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 386893162171
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 392233469426
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 439125069996
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 448889836649
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 266047371677
+name = "CLAYMORE"
+kind = "gadget"
+
+[[item]]
+id = 238373640776
+name = "DEPLOYABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 238373641985
+name = "DEPLOYABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 307477204438
+name = "DEPLOYABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 368254298991
+name = "DEPLOYABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 402481160989
+name = "DEPLOYABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 424122402813
+name = "DEPLOYABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 448889836698
+name = "DEPLOYABLE SHIELD"
+kind = "gadget"
+
+[[item]]
+id = 386266784683
+name = "EMP IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 386266784703
+name = "EMP IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 386266784718
+name = "EMP IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 386266768134
+name = "EMP IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 400851083382
+name = "EMP IMPACT"
+kind = "gadget"
+
+[[item]]
+id = 402481160949
+name = "EMP IMPACT"
+kind = "gadget"
+
+[[item]]
+id = 395970902272
+name = "HARD BREACH CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 238373641005
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373642169
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 398516743543
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 398794862456
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 400126349258
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 402481160950
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 431024057117
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 448889836705
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 438422282403
+name = "FRAG GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 314025151504
+name = "HARD BREACH CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 402828620341
+name = "HARD BREACH CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 415607959581
+name = "HARD BREACH CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 238373640505
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373641566
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373642622
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 266047371706
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 307477204440
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 379128550529
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 402481028714
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 410720124029
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 436088333495
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 399229278972
+name = "IMPACT GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373640142
+name = "NITRO CELL (BANDIT)"
+kind = "gadget"
+
+[[item]]
+id = 238373641759
+name = "NITRO CELL (MOZZIE)"
+kind = "gadget"
+
+[[item]]
+id = 238373641906
+name = "NITRO CELL (PULSE)"
+kind = "gadget"
+
+[[item]]
+id = 238373641984
+name = "NITRO CELL"
+kind = "gadget"
+
+[[item]]
+id = 391047592505
+name = "NITRO CELL"
+kind = "gadget"
+
+[[item]]
+id = 402481028719
+name = "NITRO CELL"
+kind = "gadget"
+
+[[item]]
+id = 433955672341
+name = "NITRO CELL"
+kind = "gadget"
+
+[[item]]
+id = 276667926992
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 276667926996
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 276667927000
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 279081918363
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 394148827668
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 394148827762
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 402481028724
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 409245290190
+name = "PROXIMITY ALARM"
+kind = "gadget"
+
+[[item]]
+id = 238373640059
+name = "SHEET CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 238373640938
+name = "SHEET CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 238373641181
+name = "SHEET CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 238373641966
+name = "SHEET CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 238373642752
+name = "SHEET CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 413521661629
+name = "SHEET CHARGE"
+kind = "gadget"
+
+[[item]]
+id = 287579301767
+name = "SECONDARY HARD BREACHER"
+kind = "gadget"
+
+[[item]]
+id = 287579301773
+name = "SECONDARY HARD BREACHER"
+kind = "gadget"
+
+[[item]]
+id = 293250775711
+name = "SECONDARY HARD BREACHER"
+kind = "gadget"
+
+[[item]]
+id = 402481160951
+name = "SECONDARY HARD BREACHER"
+kind = "gadget"
+
+[[item]]
+id = 238373640265
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373641004
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373640939
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373641704
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 253526792719
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 359470845379
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 385609942219
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 401241377170
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 415607959559
+name = "SMOKE GRENADE (KALI)"
+kind = "gadget"
+
+[[item]]
+id = 442272916691
+name = "SMOKE GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373640038
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373641114
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373641609
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373641970
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 319577330507
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 397807530615
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 400851083319
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 442272916696
+name = "STUN GRENADE"
+kind = "gadget"
+
+[[item]]
+id = 238373640034
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373640201
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373640321
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373640671
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373640935
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373641083
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373641178
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373641518
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373641700
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373641879
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373639945
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373642424
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 238373642698
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 253526792709
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 319577330504
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 368243113984
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 385049521942
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 397807530770
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 413521670364
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 433090053434
+name = "RAPPEL DEVICE"
+kind = "gadget"
+
+[[item]]
+id = 442272916681
+name = "OSP EMP IMPACT"
+kind = "gadget"
+
+[[item]]
+id = 393438984467
+name = "R6GameObjectBank_Content"
+kind = "other"
+
+[[item]]
+id = 412054322144
+name = "BASH"
+kind = "other"

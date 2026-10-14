@@ -31,6 +31,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m r6analytics.cli capabilities
 .\.venv\Scripts\python -m r6analytics.cli analyze <folder-with-.rec> --out out\result.json
 .\.venv\Scripts\python -m r6analytics.cli rooms <folder-with-.rec> --round 3   # who was where, room by room
+.\.venv\Scripts\python -m r6analytics.cli positions <folder-with-.rec> --out pos.json   # x/y/z tracks, loadouts, wall hits
 
 # optional, DEV ONLY: pinned third-party parser as a comparison oracle
 .\.venv\Scripts\python scripts\setup_parser.py
@@ -80,6 +81,11 @@ override with `R6A_REPLAY_ROOT`). `.rec` files are never committed.
   92 % agreement with the kill feed on fatal hits; `r6a rooms` shows the sums).
 * **Deployables**: gadgets and drones placed / removed per player with clock and
   room (removed = destroyed or picked up; the destroyer is not in the data).
+* **Positions**: every player's world x/y/z track from the movement section,
+  spawn position and loadout (weapon and gadget names); the time of a sample is
+  estimated (the movement section has no clock), see REPLAY_FORMAT 14.
+* **Wall destruction**: who hit which wall panel where (hole size and kind not
+  decoded, time estimated).
 * **Newer game version Y11S3** (the game's own `MatchReplay` folder) is supported;
   there the replay no longer records room changes, so room paths are Y10S1-only.
 * Clock model knows the post-plant defuser countdown; outcomes come from each

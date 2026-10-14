@@ -4,6 +4,7 @@
 /tools/vendor/
 # --- Generated output ---
 /out/
+/tools/viewer/data.json
 # --- Python ---
 __pycache__/
 *.py[cod]

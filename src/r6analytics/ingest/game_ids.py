@@ -1,7 +1,7 @@
 """Header/payload id -> display name lookups for the own decoder.
 
 Backed by measured config only (config/game_ids.toml, config/operators.toml,
-config/maps.toml). An unknown id resolves to ``None``: the payload then carries
+config/maps.toml, config/game_items.toml). An unknown id resolves to ``None``: the payload then carries
 the raw id with ``name = null`` and the round gets a quality note - a name is
 never guessed.
 """
@@ -31,6 +31,7 @@ class GameIds:
     game_modes: dict[int, str]
     maps: dict[int, str]
     operators: dict[int, str]
+    items: dict[int, tuple[str, str]]  # game item id -> (name, kind); spawn-record ids (docs 14.2)
 
     def match_type(self, value: int | None) -> str | None:
         return self.match_types.get(value) if value is not None else None
@@ -43,6 +44,18 @@ class GameIds:
 
     def operator_name(self, operator_id: int | None) -> str | None:
         return self.operators.get(operator_id) if operator_id is not None else None
+
+    def item_name(self, game_id: int | None) -> str | None:
+        entry = self.items.get(game_id) if game_id else None
+        return entry[0] if entry else None
+
+    def item_kind(self, game_id: int | None) -> str | None:
+        entry = self.items.get(game_id) if game_id else None
+        return entry[1] if entry else None
+
+    def operator_by_game_id(self) -> dict[int, str]:
+        """Operator game ids (spawn records) -> operator name."""
+        return {gid: name for gid, (name, kind) in self.items.items() if kind == "operator"}
 
     def operator_matches_role(self, operator_id: int | None, role_name: str | None) -> bool | None:
         """Does the decoded operator agree with the header ``rolename``?
@@ -68,6 +81,12 @@ def load_game_ids(config_dir: str | None = None) -> GameIds:
         operators = tomllib.load(fh)
     with (base / "maps.toml").open("rb") as fh:
         maps = tomllib.load(fh)
+    items_file = base / "game_items.toml"
+    items: dict[int, tuple[str, str]] = {}
+    if items_file.is_file():
+        with items_file.open("rb") as fh:
+            for entry in tomllib.load(fh).get("item", []):
+                items[int(entry["id"])] = (str(entry["name"]), str(entry.get("kind", "other")))
     return GameIds(
         match_types=_int_keys(ids.get("match_type", {})),
         game_modes=_int_keys(ids.get("game_mode", {})),
@@ -81,4 +100,5 @@ def load_game_ids(config_dir: str | None = None) -> GameIds:
             for name, entry in operators.get("measured", {}).get("operators", {}).items()
             if entry.get("id") is not None
         },
+        items=items,
     )

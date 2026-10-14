@@ -50,6 +50,12 @@ def render_round(payload: dict[str, Any]) -> list[str]:
             deaths.setdefault(update.get("target"), update)
         elif name == "Death":
             deaths.setdefault(update.get("username"), {**update, "targetRoom": update.get("room")})
+    holes: dict[str, list[int]] = {}
+    for event in payload.get("destructionEvents") or []:
+        if event.get("username"):
+            bucket = holes.setdefault(event["username"], [0, 0])
+            bucket[0] += 1
+            bucket[1] += bool(event.get("large"))
     damage: dict[str, int] = {}
     for event in payload.get("healthEvents") or []:
         if event.get("kind") == "damage":
@@ -69,12 +75,28 @@ def render_round(payload: dict[str, Any]) -> list[str]:
                 else "survived"
             )
             taken = f", took {damage[name]} damage" if name in damage else ""
-            lines.append(f"    {name} ({operator}) - {fate}{taken}")
+            hits = f", {holes[name][0]} wall hits ({holes[name][1]} large)" if name in holes else ""
+            lines.append(f"    {name} ({operator}) - {fate}{taken}{hits}")
+            loadout = player.get("loadout") or {}
+            if loadout:
+                items = [
+                    (loadout[slot].get("name") or "?")
+                    for slot in ("primary_weapon", "secondary_weapon", "operator_gadget", "secondary_gadget")
+                    if slot in loadout
+                ]
+                lines.append(f"        loadout    {' / '.join(items)}")
             for phase, title in _PHASE_TITLES:
                 line = _path_line(rooms_by_name.get(name, []), phase)
                 if line:
                     lines.append(f"        {title:10s} {line}")
 
+    tracks = payload.get("playerPositions") or []
+    mclock = payload.get("movementClock") or {}
+    if tracks:
+        lines.append(
+            f"  POSITIONS: {len(tracks)} players tracked ({sum(t['sampleCount'] for t in tracks)} samples), "
+            f"clock estimated from {mclock.get('anchors', 0)} anchors - see analyze JSON playerPositions"
+        )
     pool = payload.get("reinforcements") or {}
     if pool.get("start") is not None:
         lines.append(f"  REINFORCEMENTS: {pool.get('used')} of {pool.get('start')} used (defending team)")

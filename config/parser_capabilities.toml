@@ -90,8 +90,16 @@ status = "verified"
 note = "Room label per player over the round (the HUD location), from each player's location entity: 270/270 players; 8/8 plant/disable actors in a site room; labels end at the kill-feed death."
 
 [capability.positions]
-status = "unavailable"
-note = "Not exposed yet. Research state (docs/REPLAY_FORMAT.md 14): world x/y/z floats were found in the movement packets of the 10 pawns per round, but the pawn->player mapping and the movement-section clock are still missing."
+status = "partial"
+note = "World x/y/z per player from the movement section (docs/REPLAY_FORMAT.md 14): the pawn is bound to the player by the operator id in its spawn record (27/27 rounds all 10 players; spawn positions cluster per spawn label; Y11S3 sample ok). Partial because the movement section has no clock: sample times are ESTIMATED (movement_clock)."
+
+[capability.movement_clock]
+status = "partial"
+note = "Elapsed time of movement-section packets interpolated by payload offset between anchors (attacker spawn = action start, deaths, round end). Leave-one-out error on death anchors: median 1.5 s, 90th percentile 18 s (Y10S1). Never a tick."
+
+[capability.loadout_items]
+status = "partial"
+note = "Weapon and gadget names from the spawn record ids via config/game_items.toml: primary/secondary weapons and operator gadgets named for ~97 % of players (Y10S1), universal secondary gadgets for ~40 %, the rest carry the raw id."
 
 [capability.movement_rotation]
 status = "unavailable"
@@ -122,8 +130,8 @@ status = "verified"
 note = "Deaths without a killer (empty killer field: suicide, fall, own gadget), each confirmed by the health component; kill-feed deaths stay Kill events."
 
 [capability.wall_destruction]
-status = "unavailable"
-note = "Found but not decoded: destruction packets (FC-UPDATE sub 0x40) in the movement section name the wall panel (spawn position known) and the pawn that made the hole; the pawn->player mapping and the movement-section clock are still missing (docs/REPLAY_FORMAT.md 14)."
+status = "partial"
+note = "Destruction updates of world objects (FC-UPDATE 40 01 / 40 02) with the player who caused them (pawn reference, 6993/7583 updates on Y10S1) and the panel position; the hole size and kind (foot/head hole, rotation) are not decoded and the time is estimated (movement_clock)."
 
 [capability.hit_events]
 status = "unavailable"
@@ -187,3 +195,7 @@ shot_events = "unavailable"
 damage_attribution = "unavailable"
 gadget_placement = "unavailable"
 gadget_destruction = "unavailable"
+positions = "unavailable"
+movement_clock = "unavailable"
+loadout_items = "unavailable"
+wall_destruction = "unavailable"

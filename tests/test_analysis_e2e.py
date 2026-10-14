@@ -154,7 +154,8 @@ def test_document_embeds_provenance(analysis) -> None:
     assert prov["parser"]["name"] == "r6analytics-decoder"
     assert prov["config_hash"] == analysis.config_hash
     assert prov["thresholds_used"]
-    assert prov["capabilities"]["capabilities"]["positions"]["status"] == "unavailable"
+    assert prov["capabilities"]["capabilities"]["positions"]["status"] == "partial"  # estimated clock, docs 14
+    assert prov["capabilities"]["capabilities"]["aim_direction"]["status"] == "unavailable"
     assert document["metric_summary"]["unimplemented"] > 0
 
 

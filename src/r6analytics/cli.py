@@ -6,6 +6,7 @@ Subcommands:
     r6a capabilities - the capability matrix for a build (or the base matrix)
     r6a analyze      - run the pipeline on a match folder, write JSON
     r6a rooms        - readable room-by-room timeline of every player (local use)
+    r6a positions    - JSON with every player's x/y/z track, loadout and wall hits (local use)
     r6a schema       - print the output document schema
     r6a validate     - check a JSONL label file against an analysis document
 
@@ -102,6 +103,82 @@ def _cmd_rooms(args: argparse.Namespace) -> int:
             print(f"error: no round {args.round} in {target}", file=sys.stderr)
             return 2
     text = render_match(r.payload for r in rounds)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"wrote {len(rounds)} round(s) -> {out}")
+    else:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")
+        print(text)
+    return 0
+
+
+def _cmd_positions(args: argparse.Namespace) -> int:
+    """Positions, loadouts and destruction per round as JSON (real names, local use).
+
+    Sample times are ESTIMATED (docs/REPLAY_FORMAT.md 14.4); the document says so
+    in ``movementClock`` of every round.
+    """
+    from .ingest.own_adapter import OwnDecoderAdapter
+
+    target = Path(args.target)
+    if not target.exists():
+        print(f"error: not found: {target}", file=sys.stderr)
+        return 2
+    rounds = OwnDecoderAdapter(load_config()).parse_match(target)
+    if args.round is not None:
+        rounds = [r for r in rounds if int(r.payload.get("roundNumber") or 0) + 1 == args.round]
+        if not rounds:
+            print(f"error: no round {args.round} in {target}", file=sys.stderr)
+            return 2
+    document = []
+    for raw in rounds:
+        payload = raw.payload
+        role_of_team = {i: t.get("role") for i, t in enumerate(payload.get("teams") or [])}
+        # elapsed seconds (from action start) of each death, from the victim's health event
+        elapsed_of_death: dict[str, float | None] = {}
+        for event in payload.get("healthEvents") or []:
+            if event.get("kind") != "dead" or event.get("username") in elapsed_of_death:
+                continue
+            seconds, phase = event.get("timeInSeconds"), event.get("phase")
+            if seconds is None or phase == "post_plant":
+                elapsed_of_death[event["username"]] = None
+            else:
+                elapsed_of_death[event["username"]] = float(-seconds if phase == "preparation" else 180 - seconds)
+        document.append(
+            {
+                "roundNumber": int(payload.get("roundNumber") or 0) + 1,
+                "map": payload.get("map"),
+                "site": payload.get("site"),
+                "movementClock": payload.get("movementClock"),
+                "players": [
+                    {
+                        "username": p.get("username"),
+                        "side": role_of_team.get(p.get("teamIndex")),
+                        "operator": (p.get("operator") or {}).get("name"),
+                        "spawn": p.get("spawn"),
+                        "spawnPosition": p.get("spawnPosition"),
+                        "loadout": {k: v.get("name") for k, v in (p.get("loadout") or {}).items()},
+                    }
+                    for p in payload.get("players") or []
+                ],
+                "kills": [
+                    {
+                        "time": e.get("time"),
+                        "killer": e.get("username"),
+                        "victim": e.get("target"),
+                        "elapsed": elapsed_of_death.get(e.get("target")),
+                    }
+                    for e in payload.get("matchFeedback") or []
+                    if e.get("type", {}).get("name") == "Kill"
+                ],
+                "playerPositions": payload.get("playerPositions"),
+                "destructionEvents": payload.get("destructionEvents"),
+            }
+        )
+    text = json.dumps(document, ensure_ascii=False, indent=1)
     if args.out:
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -233,6 +310,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_rooms.add_argument("--round", type=int, default=None, help="only this round (1-based)")
     p_rooms.add_argument("--out", default=None, help="write the report to a text file")
     p_rooms.set_defaults(func=_cmd_rooms)
+
+    p_pos = sub.add_parser(
+        "positions", help="x/y/z tracks, loadouts and wall hits per round as JSON (real names, local use)"
+    )
+    p_pos.add_argument("target", help="match folder or single .rec file")
+    p_pos.add_argument("--round", type=int, default=None, help="only this round (1-based)")
+    p_pos.add_argument("--out", default=None, help="write the JSON to a file")
+    p_pos.set_defaults(func=_cmd_positions)
 
     p_schema = sub.add_parser("schema", help="print the output document schema")
     p_schema.set_defaults(func=_cmd_schema)

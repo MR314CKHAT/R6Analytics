@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R6 Replay Viewer</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #e6e8ee; --muted: #9aa3b2;
+    --attack: #ff9f43; --defense: #4da3ff; --accent: #7bd88f; --danger: #ff5c5c; --grid: #1e222b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+  .rounds button { background: #222633; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; margin-right: 4px; cursor: pointer; }
+  .rounds button.active { background: var(--accent); color: #0b0d12; border-color: var(--accent); }
+  label.chk { color: var(--muted); margin-right: 10px; cursor: pointer; user-select: none; }
+  main { display: grid; grid-template-columns: 1fr 320px; height: calc(100% - 118px); }
+  #stage { position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 12px 14px; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; }
+  .player { padding: 6px 8px; border-radius: 6px; margin-bottom: 4px; border-left: 3px solid var(--line); cursor: pointer; }
+  .player.attack { border-left-color: var(--attack); } .player.defense { border-left-color: var(--defense); }
+  .player.off { opacity: .35; }
+  .player .name { font-weight: 600; } .player .meta { color: var(--muted); font-size: 12px; }
+  footer { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+  footer input[type=range] { flex: 1; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 150px; }
+  .note { color: var(--muted); font-size: 12px; }
+  #tip { position: absolute; pointer-events: none; background: #000c; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 12px; display: none; white-space: nowrap; }
+  select { background: #222633; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+  #drop { color: var(--muted); font-size: 12px; }
+  kbd { background: #222633; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>R6 Replay Viewer</h1>
+  <span id="title" class="note">lade data.json …</span>
+  <span class="rounds" id="rounds"></span>
+  <select id="floor" title="Stockwerk (nach Höhe z)"></select>
+  <span>
+    <label class="chk"><input type="checkbox" id="showTracks" checked> Wege</label>
+    <label class="chk"><input type="checkbox" id="showHoles" checked> Wandtreffer</label>
+    <label class="chk"><input type="checkbox" id="showKills" checked> Kills</label>
+    <label class="chk"><input type="checkbox" id="showNames" checked> Namen</label>
+    <label class="chk"><input type="checkbox" id="trail" checked> nur bis Zeitpunkt</label>
+  </span>
+  <span id="drop">oder JSON hierher ziehen (<code>r6a positions … --out data.json</code>)</span>
+</header>
+<main>
+  <div id="stage"><canvas id="c"></canvas><div id="tip"></div></div>
+  <aside>
+    <h2>Runde</h2>
+    <div id="roundInfo" class="note"></div>
+    <h2>Spieler</h2>
+    <div id="players"></div>
+    <h2>Legende</h2>
+    <div class="note">
+      <span style="color:var(--attack)">●</span> Angriff &nbsp; <span style="color:var(--defense)">●</span> Verteidigung<br>
+      ○ Spawn &nbsp; ✕ Tod &nbsp; ▪ Wandtreffer (groß = Breach/Shotgun)<br>
+      Die Zeitachse der Bewegung ist <b>geschätzt</b> (Anker: Spawn, Tode, Rundenende).<br>
+      <kbd>Leertaste</kbd> Abspielen, <kbd>←</kbd>/<kbd>→</kbd> Sekunde, Mausrad Zoom, Ziehen verschiebt.
+    </div>
+  </aside>
+</main>
+<footer>
+  <button id="play">▶</button>
+  <input type="range" id="time" min="-45" max="180" step="0.5" value="-45">
+  <span id="clock"></span>
+  <span class="note" id="status"></span>
+</footer>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("c"), ctx = canvas.getContext("2d"), tip = $("tip");
+  let data = [], round = null, floorBand = "all", t = -45, playing = false, hidden = new Set();
+  let view = { scale: 1, ox: 0, oy: 0 }, bounds = null, drag = null;
+
+  const sideColor = (s) => s === "Attack" ? getComputedStyle(document.documentElement).getPropertyValue("--attack") : getComputedStyle(document.documentElement).getPropertyValue("--defense");
+  const fmt = (sec) => {
+    if (sec == null) return "–";
+    if (sec < 0) return `Vorbereitung ${Math.round(-sec)} s`;
+    const r = Math.max(0, 180 - sec); return `Aktion ${Math.floor(r / 60)}:${String(Math.floor(r % 60)).padStart(2, "0")} verbleibend (t=${sec.toFixed(1)} s)`;
+  };
+
+  function load(json) {
+    data = Array.isArray(json) ? json : [json];
+    $("rounds").innerHTML = data.map((r, i) => `<button data-i="${i}">R${r.roundNumber}</button>`).join("");
+    $("rounds").querySelectorAll("button").forEach(b => b.onclick = () => selectRound(+b.dataset.i));
+    selectRound(0);
+  }
+
+  function selectRound(i) {
+    round = data[i];
+    $("rounds").querySelectorAll("button").forEach((b, k) => b.classList.toggle("active", k === i));
+    const map = round.map && round.map.name ? round.map.name : "?";
+    $("title").textContent = `${map} · Site ${round.site || "?"}`;
+    // bounds + floors
+    const pts = [];
+    for (const tr of round.playerPositions || []) for (const s of tr.samples) pts.push(s);
+    for (const d of round.destructionEvents || []) if (d.panel) pts.push(d.panel);
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    bounds = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    // floors: cluster z values in 1.5 m bins
+    const zc = new Map();
+    for (const p of pts) { const b = Math.round(p.z / 3) * 3; zc.set(b, (zc.get(b) || 0) + 1); }
+    const bands = [...zc.entries()].filter(([, n]) => n > 20).map(([b]) => b).sort((a, b) => a - b);
+    $("floor").innerHTML = `<option value="all">alle Ebenen</option>` + bands.map(b => `<option value="${b}">Ebene z≈${b} m</option>`).join("");
+    floorBand = "all"; $("floor").value = "all";
+    const tmax = Math.max(0, ...(round.playerPositions || []).flatMap(tr => tr.samples.map(s => s.t ?? 0)));
+    $("time").max = Math.ceil(tmax); t = -45; $("time").value = t;
+    const kills = (round.kills || []).length;
+    const holes = (round.destructionEvents || []).length;
+    $("roundInfo").innerHTML = `${(round.playerPositions || []).length} Spieler mit Positionen · ${kills} Kills · ${holes} Wandtreffer<br>Uhr: ${round.movementClock ? round.movementClock.anchors + " Anker, geschätzt" : "–"}`;
+    renderPlayers(); fit(); draw();
+  }
+
+  function renderPlayers() {
+    const holes = {}; for (const d of round.destructionEvents || []) if (d.username) { holes[d.username] = holes[d.username] || [0, 0]; holes[d.username][0]++; if (d.large) holes[d.username][1]++; }
+    const deaths = {}; for (const k of round.kills || []) deaths[k.victim] = k.time;
+    $("players").innerHTML = (round.players || []).map(p => {
+      const lo = p.loadout || {}; const items = ["primary_weapon", "secondary_weapon", "operator_gadget", "secondary_gadget"].map(k => lo[k]).filter(Boolean).join(" / ");
+      const h = holes[p.username] ? `${holes[p.username][0]} Wandtreffer (${holes[p.username][1]} groß)` : "keine Wandtreffer";
+      const d = deaths[p.username] ? `† ${deaths[p.username]}` : "überlebt";
+      return `<div class="player ${(p.side || "").toLowerCase()} ${hidden.has(p.username) ? "off" : ""}" data-u="${p.username}"><div class="name">${p.username} <span class="meta">(${p.operator || "?"})</span></div><div class="meta">${items || "Loadout unbekannt"}</div><div class="meta">${d} · ${h}</div></div>`;
+    }).join("");
+    $("players").querySelectorAll(".player").forEach(el => el.onclick = () => { const u = el.dataset.u; hidden.has(u) ? hidden.delete(u) : hidden.add(u); renderPlayers(); draw(); });
+  }
+
+  function resize() { const r = canvas.parentElement.getBoundingClientRect(); canvas.width = r.width * devicePixelRatio; canvas.height = r.height * devicePixelRatio; ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); draw(); }
+  function fit() {
+    if (!bounds) return; const r = canvas.parentElement.getBoundingClientRect();
+    const w = bounds.x1 - bounds.x0 + 10, h = bounds.y1 - bounds.y0 + 10;
+    view.scale = Math.min(r.width / w, r.height / h);
+    view.ox = r.width / 2 - ((bounds.x0 + bounds.x1) / 2) * view.scale;
+    view.oy = r.height / 2 + ((bounds.y0 + bounds.y1) / 2) * view.scale;
+  }
+  const X = (x) => view.ox + x * view.scale, Y = (y) => view.oy - y * view.scale;
+  const inFloor = (z) => floorBand === "all" || Math.abs(z - floorBand) < 1.6;
+  const sideOf = {}; const opOf = {};
+
+  function posAt(samples, time) {
+    // last sample with t <= time (samples without t: use proportional index)
+    let best = null;
+    for (const s of samples) { if (s.t == null) continue; if (s.t <= time) best = s; else break; }
+    return best;
+  }
+
+  function draw() {
+    if (!round) return;
+    const r = canvas.parentElement.getBoundingClientRect();
+    ctx.clearRect(0, 0, r.width, r.height);
+    for (const p of round.players || []) { sideOf[p.username] = p.side; opOf[p.username] = p.operator; }
+    // grid every 10 m
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--grid"); ctx.lineWidth = 1;
+    const gx0 = Math.floor(bounds.x0 / 10) * 10, gx1 = Math.ceil(bounds.x1 / 10) * 10, gy0 = Math.floor(bounds.y0 / 10) * 10, gy1 = Math.ceil(bounds.y1 / 10) * 10;
+    for (let x = gx0; x <= gx1; x += 10) { ctx.beginPath(); ctx.moveTo(X(x), Y(gy0)); ctx.lineTo(X(x), Y(gy1)); ctx.stroke(); }
+    for (let y = gy0; y <= gy1; y += 10) { ctx.beginPath(); ctx.moveTo(X(gx0), Y(y)); ctx.lineTo(X(gx1), Y(y)); ctx.stroke(); }
+    ctx.fillStyle = "#3a4050"; ctx.font = "10px system-ui"; ctx.fillText(`${gx0} m`, X(gx0) + 3, Y(gy0) - 3); ctx.fillText("10 m Raster", X(gx0) + 3, Y(gy1) + 12);
+    const trail = $("trail").checked;
+    // destruction
+    if ($("showHoles").checked) for (const d of round.destructionEvents || []) {
+      if (!d.panel || !inFloor(d.panel.z) || (trail && d.t != null && d.t > t) || hidden.has(d.username)) continue;
+      const s = d.large ? 6 : 3; ctx.fillStyle = d.username ? sideColor(sideOf[d.username]) : "#777";
+      ctx.globalAlpha = .8; ctx.fillRect(X(d.panel.x) - s / 2, Y(d.panel.y) - s / 2, s, s); ctx.globalAlpha = 1;
+    }
+    // tracks
+    for (const tr of round.playerPositions || []) {
+      if (hidden.has(tr.username)) continue;
+      const col = sideColor(sideOf[tr.username]);
+      if ($("showTracks").checked) {
+        ctx.strokeStyle = col; ctx.globalAlpha = .45; ctx.lineWidth = 1.2; ctx.beginPath(); let started = false;
+        for (const s of tr.samples) {
+          if (trail && s.t != null && s.t > t) break;
+          if (!inFloor(s.z)) { started = false; continue; }
+          if (!started) { ctx.moveTo(X(s.x), Y(s.y)); started = true; } else ctx.lineTo(X(s.x), Y(s.y));
+        }
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      const first = tr.samples[0];
+      if (first && inFloor(first.z)) { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(first.x), Y(first.y), 4, 0, Math.PI * 2); ctx.stroke(); }
+      const cur = posAt(tr.samples, t);
+      if (cur && inFloor(cur.z)) {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(cur.x), Y(cur.y), 5, 0, Math.PI * 2); ctx.fill();
+        if ($("showNames").checked) { ctx.fillStyle = "#fff"; ctx.font = "12px system-ui"; ctx.fillText(`${tr.username}`, X(cur.x) + 7, Y(cur.y) - 6); ctx.fillStyle = "#aab"; ctx.font = "10px system-ui"; ctx.fillText(opOf[tr.username] || "", X(cur.x) + 7, Y(cur.y) + 6); }
+      }
+    }
+    // kills: victim position at death (last sample of the victim)
+    if ($("showKills").checked) for (const k of round.kills || []) {
+      const tr = (round.playerPositions || []).find(p => p.username === k.victim); if (!tr || !tr.samples.length) continue;
+      const last = tr.samples[tr.samples.length - 1]; if (!inFloor(last.z) || hidden.has(k.victim)) continue;
+      if (trail && k.elapsed != null && k.elapsed > t) continue;
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--danger"); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(X(last.x) - 5, Y(last.y) - 5); ctx.lineTo(X(last.x) + 5, Y(last.y) + 5); ctx.moveTo(X(last.x) + 5, Y(last.y) - 5); ctx.lineTo(X(last.x) - 5, Y(last.y) + 5); ctx.stroke();
+    }
+    $("clock").textContent = fmt(t);
+  }
+
+  // interaction
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); const r = canvas.getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top; const f = e.deltaY < 0 ? 1.15 : 1 / 1.15; view.ox = mx - (mx - view.ox) * f; view.oy = my - (my - view.oy) * f; view.scale *= f; draw(); }, { passive: false });
+  canvas.addEventListener("mousedown", (e) => { drag = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy }; });
+  window.addEventListener("mouseup", () => { drag = null; });
+  canvas.addEventListener("mousemove", (e) => {
+    if (drag) { view.ox = drag.ox + e.clientX - drag.x; view.oy = drag.oy + e.clientY - drag.y; draw(); return; }
+    if (!round) return; const r = canvas.getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top; let hit = null;
+    for (const d of round.destructionEvents || []) if (d.panel && Math.hypot(X(d.panel.x) - mx, Y(d.panel.y) - my) < 6) { hit = `Wandtreffer${d.large ? " (groß)" : ""}: ${d.username || "?"} · t≈${d.t ?? "?"} s · z ${d.panel.z}`; break; }
+    if (!hit) for (const tr of round.playerPositions || []) { const cur = posAt(tr.samples, t); if (cur && Math.hypot(X(cur.x) - mx, Y(cur.y) - my) < 8) { hit = `${tr.username} (${opOf[tr.username] || "?"}) x ${cur.x} y ${cur.y} z ${cur.z}`; break; } }
+    tip.style.display = hit ? "block" : "none"; if (hit) { tip.textContent = hit; tip.style.left = (mx + 12) + "px"; tip.style.top = (my + 12) + "px"; }
+  });
+  $("time").addEventListener("input", (e) => { t = +e.target.value; draw(); });
+  $("floor").addEventListener("change", (e) => { floorBand = e.target.value === "all" ? "all" : +e.target.value; draw(); });
+  for (const id of ["showTracks", "showHoles", "showKills", "showNames", "trail"]) $(id).addEventListener("change", draw);
+  function tick() { if (!playing) return; t = Math.min(+$("time").max, t + 0.5); $("time").value = t; draw(); if (t >= +$("time").max) { playing = false; $("play").textContent = "▶"; return; } setTimeout(tick, 100); }
+  $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "❚❚" : "▶"; if (playing) { if (t >= +$("time").max) t = -45; tick(); } };
+  window.addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT") return; if (e.code === "Space") { e.preventDefault(); $("play").click(); } if (e.key === "ArrowRight") { t = Math.min(+$("time").max, t + 1); $("time").value = t; draw(); } if (e.key === "ArrowLeft") { t = Math.max(-45, t - 1); $("time").value = t; draw(); } });
+  window.addEventListener("resize", () => { resize(); fit(); draw(); });
+  document.body.addEventListener("dragover", (e) => e.preventDefault());
+  document.body.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) f.text().then(txt => load(JSON.parse(txt))); });
+  resize();
+  fetch("data.json").then(r => r.ok ? r.json() : Promise.reject(r.status)).then(load).catch(() => { $("title").textContent = "keine data.json gefunden"; $("status").textContent = "Erzeuge sie mit: python -m r6analytics.cli positions <Match-Ordner> --out tools/viewer/data.json"; });
+})();
+</script>
+</body>
+</html>

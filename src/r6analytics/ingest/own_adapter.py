@@ -33,6 +33,14 @@ diverging (docs/REPLAY_FORMAT.md section 12):
 * ``deployableEvents``: gadgets and drones placed (``deployed``) or gone
   (``removed`` = destroyed or picked up) per player, from the deployable
   arrays of class 2165E792 (docs 11.14).
+* ``playerPositions`` (docs 14): every player's world x/y/z track from the
+  movement section, bound to the player through the pawn spawn record
+  (operator id), down-sampled to about one sample per second on an
+  ESTIMATED clock (``movementClock``); ``players[].loadout`` names the
+  weapons and gadgets from the same record, ``players[].spawnPosition`` is
+  where the pawn spawned; ``destructionEvents`` are wall hits with the
+  player who made them and the panel position (capability
+  ``wall_destruction`` = partial: no hole size or kind, time estimated).
 * ``playerRooms`` (not in the oracle schema) is every player's room-by-room path
   with clock and phase, cut at the player's death; kill and defuser entries carry
   the rooms of the players involved (``killerRoom`` / ``targetRoom`` / ``room``).
@@ -69,6 +77,9 @@ from ..decoder.site import decode_site_records, site_for_defending_team
 from ..decoder.utility import decode_gadget_counts, decode_reinforcement_pool
 from ..decoder.deployables import PLAYER_KINDS, STATE_DEPLOYED, STATE_REMOVED, decode_deployables
 from ..decoder.ownership import build_ownership
+from ..decoder.pawns import PawnSpawn, decode_pawn_spawns, decode_positions, map_pawns_to_players
+from ..decoder.movement_clock import Anchor, MovementClock
+from ..decoder.destruction import decode_destruction, decode_world_objects
 from ..decoder.weapons import HitAttribution, Shot, attribute_hits, decode_shots
 from .base import ParserIdentity, RawRound
 from .game_ids import GameIds, load_game_ids
@@ -94,6 +105,8 @@ def _clock(seconds: int) -> str:
 #: Measured preparation countdown (config `clock.prep_clock_seconds`): ticks above
 #: it can only belong to the action clock.
 _PREP_CLOCK_SECONDS = 45
+#: Measured action countdown (config `clock.action_clock_seconds`).
+_ACTION_CLOCK_SECONDS = 180
 
 
 class _Clock:
@@ -135,6 +148,27 @@ class _Clock:
         if self._action_start is not None and offset >= self._action_start:
             return "action"
         return "preparation"
+
+    def movement_end(self, payload_size: int) -> int:
+        """Where the movement section ends: the first real tick (docs 11.11)."""
+        if len(self._ticks) > 1:
+            return self._ticks[1].offset
+        return self._ticks[0].offset if self._ticks else payload_size
+
+    def elapsed_action(self, offset: int) -> float | None:
+        """Seconds since the action phase started (negative during preparation).
+
+        ``None`` after a completed plant (the defuser countdown is not on this axis).
+        """
+        seconds = self.at(offset)
+        if seconds is None:
+            return None
+        phase = self.phase(offset)
+        if phase == "action":
+            return float(_ACTION_CLOCK_SECONDS - seconds)
+        if phase == "preparation":
+            return float(-seconds)
+        return None
 
     def round_end(self) -> dict[str, Any] | None:
         """Clock at round end: the tick before the trailing ``0`` end marker.
@@ -345,6 +379,8 @@ def build_round_payload(
         for shot in decode_shots(data, frozenset(by_entity), ownership)
         if clock.at(shot.offset) is not None
     )
+    snapshots = decode_health(data, frozenset(by_entity))
+    movement = _movement(data, clock, records, swaps, ids, side_of_entity, snapshots, username_of, notes)
 
     # --- players (header order, joined on the numeric player id) -------------
     # Notes never carry usernames or player ids: publishable output pseudonymizes
@@ -362,6 +398,16 @@ def build_round_payload(
         if id(record) not in joined:
             notes.append(f"payload player record #{index} has no header row; team unknown")
             players.append(_player_entry(record.player_id, record, None, last_swap, ids, site, notes))
+
+    for entry in players:
+        spawn = movement["spawn_of_player"].get(entity_of.get(entry.get("username")))
+        if spawn is not None:
+            entry["loadout"] = {
+                slot: {"name": ids.item_name(game_id), "id": game_id}
+                for slot, game_id in spawn.loadout.items()
+                if game_id
+            }
+            entry["spawnPosition"] = _xyz(spawn.position)
 
     # --- teams + outcome -------------------------------------------------------
     winner = header.round_winner()
@@ -432,7 +478,7 @@ def build_round_payload(
             _defuser_feedback(action, username_of(action.owner_entity_id), clock, rooms)
         )
     health_events, dbno = _health_events(
-        decode_health(data, frozenset(by_entity)), clock, rooms, username_of,
+        snapshots, clock, rooms, username_of,
         shots=shots, side_of=side_of_entity.get,
     )
     feedback.extend(dbno)
@@ -473,6 +519,9 @@ def build_round_payload(
         "deployableEvents": _deployable_events(
             decode_deployables(data, frozenset(by_entity), ownership), clock, rooms, username_of
         ),
+        "playerPositions": movement["tracks"],
+        "destructionEvents": movement["destruction"],
+        "movementClock": movement["clock"],
         "playerRooms": [
             {
                 "username": player.get("username"),
@@ -818,3 +867,121 @@ def _deployable_events(
             }
         )
     return out
+
+
+def _xyz(position: tuple[float, float, float]) -> dict[str, float]:
+    x, y, z = position
+    return {"x": round(x, 2), "y": round(y, 2), "z": round(z, 2)}
+
+
+def _movement(
+    data: bytes,
+    clock: _Clock,
+    records: list[PlayerRecord],
+    swaps: tuple[Any, ...],
+    ids: GameIds,
+    side_of: dict[int, str | None],
+    snapshots: tuple[HealthSnapshot, ...],
+    username_of: Any,
+    notes: list[str],
+) -> dict[str, Any]:
+    """Pawn -> player, position tracks, estimated movement clock, destruction (docs 14)."""
+    end = clock.movement_end(len(data))
+    spawns = decode_pawn_spawns(data, end)
+    operators: dict[int, set[str]] = {}
+    for record in records:
+        if record.entity_id is not None:
+            operators[record.entity_id] = {(ids.operator_name(record.initial_operator_id) or "").upper()}
+    for swap in swaps:
+        operators.setdefault(swap.entity_id, set()).add((ids.operator_name(swap.operator_id) or "").upper())
+    positions = decode_positions(data, {s.pawn_entity_id for s in spawns}, end)
+    mapping = map_pawns_to_players(
+        spawns, ids.operator_by_game_id(), operators, {pawn: len(v) for pawn, v in positions.items()}
+    )
+    pawn_of = {player: pawn for pawn, player in mapping.items()}
+    spawn_of_player: dict[int, PawnSpawn] = {}
+    for spawn in spawns:
+        player = mapping.get(spawn.pawn_entity_id)
+        if player is not None and player not in spawn_of_player:
+            spawn_of_player[player] = spawn
+    expected = sum(1 for record in records if record.entity_id is not None)
+    if len(mapping) < expected:
+        notes.append(f"pawn mapping: {len(mapping)} of {expected} players have a position track")
+
+    # --- estimated clock from anchors (docs 14.4) ------------------------------
+    anchors: list[Anchor] = []
+    first_offset = min((v[0].offset for v in positions.values() if v), default=None)
+    if first_offset is not None:
+        anchors.append(Anchor(first_offset, float(-_PREP_CLOCK_SECONDS)))  # preparation starts with the first packet
+    for pawn, player in mapping.items():
+        if side_of.get(player) == "Attack" and positions.get(pawn):
+            anchors.append(Anchor(positions[pawn][0].offset, 0.0))
+    dead: set[int] = set()
+    for snap in snapshots:
+        if snap.state != STATE_DEAD or snap.player_entity_id in dead:
+            continue
+        dead.add(snap.player_entity_id)
+        pawn = pawn_of.get(snap.player_entity_id)
+        elapsed = clock.elapsed_action(snap.offset)
+        if pawn is not None and positions.get(pawn) and elapsed is not None:
+            anchors.append(Anchor(positions[pawn][-1].offset, elapsed))
+    end_info = clock.round_end()
+    last_offset = max((v[-1].offset for v in positions.values() if v), default=None)
+    if end_info and end_info["phase"] == "action" and last_offset is not None:
+        anchors.append(Anchor(last_offset, float(_ACTION_CLOCK_SECONDS - end_info["timeInSeconds"])))
+    movement_clock = MovementClock(anchors)
+
+    def estimate(offset: int) -> float | None:
+        value = movement_clock.elapsed(offset)
+        return round(value, 1) if value is not None else None
+
+    # --- tracks, about one sample per estimated second -------------------------
+    tracks: list[dict[str, Any]] = []
+    for pawn, player in sorted(mapping.items(), key=lambda item: item[0]):
+        samples = positions.get(pawn) or []
+        kept: list[dict[str, Any]] = []
+        last_t: float | None = None
+        stride = max(1, len(samples) // 240)
+        for index, sample in enumerate(samples):
+            t = estimate(sample.offset)
+            keep = index == len(samples) - 1
+            if t is None:
+                keep = keep or index % stride == 0
+            elif last_t is None or t - last_t >= 1.0:
+                keep = True
+            if keep:
+                kept.append({"t": t, "x": round(sample.x, 2), "y": round(sample.y, 2), "z": round(sample.z, 2)})
+                last_t = t if t is not None else last_t
+        tracks.append(
+            {
+                "username": username_of(player),
+                "pawnEntity": pawn,
+                "sampleCount": len(samples),
+                "samples": kept,
+            }
+        )
+
+    # --- destruction: who hit which panel where (docs 14.5) --------------------
+    world = decode_world_objects(data, end)
+    destruction: list[dict[str, Any]] = []
+    for update in decode_destruction(data, frozenset(mapping), end):
+        panel = world.get(update.entity_id)
+        destruction.append(
+            {
+                "username": username_of(mapping[update.pawn_entity_id]) if update.pawn_entity_id else None,
+                "large": update.large,
+                "panel": _xyz(panel.position) if panel else None,
+                "t": estimate(update.offset),
+            }
+        )
+    return {
+        "spawn_of_player": spawn_of_player,
+        "tracks": tracks,
+        "destruction": destruction,
+        "clock": {
+            "kind": "estimated",
+            "anchors": len(movement_clock.anchors),
+            "usable": movement_clock.usable,
+            "note": "elapsed seconds interpolated by payload offset between anchors (attacker spawn, deaths, round end); not a tick",
+        },
+    }

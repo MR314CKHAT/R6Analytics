@@ -32,7 +32,7 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | Trades by the owner's rule | [done] | A killed by B, teammate C kills B within 5 s; room proximity reported (Y10S1: 15 trades, 11 same room); `require_same_room` switch (`derive/trade.py`) |
 | `kill_trade` window validation | **[open]** | needs hand-labelled trades (JSONL seam exists); the 5 s window stays UNVALIDATED |
 | Room-level player locations | [done] | 270/270 room paths, 199/199 kill rooms, 8/8 plant/disable in site rooms (`decoder/rooms.py`, `r6a rooms`, `tests/test_own_adapter.py`) |
-| Coordinate decoding (FC-UPDATE) | [wip] | x/y/z of the 10 pawns per round found (REPLAY_FORMAT 14); pawn → player and the movement clock are missing |
+| Coordinate decoding (FC-UPDATE) | [done] | positions per player: pawn bound by the operator id in its spawn record, 27/27 rounds complete, spawn clusters verified (`decoder/pawns.py`, REPLAY_FORMAT 14); clock ESTIMATED (`movement_clock`) |
 | Health: damage taken, heals, DBNO, deaths without killer | [done] | health state "dead" == feed deaths 270/270 (Y10S1), 1463/1464 (Y11S3) (`decoder/health.py`, `tests/test_health_and_y11.py`) |
 | Newer build Y11S3_Alpha04 | [done] | header, map ids, swaps, reconnects, killerless deaths (REPLAY_FORMAT 13); rooms unavailable on Y11S3 |
 | Reinforcements per round (team) | [done] | pool starts at 10 in 27/27 + 36/36 rounds (`decoder/utility.py`) |
@@ -40,9 +40,11 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | Shots per player | [done] | magazine decreases on owned weapons, 27/27 rounds + Y11S3 (`decoder/weapons.py`, `decoder/ownership.py`) |
 | Damage source (who hit whom) | [wip] | not in the data; probable attribution by nearest enemy shot: 122/133 fatal hits agree, 683/1583 hits attributed (`damage_attribution` = partial) |
 | Gadgets placed / removed per player | [done] | deployable arrays with owner, clock, room (`decoder/deployables.py`); removed = destroyed or picked up, destroyer unknown |
-| Who reinforced which wall | [blocked] | pool elements carry no wall/player; 3 rules measured, none reliable (REPLAY_FORMAT 11.14); needs positions |
-| Wall destruction (holes, rotations) | [wip] | packets found with wall panel + pawn + polygon (REPLAY_FORMAT 14); needs pawn → player and the movement clock |
-| Rooms on Y11S3 | [blocked] | no label writes; needs positions + a room classifier trained on the Y10S1 labels (5 shared maps) |
+| Who reinforced which wall | [open] | pool elements carry no wall/player; next rule: the defender standing still at a wall during the pool decrement (positions + estimated clock) |
+| Wall destruction (holes, rotations) | [wip] | who hit which panel where: 6993/7583 updates with player (`decoder/destruction.py`); hole size/kind (polygon rule) open, time estimated |
+| Loadout names (weapons, gadgets) | [done] | from the spawn record + `config/game_items.toml` (external MIT table); ~97 % named except universal secondary gadgets |
+| Rooms on Y11S3 | [open] | positions exist now; needs a position → room classifier trained on the Y10S1 labels (5 shared maps) |
+| Movement clock | [wip] | estimated from anchors (median 1.5 s, p90 18 s); a packet-level tick was not found |
 
 ## Beyond milestone 1
 

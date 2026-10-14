@@ -572,67 +572,122 @@ reinforcements of the corpus:
 None is usable; `reinforcement_attribution` stays `unavailable`. The player's
 position next to the wall would settle it (section 14).
 
-## 14. Movement section (first ~80 % of the payload) - research state
+## 14. Movement section (first ~80 % of the payload): positions, pawns, destruction
 
-Everything below was measured on Y10S1 round 1 of the first match (74 MB
-payload, 119 886 FC-UPDATE packets, all before the event section) and spot-
-checked on Y11S3. Nothing here is decoded by the adapter yet.
+Measured on all 27 Y10S1 rounds and a Y11S3 sample. Decoders:
+`decoder/pawns.py`, `decoder/movement_clock.py`, `decoder/destruction.py`;
+adapter output `playerPositions`, `players[].loadout`, `players[].spawnPosition`,
+`destructionEvents`, `movementClock`.
 
-**Packet frame.** `[entity u64][u32 size] 60 73 85 FE [sub u8][b u8] [size-6 bytes]`;
-the entity id sits 12 bytes before the magic. Inventory (top kinds, count /
-distinct entities): `30/1` 19 777 / 16, `38/1` 15 927 / 15, **`B8/3` 15 193 / 11**,
-`20/4` 14 635 / 27, `40/4` 11 734 / 18, `B0/1` 6 326 / 10, `30/6` 5 631 / 11,
-`10/4` 4 945 / 23, `B8/1` 3 190 / 10, `E0/3` 1 616 / 12, `C0/1` 798 / 5,
-`80/4` 522 / 112, `40/1` 278 / 72, `C0/31` 272 / 272 (one per entity: spawn),
-`E0/31` 121 / 121 (spawn).
+Credit: the packet frame, the spawn-record archetype, the loadout record layout
+and the item-name table were cross-checked against the MIT-licensed
+[wnc-replay/replay-tool](https://github.com/wnc-replay/replay-tool)
+(`docs/BINARY_FORMAT.md`, `analysis/names.go`). The pawn → player binding below
+is our own finding: that tool orders pawns by appearance, which does NOT hold on
+our corpus (30/202 agreement), and it has no movement clock either.
 
-**Coordinates.** `B8/3`, `B8/1`, `B0/1`, `E0/3`, `C0/1` carry world `x y z`
-floats at body offset +6 (metres; e.g. `54.4, -16.6, 5.73`; z steps match the
-floors). Exactly **10 entities per round have ≥ 100 `B8/3` packets - the player
-pawns** (5 defenders from the first packet, 5 attackers from 12.4 % of the file
-= end of preparation). 4-5 entities with `C0/1` packets at z ≈ 1 m are the
-**drones**. A pawn's packets reference a companion entity (pawn id + 0x1C),
-other visible pawns, and nothing player-owned.
+### 14.1 Packet frame
 
-**Pawn → player is NOT linked anywhere.** Checked: no `1a`/`1b`/`1e` edge, no
-8-byte reference from any player-owned entity, no reference in the pawn
-packets. Available anchors: attackers' pawns start at the end of preparation;
-a pawn's packets stop at its death (track ends follow the kill-feed death
-order); the view component (11.7, `FB2CE469/D135E272` → array `18B061D2[]`,
-field `3EAAD30A`) references the **drone** an attacker controls, so drones map
-to players. Plan: order pawn track ends ↔ death clocks per team, survivors by
-elimination; validate on Y10S1 against the room labels (positions of one player
-must cluster per label). A frame counter inside the packets was searched
-(monotonic u32/u16 over 400-byte `B8/3` bodies) and not found, so the movement
-clock must come from anchors too.
+`[entity u64][u32 size] 60 73 85 FE [type u8][sub u8] [body]` - the entity id
+sits 12 bytes before the magic, the body starts 6 bytes after it. Inventory of
+Y10S1 round 1 (119 886 packets, all before the first tick): `30/1` 19 777,
+`38/1` 15 927, **`B8/3` 15 193 on 11 entities**, `20/4` 14 635, `40/4` 11 734,
+`B0/1` 6 326, `30/6` 5 631, `10/4` 4 945, `B8/1` 3 190, `E0/3` 1 616,
+`C0/1` 798 (drones), `80/4` 522, `40/1` 278, `C0/31` 272 and `E0/31` 121 (one
+per entity: spawns of world objects / gadgets).
 
-**Destruction = `40/1` and `40/2` packets of world entities.** World objects
-have 5-byte ids (`4D B5 C0 21 EC`), 160 of them get a `C0/31` spawn with a
-position. `40/1` (248 of 271 packets) and `40/2` (21 of 25) carry at body
-offset 36 the **pawn that made the hole**, plus local floats; `40/2` bodies
-(387-707 bytes) shrink across updates of the same panel - the remaining wall
-polygon. Hits per pawn in round 1: 116, 65, 57, 14, 9, 7, 7, 6, 5, 2. So "who
-made which hole where" = pawn → player (missing) + panel spawn position (known)
-+ clock (missing); hole size and kind (foot hole, head hole, rotation) would be
-a geometry rule on the polygon.
+### 14.2 Pawn spawn record → player (`decode_pawn_spawns`, `map_pawns_to_players`)
 
-**Interaction and view components (event section, for completeness).**
-Interaction `E8D1E539/579FB57B`: `66AC7724` / `6FD528EB` state (0 idle, 2 in
-progress, 3/4/5 transitions), `EBF61650` target (always 0 here), `CC1832C4`
-kind. View `FB2CE469/D135E272`: `5BE84728` = name of the player whose drone /
-camera is watched, `DEAECA09` 0/1, `3EAAD30A` = watched entity. Per-player
-component `31788A3C/49894157` holds arrays `6F47BA86[]` / `8B8FD180[]`
-(`0D6A40C1` float ramps with `FC2E24DA` = active: operator abilities such as
-Solis' scan) and `4C37235C/FF8AE162` → `B504BF0F[]` (`5C8373D3` accumulators on
-defenders' gadgets, e.g. Mute/Kapkan) - candidates for the operators that
-`gadget_usage` misses.
+Every player has one record `61 73 85 FE` (482 bytes on Y10S1, 478 on Y11S3):
 
-**Rooms on Y11S3.** The room label is written once per location entity at
-spawn (`AF9899CA`, e.g. `Jewelry Front`) and never again; no hash or index
-replaces it (`76FEE40A` stays 0, no event-section write). Rooms there need
-positions + the room-from-position classifier that the Y10S1 labels can train
-for ClubHouse, Kafe, Skyscraper, Villa and Theme Park (the maps both corpora
-share); Fortress, Nighthaven Labs, Calypso Casino and Bank have no labels at all.
+```
+[pawn u64][size u32] 61 73 85 FE [pawn echo u64][0 u32][u32]
+[x y z f32×3] [0 ×8] [quat f32×2] 00
+[companion u64] 05 00 00 00 [20-byte constant D9 6B D5 F7 56 CE A9 24 51 3B 13 B2 A6 C5 A8 DD 7A 8A C2 8F]
+[operator game id u64] [0 u32] [0x17 u32]
+24 × [game id u64][slot crc32 u32][category u32]      (category 0x0A weapon, 0x03 gadget)
+```
+
+* The **pawn** is the entity whose `B8/3` packets carry the player's world
+  position; the companion (`pawn + 0x1C`, referenced by every one of the pawn's
+  packets) is its movement component.
+* The **operator game id** names the operator the player spawned as (ids from
+  `config/game_items.toml`). An operator is unique per side and round, so
+  pawn → player is a lookup over the roster's initial operator and prep swaps.
+  A player with two records (Iana's hologram) keeps the one with more positions.
+* Slots (crc32 of the slot name): `C2C7C124` PrimaryWeapon, `70DAB934`
+  SecondaryWeapon, `1DA32C08` OperatorGadget, `AFB455D8` SecondaryGadget,
+  `9B559835` Reinforcement; cosmetics and empty slots are ignored. Example:
+  Bandit → MP7 / P12 / SHOCK WIRE / NITRO CELL.
+* The record also carries the spawn position (`x y z` at magic + 20).
+
+| Check (27 Y10S1 rounds) | Result |
+|---|---|
+| rounds with all 10 players bound to a pawn | 27/27 (Y11S3 sample: 3/6 full, 3/6 with 9) |
+| operator game ids resolved | 292/292 |
+| side implied by spawn timing (attackers appear at prep end) == roster side | 266/270 |
+| agreement with the independent death-order assignment (pawn track end vs kill-feed death order per team) | 189/199 (its own weak cases: simultaneous deaths, DBNO crawling) |
+| attackers' spawn-record positions per spawn label | 13/18 labels within 12 m; 5 labels have 1-3 players whose recorded label does not match where their pawn spawned |
+| defenders' spawn positions within a round | ≤ 8 m apart (all on site) |
+| loadout names (Y10S1) | primary 284/286, secondary 282/292, operator gadget 280/290, secondary gadget 113/290 |
+
+### 14.3 Positions (`decode_positions`)
+
+`B8 03` packets hold world `x y z` floats at body offset +6 (metres; the z
+levels match the floors). Each pawn has hundreds to thousands per round.
+`playerPositions[]` keeps about one sample per estimated second (plus the last
+one) and the full `sampleCount`. Other position-carrying types (`B8/1`, `B0/1`,
+`E0/3`, `C0/1` for drones) are not used yet.
+
+### 14.4 Movement clock - ESTIMATED (`movement_clock.py`)
+
+The movement section carries no tick (the ms clock `1837466C` and all
+`1F07EFC9` ticks live in the event section). Elapsed time is interpolated
+linearly in payload offset between **anchors**: the first position packet (prep
+start, −45 s), the attackers' first packets (action start, 0 s), each dead
+player's last packet (the health "dead" clock), and the section's last packet
+(round end when the round ended on the action clock). Leave-one-out error on
+the death anchors: **median 1.5 s, 90th percentile 18 s** (199 deaths) - packet
+rate is not constant (players stand still), so between anchors the estimate
+drifts. Every `t` is marked estimated in `movementClock`; no metric uses it.
+
+### 14.5 Wall destruction (`destruction.py`)
+
+World objects (wall panels, hatches, doors) have 5-byte ids; 160 per round get
+a `C0 1F` spawn packet with their position. A destruction update is a `40 01`
+(small: bullets, melee) or `40 02` (large: breach, shotgun, hammer; the 387-707
+byte body is the remaining wall polygon, shrinking per update) packet on such
+an object, with **the pawn that caused it at body offset 36**:
+
+| Y10S1, 27 rounds | |
+|---|---|
+| destruction updates | 7 583 |
+| with a pawn → player | 6 993 (92 %) |
+| panel position known | 7 583 |
+
+`destructionEvents[]` = player, panel position, large flag, estimated time.
+Not decoded: the hole's size and kind (foot hole / head hole / rotation /
+vaultable) - that is a geometry rule on the `40 02` polygon, still open.
+
+### 14.6 Still open
+
+* **Rooms on Y11S3**: positions exist now; room labels do not. A
+  position → room classifier can be trained from the Y10S1 labels for the maps
+  both corpora share (ClubHouse, Kafe, Skyscraper, Villa, Theme Park); the other
+  maps have no labels anywhere.
+* **Who reinforced which wall**: the reinforcement pool elements carry no wall;
+  with positions, the defender standing at a wall during the pool decrement is
+  the next candidate rule (needs the estimated clock → position lookup).
+* **Trades by distance**: trader ↔ victim distance at the kill (estimated clock).
+* **Damage by weapon**: the per-hit amount depends on distance and body part;
+  on the corpus a per-weapon amount signature resolved only 20/81 ambiguous
+  hits and got 1/2 fatal ones wrong - weapon damage tables alone do not sharpen
+  attribution. Weapon names per player are now known (14.2), and with positions
+  the shooter–victim distance and aim could.
+* Per-entity records that look like operator abilities (`31788A3C/49894157` →
+  arrays `6F47BA86[]` / `8B8FD180[]`, `0D6A40C1` float ramps) and defender
+  gadget accumulators (`4C37235C/FF8AE162` → `B504BF0F[]`, `5C8373D3`) are
+  candidates for the operators that `gadget_usage` misses.
 
 ## 13. Build Y11S3_Alpha04 (code 9918362) — what changed
 
@@ -692,8 +747,7 @@ team's last survivor, with X = opponents alive at that moment.
 
 ### 12.1 Not decoded
 
-Coordinates, wall destruction, hits and aim remain `unavailable`
-(docs/KNOWN_LIMITATIONS.md) - section 14 records what the movement section
-holds and what is missing (pawn → player, movement clock). Decoded since: room
-labels (11.7), health (11.8), reinforcements and gadget counters (11.10), shots
-with probable damage attribution (11.13), deployables (11.14).
+Hits and aim remain `unavailable` (docs/KNOWN_LIMITATIONS.md). Decoded since:
+room labels (11.7), health (11.8), reinforcements and gadget counters (11.10),
+shots with probable damage attribution (11.13), deployables (11.14), positions,
+loadouts and wall destruction with an ESTIMATED clock (14).

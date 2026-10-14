@@ -8,11 +8,9 @@ build Y10S1_Alpha02 (CodeVersion 9000883).
 
 | Instrument | Evidence it exists / why missing |
 |---|---|
-| `positions` | world x/y/z of the 10 player pawns per round were FOUND in the movement packets (REPLAY_FORMAT 14), but which pawn is which player is not linked anywhere and the movement section has no clock — research stage. Room-level location IS available on Y10S1 (`room_locations`, below) |
+| `hit_events` | bullet hits/misses not decoded; shots ARE (`shot_events`), hits on players only through `damage_attribution` |
 | `movement_rotation` | quaternion data not decoded |
 | `utility_events` | gadget/breach EFFECTS are not decoded (what a gadget hit, whether a wall opened). Reinforcement counts and gadget-use counts ARE decoded, see below |
-| `wall_destruction` | destruction packets FOUND (REPLAY_FORMAT 14): wall panel with spawn position + the pawn that made the hole + shrinking wall polygon; not decodable until pawn → player and the movement clock exist |
-| `hit_events` | bullet hits/misses not decoded; shots ARE (`shot_events`), hits on players only through `damage_attribution` |
 | `reinforcement_attribution` | the 10 pool elements carry no wall and no player; three attribution rules measured on 198 reinforcements, none reliable (REPLAY_FORMAT 11.14) |
 | `aim_direction` | aim/bone data not decoded |
 | message-based feedback (free text, objective_located, battleye, player_leave, death_events, plant_start) | upstream skips all message feedback for CodeVersion ≥ Y9S1 (verified: none appear on our corpus) |
@@ -25,6 +23,10 @@ the metrics exist with definitions and reasons, not with numbers.
 
 | Instrument | Status | Detail |
 |---|---|---|
+| `positions` | partial | world x/y/z per player from the movement section, bound to the player by the operator id in the pawn's spawn record (27/27 rounds complete). Partial only because the TIME of a sample is estimated (`movement_clock`): median 1.5 s, 90th percentile 18 s off at the death anchors. In the payload (`playerPositions`), not in metrics |
+| `movement_clock` | partial | interpolation by payload offset between anchors (prep start, attacker spawn, deaths, round end); never a tick |
+| `wall_destruction` | partial | who hit which panel where (92 % of 7 583 updates carry the player); hole size and kind (foot/head hole, rotation) are not decoded, time estimated |
+| `loadout_items` | partial | weapon/gadget names from the spawn record via `config/game_items.toml` (external MIT table): primaries/secondaries/operator gadgets ~97 % named, universal secondary gadgets ~40 % |
 | `win_condition` | partial | only bomb outcomes are decoded (6/27 rounds); elimination/time wins carry no condition |
 | `scoreboard kills` | — | the in-game scoreboard credits 2 of 199 kills to a different player than the kill feed; `kills` stays kill-feed based, the scoreboard value is reported separately |
 

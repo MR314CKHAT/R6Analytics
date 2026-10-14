@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-10-14T00:21:52+00:00",
+  "generated_at": "2026-10-14T01:01:20+00:00",
   "provenance": {
     "parser": {
       "name": "r6analytics-decoder",
@@ -85,9 +85,17 @@
           "status": "verified",
           "note": "199 kills with killer, victim, headshot flag and clock; 27/27 rounds identical to the reference parser."
         },
+        "loadout_items": {
+          "status": "partial",
+          "note": "Weapon and gadget names from the spawn record ids via config/game_items.toml: primary/secondary weapons and operator gadgets named for ~97 % of players (Y10S1), universal secondary gadgets for ~40 %, the rest carry the raw id."
+        },
         "match_metadata": {
           "status": "verified",
           "note": "Map id, mode id, match id, round number, timestamps: all 27 files."
+        },
+        "movement_clock": {
+          "status": "partial",
+          "note": "Elapsed time of movement-section packets interpolated by payload offset between anchors (attacker spawn = action start, deaths, round end). Leave-one-out error on death anchors: median 1.5 s, 90th percentile 18 s (Y10S1). Never a tick."
         },
         "movement_rotation": {
           "status": "unavailable",
@@ -110,8 +118,8 @@
           "note": "Upstream skips all message-based match feedback for CodeVersion >= Y9S1; measured on our corpus: none of these message types ever appear."
         },
         "positions": {
-          "status": "unavailable",
-          "note": "Not exposed yet. Research state (docs/REPLAY_FORMAT.md 14): world x/y/z floats were found in the movement packets of the 10 pawns per round, but the pawn->player mapping and the movement-section clock are still missing."
+          "status": "partial",
+          "note": "World x/y/z per player from the movement section (docs/REPLAY_FORMAT.md 14): the pawn is bound to the player by the operator id in its spawn record (27/27 rounds all 10 players; spawn positions cluster per spawn label; Y11S3 sample ok). Partial because the movement section has no clock: sample times are ESTIMATED (movement_clock)."
         },
         "reinforcement_attribution": {
           "status": "unavailable",
@@ -158,8 +166,8 @@
           "note": "Breach/utility EFFECTS (wall opened, gadget hit) are not decoded; see reinforcements and gadget_usage for what is."
         },
         "wall_destruction": {
-          "status": "unavailable",
-          "note": "Found but not decoded: destruction packets (FC-UPDATE sub 0x40) in the movement section name the wall panel (spawn position known) and the pawn that made the hole; the pawn->player mapping and the movement-section clock are still missing (docs/REPLAY_FORMAT.md 14)."
+          "status": "partial",
+          "note": "Destruction updates of world objects (FC-UPDATE 40 01 / 40 02) with the player who caused them (pawn reference, 6993/7583 updates on Y10S1) and the panel position; the hole size and kind (foot/head hole, rotation) are not decoded and the time is estimated (movement_clock)."
         },
         "win_condition": {
           "status": "partial",
@@ -1113,7 +1121,7 @@
           "name": "breach_success_rate",
           "status": "unimplemented",
           "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -1143,7 +1151,7 @@
           "name": "effective_breach_rate",
           "status": "unimplemented",
           "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -1173,7 +1181,7 @@
           "name": "breach_timing",
           "status": "unimplemented",
           "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -1203,7 +1211,7 @@
           "name": "breach_to_execute_delay",
           "status": "unimplemented",
           "definition": "Seconds between breach completion and the first execute-entry event.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -1233,7 +1241,7 @@
           "name": "team_utilization_of_breach",
           "status": "unimplemented",
           "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -1263,7 +1271,7 @@
           "name": "breach_failure_context",
           "status": "unimplemented",
           "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -1293,7 +1301,7 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> positions: unavailable",
+          "reason": "missing observables -> positions: partial",
           "requires": [
             "damage_events",
             "positions"
@@ -3507,7 +3515,7 @@
           "name": "breach_success_rate",
           "status": "unimplemented",
           "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -3537,7 +3545,7 @@
           "name": "effective_breach_rate",
           "status": "unimplemented",
           "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -3567,7 +3575,7 @@
           "name": "breach_timing",
           "status": "unimplemented",
           "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -3597,7 +3605,7 @@
           "name": "breach_to_execute_delay",
           "status": "unimplemented",
           "definition": "Seconds between breach completion and the first execute-entry event.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -3627,7 +3635,7 @@
           "name": "team_utilization_of_breach",
           "status": "unimplemented",
           "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -3657,7 +3665,7 @@
           "name": "breach_failure_context",
           "status": "unimplemented",
           "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -3687,7 +3695,7 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> positions: unavailable",
+          "reason": "missing observables -> positions: partial",
           "requires": [
             "damage_events",
             "positions"
@@ -5643,7 +5651,7 @@
           "name": "breach_success_rate",
           "status": "unimplemented",
           "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -5673,7 +5681,7 @@
           "name": "effective_breach_rate",
           "status": "unimplemented",
           "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -5703,7 +5711,7 @@
           "name": "breach_timing",
           "status": "unimplemented",
           "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -5733,7 +5741,7 @@
           "name": "breach_to_execute_delay",
           "status": "unimplemented",
           "definition": "Seconds between breach completion and the first execute-entry event.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -5763,7 +5771,7 @@
           "name": "team_utilization_of_breach",
           "status": "unimplemented",
           "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -5793,7 +5801,7 @@
           "name": "breach_failure_context",
           "status": "unimplemented",
           "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -5823,7 +5831,7 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> positions: unavailable",
+          "reason": "missing observables -> positions: partial",
           "requires": [
             "damage_events",
             "positions"
@@ -7956,7 +7964,7 @@
           "name": "breach_success_rate",
           "status": "unimplemented",
           "definition": "Share of rounds in which a required breach was completed (wall actually opened by a hard-breach tool).",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -7986,7 +7994,7 @@
           "name": "effective_breach_rate",
           "status": "unimplemented",
           "definition": "Share of completed breaches where the team meaningfully used the opening within the configured contextual window (see config [breach]).",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -8016,7 +8024,7 @@
           "name": "breach_timing",
           "status": "unimplemented",
           "definition": "Clock timestamp of breach completion relative to action-phase start and to the execute window.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -8046,7 +8054,7 @@
           "name": "breach_to_execute_delay",
           "status": "unimplemented",
           "definition": "Seconds between breach completion and the first execute-entry event.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -8076,7 +8084,7 @@
           "name": "team_utilization_of_breach",
           "status": "unimplemented",
           "definition": "Count/share of teammates whose path or line of sight used the breach opening within the configured window.",
-          "reason": "missing observables -> utility_events: unavailable; positions: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; positions: partial",
           "requires": [
             "utility_events",
             "positions"
@@ -8106,7 +8114,7 @@
           "name": "breach_failure_context",
           "status": "unimplemented",
           "definition": "Classification of failed breaches (denied/late/never attempted) with the responsible observable cause.",
-          "reason": "missing observables -> utility_events: unavailable; wall_destruction: unavailable",
+          "reason": "missing observables -> utility_events: unavailable; wall_destruction: partial",
           "requires": [
             "utility_events",
             "wall_destruction"
@@ -8136,7 +8144,7 @@
           "name": "breacher_pressure_context",
           "status": "unimplemented",
           "definition": "Whether the breacher was under fire (damage, suppression, utility) while preparing the breach.",
-          "reason": "missing observables -> positions: unavailable",
+          "reason": "missing observables -> positions: partial",
           "requires": [
             "damage_events",
             "positions"
