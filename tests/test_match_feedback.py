@@ -130,8 +130,9 @@ def test_truncated_or_invalid_headshot_is_rejected() -> None:
 @pytest.mark.oracle
 @pytest.mark.real_replay
 def test_all_corpus_kills_match_reference_exactly(
-    corpus_files: list[Path],
+    legacy_corpus_files: list[Path],
 ) -> None:
+    corpus_files = legacy_corpus_files  # the oracle reads the Y10S1 corpus only
     adapter = ReferenceParserAdapter(load_config())
     mismatches: list[str] = []
     total = 0

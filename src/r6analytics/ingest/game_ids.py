@@ -57,6 +57,16 @@ class GameIds:
         """Operator game ids (spawn records) -> operator name."""
         return {gid: name for gid, (name, kind) in self.items.items() if kind == "operator"}
 
+    def operator_by_role_name(self, role_name: str | None) -> tuple[int, str] | None:
+        """(id, name) of the measured operator whose name matches a header ``rolename``."""
+        if not role_name:
+            return None
+        key = _fold(role_name)
+        for operator_id, name in self.operators.items():
+            if _fold(name) == key:
+                return operator_id, name
+        return None
+
     def operator_matches_role(self, operator_id: int | None, role_name: str | None) -> bool | None:
         """Does the decoded operator agree with the header ``rolename``?
 

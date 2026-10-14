@@ -39,6 +39,12 @@ def analysis(match_folder: Path):
     return analyze_match(match_folder)
 
 
+@pytest.fixture(scope="module")
+def legacy_analysis(legacy_corpus_files: list[Path]):
+    """A Y10S1 match: the only build whose replays carry room labels."""
+    return analyze_match(legacy_corpus_files[0].parent)
+
+
 def test_every_round_produces_events_and_metrics(analysis) -> None:
     assert len(analysis.rounds) >= 1
     for round_analysis in analysis.rounds:
@@ -160,8 +166,8 @@ def test_document_embeds_provenance(analysis) -> None:
 
 
 
-def test_room_paths_reach_the_document(analysis) -> None:
-    document = to_document(analysis)
+def test_room_paths_reach_the_document(legacy_analysis) -> None:
+    document = to_document(legacy_analysis)  # room labels exist on the Y10S1 corpus only
     for entry in document["rounds"]:
         rooms = entry["rooms"]
         assert len(rooms) == 10

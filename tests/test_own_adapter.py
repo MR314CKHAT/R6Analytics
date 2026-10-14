@@ -50,7 +50,7 @@ def test_own_adapter_identity_needs_no_third_party_code() -> None:
 def test_every_round_decodes_completely(own_rounds) -> None:
     """Invariants on the rotating primary corpus (no exact counts; reconnects allowed)."""
     players = 0
-    allowed_notes = ("has no payload record", "has no header row", "pawn mapping", "site not decoded")
+    allowed_notes = ("has no payload record", "has no header row", "pawn mapping", "site not decoded", "taken from the header rolename")
     for path, raw in own_rounds.items():
         assert raw.parser.kind == "own"
         for note in raw.quality:
@@ -60,6 +60,8 @@ def test_every_round_decodes_completely(own_rounds) -> None:
         assert sum(t["won"] for t in payload["teams"]) == 1, path.name
         for player in payload["players"]:
             players += 1
+            if player["teamIndex"] is None:
+                continue  # payload record without a header row (reconnect): team unknown
             assert player["id"] and player["teamIndex"] in (0, 1)
             if player.get("roleName"):
                 assert player["operator"]["name"], f"{path.name}: {player['username']}"

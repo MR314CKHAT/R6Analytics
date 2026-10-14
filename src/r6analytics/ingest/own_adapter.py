@@ -593,8 +593,17 @@ def _player_entry(
     operator_id: int | None = None
     if record is not None:
         operator_id = last_swap.get(record.entity_id, record.initial_operator_id)
+    if operator_id == 0:
+        operator_id = None  # measured on the current build: a reconnect record carries operator 0 = none
     operator_name = ids.operator_name(operator_id)
     role_name = hp.role_name if hp is not None else None
+    if operator_id is None and role_name:
+        # the header is the referee for operators: a reconnect record without an
+        # operator write still has its rolename in the header
+        resolved = ids.operator_by_role_name(role_name)
+        if resolved is not None:
+            operator_id, operator_name = resolved
+            notes.append("operator of a reconnected player taken from the header rolename")
     if operator_id is not None and operator_name is None:
         notes.append(f"operator id {operator_id} not in config/operators.toml (header rolename {role_name!r})")
     if ids.operator_matches_role(operator_id, role_name) is False:
