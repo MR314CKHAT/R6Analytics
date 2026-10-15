@@ -4,6 +4,7 @@ import { TAG_LABEL, fmtDate, useAsync } from "../lib/util.js";
 import { buildTracks } from "../lib/selection.js";
 import { MapCanvas } from "../components/MapCanvas.js";
 import { Badge, Card, ErrorBox, KeyValue, Loading, Select, Table, confirmDialog, toast } from "../components/ui.js";
+import { RoomEditor } from "./rooms_editor.js";
 
 const SHORTCUTS = [
   ["Space", "play / pause the replay (Viewer, Compare)"], ["← / →", "1 s back / forward"], ["Shift + ← / →", "5 s back / forward"], ["Home / End", "start / end of the round"],
@@ -81,7 +82,7 @@ function MapImages({ settings, reload }) {
         ${form ? html`<${Select} value=${form.map} placeholder="map …" options=${(maps.data ? maps.data.items : []).map((m) => ({ value: m.map_name, label: m.map_name }))} onChange=${(v) => setForm({ ...form, map: v })} />` : null}
         ${form ? html`<input class="input" style="width:90px" placeholder="floor" value=${form.floor} onInput=${(e) => setForm({ ...form, floor: e.target.value })} />` : null}
       </div>
-      ${form ? html`<div class="row" style="margin-bottom:8px">${field("x_left", "x left")}${field("x_right", "x right")}${field("y_top", "y top")}${field("y_bottom", "y bottom")}${field("z_min", "z min (levels)", "0.5")}${field("z_max", "z max (levels)", "0.5")}</div>
+      ${form ? html`<div class="row" style="margin-bottom:8px">${field("x_left", "x left")}${field("x_right", "x right")}${field("y_top", "y top")}${field("y_bottom", "y bottom")}${field("z_min", "z min (m, absolute)", "0.5")}${field("z_max", "z max (m, absolute)", "0.5")}</div>
       <div class="row" style="margin-bottom:8px">
         <button class="btn primary" onClick=${() => save(false)} disabled=${!form.map || !preview.length}>save calibration</button>
         ${current && current.calibrated ? html`<button class="btn danger" onClick=${() => confirmDialog("Remove the calibration of this image?") && save(true)}>remove calibration</button>` : null}
@@ -119,6 +120,7 @@ export function Settings({ dataVersion, bump }) {
       <${StatsScope} settings=${s} reload=${reload} />
     </div>
     <div style="margin-top:14px"><${MapImages} settings=${s} reload=${reload} /></div>
+    <div style="margin-top:14px"><${RoomEditor} settings=${s} dataVersion=${dataVersion} /></div>
     <div class="grid cols-2" style="margin-top:14px">
       <${Card} title="Server & database">
         <${KeyValue} items=${[

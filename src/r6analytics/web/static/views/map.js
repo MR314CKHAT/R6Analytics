@@ -3,6 +3,7 @@ import { api } from "../lib/api.js";
 import { EVENT_COLOR, EVENT_LABEL, clockLabel, fmt, useAsync, usePersisted } from "../lib/util.js";
 import { SelectionControls, floorLabelRel, useRoundSelection } from "../lib/selection.js";
 import { MapCanvas, imagesFor } from "../components/MapCanvas.js";
+import { roomPolygons } from "../lib/rooms.js";
 import { Card, Empty, ErrorBox, Loading, Select, Stat } from "../components/ui.js";
 
 const EVENT_TYPES = "kill,death,plant_complete,disable_complete";
@@ -14,7 +15,10 @@ export function TacticalMap({ dataVersion, settings }) {
   const [showSpawns, setShowSpawns] = usePersisted("map.spawns", true);
   const [trail, setTrail] = usePersisted("map.trail", "all");
   const [highlight, setHighlight] = useState(null);
+  const [showRooms, setShowRooms] = usePersisted("map.rooms", true);
   const mapApi = useRef(null);
+  const roomsQ = useAsync(() => (sel.map ? api.rooms(sel.map) : Promise.resolve({ items: [] })), [sel.map, dataVersion]);
+  const rooms = roomsQ.data ? roomsQ.data.items : [];
   const events = useAsync(() => (sel.key && showEvents ? api.events({ rounds: sel.key, types: EVENT_TYPES, limit: 5000 }) : Promise.resolve(null)), [sel.key, showEvents, dataVersion]);
   const points = useMemo(() => {
     const pts = [...sel.sitePoints];
@@ -34,7 +38,9 @@ export function TacticalMap({ dataVersion, settings }) {
   const tracks = useMemo(() => sel.tracks.map((tr) => ({ ...tr, showSpawn: showSpawns, highlight: highlight === tr.key })), [sel.tracks, showSpawns, highlight]);
   const floorFn = floor === "all" ? null : (z) => Math.round(z / 3) === +floor;
   const sampleCount = sel.positions.data ? sel.positions.data.count : 0;
-  const images = imagesFor(settings && settings.map_images, sel.map, floor === "all" ? null : +floor * 3);
+  const zAbs = floor === "all" ? null : sel.selectedRounds.map((r) => (r.site_z ?? 0) + +floor * 3);
+  const images = imagesFor(settings && settings.map_images, sel.map, zAbs);
+  const polygons = showRooms ? roomPolygons(rooms, zAbs) : [];
   const legend = html`<div>orange = attack · blue = defense · ring = spawn / site centre · ◆ kill/plant/defuse · ✕ death</div><div>10 m grid · levels relative to the site level (3 m)${images.length ? " · blueprint image" : ""}</div>`;
   return html`
     <div class="page-head"><div><div class="crumbs">Replay</div><h1>Tactical Map</h1></div>
@@ -51,13 +57,14 @@ export function TacticalMap({ dataVersion, settings }) {
             <${Select} value=${trail} options=${[{ value: "all", label: "show paths" }, { value: "none", label: "end points only" }]} onChange=${setTrail} />
             <label class="chk"><input type="checkbox" checked=${showEvents} onChange=${(e) => setShowEvents(e.target.checked)} /> kills / plants</label>
             <label class="chk"><input type="checkbox" checked=${showSpawns} onChange=${(e) => setShowSpawns(e.target.checked)} /> spawns</label>
+            ${rooms.length ? html`<label class="chk"><input type="checkbox" checked=${showRooms} onChange=${(e) => setShowRooms(e.target.checked)} /> rooms (${rooms.length})</label>` : null}
           </${SelectionControls}>
         </${Card}>
         ${!sel.map ? html`<${Empty} title="Choose a map" text="The tactical map overlays the estimated paths of many rounds of the same map." />`
           : sel.positions.error ? html`<${ErrorBox} error=${sel.positions.error} retry=${sel.positions.reload} />`
           : sel.positions.loading ? html`<${Loading} text="loading positions …" />`
           : !sel.selected.length ? html`<${Empty} title="No round selected" text="Click rounds above." />`
-          : html`<${MapCanvas} tracks=${tracks} points=${points} time=${null} trail=${trail} floor=${floorFn} showNames=${false} height=${600} fitKey=${sel.key} api=${mapApi} legend=${legend} lineWidth=${1} images=${images} />`}
+          : html`<${MapCanvas} tracks=${tracks} points=${points} time=${null} trail=${trail} floor=${floorFn} showNames=${false} height=${600} fitKey=${sel.key} api=${mapApi} legend=${legend} lineWidth=${1} images=${images} polygons=${polygons} />`}
         ${sel.positions.data && sel.positions.data.truncated ? html`<div class="note-box warn" style="margin-top:8px">The position query was capped at ${fmt(sampleCount)} samples. Select fewer rounds or players.</div>` : null}
       </div>
       <div class="side-panel">

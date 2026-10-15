@@ -21,7 +21,7 @@ function loadImage(url, onReady) {
 export function MapCanvas({
   tracks = [], points = [], time = null, trail = "until", floor = null, showNames = true, heat = null,
   height = 560, onPick, fitKey, api, legend, background = "#0b0e13", pointsFollowTime = true, lineWidth = 1.3,
-  images = [], imageAlpha = 0.55,
+  images = [], imageAlpha = 0.55, polygons = [], onClick,
 }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -30,7 +30,7 @@ export function MapCanvas({
   const props = useRef({});
   const lastFit = useRef(null);
   const drag = useRef(null);
-  props.current = { tracks, points, time, trail, floor, showNames, heat, onPick, background, pointsFollowTime, lineWidth, images, imageAlpha };
+  props.current = { tracks, points, time, trail, floor, showNames, heat, onPick, background, pointsFollowTime, lineWidth, images, imageAlpha, polygons, onClick };
 
   const fit = () => {
     const canvas = canvasRef.current;
@@ -39,6 +39,7 @@ export function MapCanvas({
     for (const tr of tracks) for (const s of tr.samples) pts.push(s);
     for (const p of points) pts.push(p);
     if (heat) for (const key of heat.cells.keys()) { const [ix, iy] = key.split(",").map(Number); pts.push({ x: ix * heat.cell, y: iy * heat.cell }); }
+    if (!pts.length) for (const pg of polygons) for (const [x, y] of pg.points) pts.push({ x, y });
     if (!pts.length) for (const im of images) { pts.push({ x: im.x_left, y: im.y_top }); pts.push({ x: im.x_right, y: im.y_bottom }); }
     const b = boundsOf(pts, 6);
     const w = canvas.clientWidth || 600, h = canvas.clientHeight || height;
@@ -79,6 +80,21 @@ export function MapCanvas({
       ctx.fillStyle = "#3a4050"; ctx.font = "10px system-ui";
       if (scale * GRID > 28) for (let x = gx0; x <= gx1; x += GRID * 2) ctx.fillText(`${x}`, X(x) + 2, h - 4);
       if (scale * GRID > 28) for (let y = gy0; y <= gy1; y += GRID * 2) ctx.fillText(`${y}`, 2, Y(y) - 2);
+    }
+    // room polygons
+    for (const pg of p.polygons) {
+      if (!pg.points || pg.points.length < 2) continue;
+      ctx.beginPath();
+      pg.points.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+      if (pg.points.length > 2 && pg.closed !== false) ctx.closePath();
+      ctx.fillStyle = pg.fill || (pg.color || "#ffcc4d") + "22"; ctx.strokeStyle = pg.color || "#ffcc4d"; ctx.lineWidth = pg.active ? 2 : 1;
+      if (pg.points.length > 2 && pg.closed !== false) ctx.fill();
+      ctx.stroke();
+      if (pg.active) for (const [x, y] of pg.points) { ctx.beginPath(); ctx.arc(X(x), Y(y), 3, 0, Math.PI * 2); ctx.fill(); }
+      if (pg.label && p.showNames !== false) {
+        const cx = pg.points.reduce((a, q) => a + q[0], 0) / pg.points.length, cy = pg.points.reduce((a, q) => a + q[1], 0) / pg.points.length;
+        ctx.fillStyle = pg.color || "#ffcc4d"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText(pg.label, X(cx), Y(cy)); ctx.textAlign = "start";
+      }
     }
     // heat
     if (p.heat && p.heat.max > 0) {
@@ -151,7 +167,14 @@ export function MapCanvas({
       draw();
     };
     const onDown = (e) => { drag.current = { x: e.clientX, y: e.clientY, ox: view.current.ox, oy: view.current.oy, moved: false }; };
-    const onUp = () => { drag.current = null; };
+    const onUp = (e) => {
+      if (drag.current && !drag.current.moved && props.current.onClick && e.target === canvas) {
+        const r = canvas.getBoundingClientRect();
+        const { scale, ox, oy } = view.current;
+        props.current.onClick((e.clientX - r.left - ox) / scale, (oy - (e.clientY - r.top)) / scale);
+      }
+      drag.current = null;
+    };
     const onMove = (e) => {
       const r = canvas.getBoundingClientRect();
       const mx = e.clientX - r.left, my = e.clientY - r.top;
@@ -221,9 +244,10 @@ export function MapCanvas({
   </div>`;
 }
 
-// Images of one map that apply to a floor band (relative z): all images of the map when
-// no z range is set, else those whose [z_min, z_max] contains the band's centre.
-export function imagesFor(all, mapName, zRel = null) {
+// Images of one map for an absolute z (number, list of numbers, or null = every level):
+// an image without a z range always applies; one with a range applies when any z falls in it.
+export function imagesFor(all, mapName, zAbs = null) {
+  const zs = zAbs === null || zAbs === undefined ? null : Array.isArray(zAbs) ? zAbs : [zAbs];
   return (all || []).filter((im) => im.calibrated && im.map && mapName && im.map.toLowerCase() === mapName.toLowerCase())
-    .filter((im) => zRel === null || im.z_min === undefined || im.z_max === undefined || (zRel >= im.z_min && zRel <= im.z_max));
+    .filter((im) => !zs || im.z_min === undefined || im.z_max === undefined || zs.some((z) => z >= im.z_min - 0.01 && z <= im.z_max + 0.01));
 }

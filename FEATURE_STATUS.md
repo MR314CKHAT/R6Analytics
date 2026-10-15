@@ -21,7 +21,7 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Operator, spawn, loadout (weapons, gadgets) | implemented+tested | spawn records; unknown new items stay `null` |
 | Player positions (x/y/z) | implemented+tested | pawn spawn records, ~1 sample/s; 1 pawn per round may stay unmapped |
 | Movement clock | partial | ESTIMATED (anchors: spawns, deaths, round end; median 1.5 s, p90 18 s); flagged `~` |
-| Room names | impossible (data missing) | the current build does not record HUD room labels; distance to site + floor band instead |
+| Room names | partial | not in the file; user-drawn room polygons per map (Settings -> Rooms, `web/rooms.py`) label positions in protocol, viewer, positioning and events; without polygons: distance to site + floor band |
 | Map images / blueprints | impossible (data missing) | no map geometry in the project; 10 m grid in world metres |
 | Aim direction, line of sight, sound | impossible (data missing) | not decoded |
 
@@ -35,7 +35,8 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Tracked players (team roster) | implemented+tested | Players page hides randoms by default; totals unchanged |
 | Player statistics table (K/D/A, +/−, K/R, HS%, KOST, survival, entry kills/deaths, traded deaths, plants, defuses, damage, shots, wall hits, paths, operators) + CSV | implemented+tested | derived in `player_totals`; definitions on the page |
 | Round Review scoreboard (K/D/A, HS, damage, score, shots, walls, gadgets, alive) | implemented+tested | assists and score from the in-game scoreboard |
-| Map images (blueprints) with calibration and preview | implemented, not fully tested | user-supplied images in `config/map_images`; calibration by edge coordinates; no images shipped (copyright); no automatic room names |
+| Map images (blueprints) with calibration and preview | implemented, not fully tested | user-supplied images in `config/map_images`; calibration by edge coordinates and absolute z range; no images shipped (copyright) |
+| Room polygon editor (click vertices, z range, export/import JSON) and room names everywhere | implemented, not fully tested | `tests/test_rooms.py`, `tests/test_web.py` cover the backend; the editor was checked in the browser via the API |
 | English UI and text protocol | implemented+tested | protocol tests updated |
 | Import: folder browser under allowed roots, multi-select, dedupe (path+size+mtime), progress, cancel, errors per file | implemented+tested | background thread; 409 while running |
 | Import of folders outside the allowed roots | implemented+tested | refused (403), roots configurable under Einstellungen |
@@ -65,7 +66,7 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 
 | Feature | Why |
 |---|---|
-| Automatic room names from blueprints | would need room polygons drawn per map on top of calibrated images; the calibrated image overlay is the first step |
+| Automatic room polygons from blueprints | the polygons are drawn by hand (once per map); extracting them from images automatically is not attempted |
 | Room names on the current build | not recorded by the game (Y10S1 had HUD labels; see `docs/KNOWN_LIMITATIONS.md`) |
 | Who reinforced which wall, who destroyed a gadget | not in the data (team counter / state changes without an actor) |
 | Exact damage source | only probable attribution; melee, explosions, gadgets stay open |

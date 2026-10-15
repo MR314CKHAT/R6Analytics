@@ -50,6 +50,8 @@ export const api = {
   players: (params = {}) => request("GET", "/api/players?" + new URLSearchParams(typeof params === "string" ? { q: params } : params)),
   setTag: (id, tag) => request("PATCH", `/api/matches/${id}`, { tag }),
   mapImages: () => request("GET", "/api/mapimages"),
+  rooms: (map) => request("GET", "/api/rooms" + (map ? "?map=" + encodeURIComponent(map) : "")),
+  saveRooms: (map, rooms) => request("PUT", "/api/rooms", { map, rooms }),
   saveMapImage: (entry) => request("PUT", "/api/mapimages", entry),
   player: (name) => request("GET", `/api/players/${encodeURIComponent(name)}`),
   maps: () => request("GET", "/api/maps"),

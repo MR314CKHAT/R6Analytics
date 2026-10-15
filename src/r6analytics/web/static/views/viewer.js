@@ -4,6 +4,7 @@ import { EVENT_COLOR, EVENT_LABEL, clockLabel, floorBand, href, useAsync, usePer
 import { elapsedOf, roundModel } from "../lib/round.js";
 import { positionAt } from "../lib/geometry.js";
 import { MapCanvas, imagesFor } from "../components/MapCanvas.js";
+import { roomAt, roomPolygons } from "../lib/rooms.js";
 import { Timeline } from "../components/Timeline.js";
 import { Badge, Card, Empty, ErrorBox, Loading, Select, SideBadge, confirmDialog, toast } from "../components/ui.js";
 import { MatchRoundPicker } from "../components/pickers.js";
@@ -86,9 +87,13 @@ function RoundViewer({ matchId, round, dataVersion, initialT, settings }) {
   const [trail, setTrail] = usePersisted("viewer.trail", "until");
   const [names, setNames] = usePersisted("viewer.names", true);
   const [notes, setNotes] = useState([]);
+  const [showRooms, setShowRooms] = usePersisted("viewer.rooms", true);
   const mapApi = useRef(null);
   const listRef = useRef(null);
   useEffect(() => { if (data.data) setNotes(data.data.notes || []); }, [data.data]);
+  const mapName = data.data ? data.data.meta.map_name : null;
+  const roomsQ = useAsync(() => (mapName ? api.rooms(mapName) : Promise.resolve({ items: [] })), [mapName]);
+  const rooms = roomsQ.data ? roomsQ.data.items : [];
   const types = useMemo(() => new Set(EVENT_GROUPS.filter((g) => groups[g.id]).flatMap((g) => g.types)), [groups]);
   const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
   const events = useMemo(() => (model ? model.events.filter((e) => types.has(e.type) && (!selected || e.actor === selected || e.target === selected)) : []), [model, types, selected]);
@@ -120,7 +125,10 @@ function RoundViewer({ matchId, round, dataVersion, initialT, settings }) {
   if (data.loading || !model) return html`<${Loading} text="loading round …" />`;
   const meta = data.data.meta;
   const health = model.payload.healthEvents || [];
-  const images = imagesFor(settings && settings.map_images, meta.map_name, floor === "all" ? null : +floor * 3);
+  const zAbs = floor === "all" ? null : (model.site ? model.site.z : 0) + +floor * 3;
+  const images = imagesFor(settings && settings.map_images, meta.map_name, zAbs);
+  const polygons = showRooms ? roomPolygons(rooms, zAbs) : [];
+  const roomOf = (pos) => (rooms.length && pos ? roomAt(rooms, pos.x, pos.y, pos.z) : null);
   const addMarker = async () => {
     const text = window.prompt(`Marker at ${clockLabel(t)} – text:`);
     if (!text) return;
@@ -153,10 +161,11 @@ function RoundViewer({ matchId, round, dataVersion, initialT, settings }) {
           <${Select} value=${trail} options=${[{ value: "until", label: "path up to now" }, { value: "all", label: "whole path" }, { value: "none", label: "no path" }]} onChange=${setTrail} />
           <${Select} value=${floor} options=${[{ value: "all", label: "all levels" }, ...floorOptions(model)]} onChange=${setFloor} />
           <label class="chk"><input type="checkbox" checked=${names} onChange=${(e) => setNames(e.target.checked)} /> names</label>
+          ${rooms.length ? html`<label class="chk"><input type="checkbox" checked=${showRooms} onChange=${(e) => setShowRooms(e.target.checked)} /> rooms (${rooms.length})</label>` : null}
         </div>
         <span class="faint small">zoom: wheel · pan: drag · double-click: fit</span>
       </div>
-      <${MapCanvas} tracks=${tracks} points=${points} time=${t} trail=${trail} floor=${floorFilter(model, floor)} showNames=${names} height=${560} fitKey=${`${matchId}/${round}`} api=${mapApi} legend=${legend} images=${images} />
+      <${MapCanvas} tracks=${tracks} points=${points} time=${t} trail=${trail} floor=${floorFilter(model, floor)} showNames=${names} height=${560} fitKey=${`${matchId}/${round}`} api=${mapApi} legend=${legend} images=${images} polygons=${polygons} />
       <${Timeline} t=${t} min=${-45} max=${tMax} onChange=${setT} markers=${markers} estimated=${true} extraControls=${html`
         <button class="btn" onClick=${() => nextEvent(-1)} title="previous event (b)">◀ event</button>
         <button class="btn" onClick=${() => nextEvent(1)} title="next event (n)">event ▶</button>
@@ -180,7 +189,7 @@ function RoundViewer({ matchId, round, dataVersion, initialT, settings }) {
               return html`<div key=${p.username} class=${"player-row" + (selected === p.username ? " sel" : "") + (hiddenSet.has(p.username) ? " off" : "")} onClick=${() => setSelected(selected === p.username ? null : p.username)}>
                 <span class="dot" style=${`background:${p.color}`}></span>
                 <span class="name" title=${`${p.username} · ${Object.values(p.loadout).filter(Boolean).join(" / ") || "loadout unknown"}`}>${p.username}<div class="meta">${p.operator || "?"} · spawn ${p.spawn || "?"}${tr ? "" : " · no path"}</div></span>
-                <span class="meta right" style="min-width:70px">${dead ? html`<b style="color:var(--bad)">dead</b>` : st.state === "dbno" ? html`<b style="color:var(--warn)">DBNO</b>` : `${st.hp} HP`}${pos && !dead ? html`<div>${model.zoneOf(pos)}</div>` : null}</span>
+                <span class="meta right" style="min-width:70px">${dead ? html`<b style="color:var(--bad)">dead</b>` : st.state === "dbno" ? html`<b style="color:var(--warn)">DBNO</b>` : `${st.hp} HP`}${pos && !dead ? html`<div>${roomOf(pos) ? roomOf(pos) + " · " : ""}${model.zoneOf(pos)}</div>` : null}</span>
                 <button class="btn sm" title="show / hide path" onClick=${(e) => { e.stopPropagation(); setHidden(hiddenSet.has(p.username) ? hidden.filter((x) => x !== p.username) : [...hidden, p.username]); }}>${hiddenSet.has(p.username) ? "○" : "●"}</button>
               </div>`;
             })}

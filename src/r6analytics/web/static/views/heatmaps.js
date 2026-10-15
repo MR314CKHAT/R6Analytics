@@ -4,6 +4,7 @@ import { EVENT_LABEL, fmt, useAsync, usePersisted } from "../lib/util.js";
 import { heatGrid } from "../lib/geometry.js";
 import { SelectionControls, floorLabelRel, useRoundSelection } from "../lib/selection.js";
 import { MapCanvas, imagesFor } from "../components/MapCanvas.js";
+import { roomPolygons } from "../lib/rooms.js";
 import { Card, Empty, ErrorBox, Loading, Select, Stat } from "../components/ui.js";
 
 const MODES = [
@@ -20,7 +21,10 @@ export function Heatmaps({ dataVersion, settings }) {
   const [floor, setFloor] = useState("all");
   const [eventTypes, setEventTypes] = usePersisted("heat.types", ["kill", "death"]);
   const [showPaths, setShowPaths] = usePersisted("heat.paths", false);
+  const [showRooms, setShowRooms] = usePersisted("heat.rooms", true);
   const mapApi = useRef(null);
+  const roomsQ = useAsync(() => (sel.map ? api.rooms(sel.map) : Promise.resolve({ items: [] })), [sel.map, dataVersion]);
+  const rooms = roomsQ.data ? roomsQ.data.items : [];
   const typeKey = eventTypes.join(",");
   const events = useAsync(() => (sel.key && mode === "events" && typeKey ? api.events({ rounds: sel.key, types: typeKey, limit: 20000 }) : Promise.resolve(null)), [sel.key, mode, typeKey, dataVersion]);
   const eventPoints = useMemo(() => {
@@ -43,7 +47,9 @@ export function Heatmaps({ dataVersion, settings }) {
   const modeInfo = MODES.find((m) => m.id === mode) || MODES[0];
   const unit = mode === "dwell" ? "s" : mode === "events" ? "events" : "samples";
   const tracks = useMemo(() => (showPaths ? sel.tracks.map((tr) => ({ ...tr, color: "#ffffff", showSpawn: false })) : []), [sel.tracks, showPaths]);
-  const images = imagesFor(settings && settings.map_images, sel.map, floor === "all" ? null : +floor * 3);
+  const zAbs = floor === "all" ? null : sel.selectedRounds.map((r) => (r.site_z ?? 0) + +floor * 3);
+  const images = imagesFor(settings && settings.map_images, sel.map, zAbs);
+  const polygons = showRooms ? roomPolygons(rooms, zAbs, "#ffffff") : [];
   const legend = html`<div class="heat-legend"><span>low</span><span class="ramp"></span><span>high (max ${fmt(heat.max, mode === "dwell" ? 1 : 0)} ${unit})</span></div>`;
   return html`
     <div class="page-head"><div><div class="crumbs">Analytics</div><h1>Heatmaps</h1></div>
@@ -60,6 +66,7 @@ export function Heatmaps({ dataVersion, settings }) {
             <${Select} value=${String(cell)} options=${[1, 1.5, 2, 3, 5].map((c) => ({ value: String(c), label: `cell ${c} m` }))} onChange=${(v) => setCell(+v)} />
             <${Select} value=${floor} options=${[{ value: "all", label: "all levels" }, ...sel.floors.map((b) => ({ value: String(b), label: floorLabelRel(b) }))]} onChange=${setFloor} />
             <label class="chk"><input type="checkbox" checked=${showPaths} onChange=${(e) => setShowPaths(e.target.checked)} /> paths on top</label>
+            ${rooms.length ? html`<label class="chk"><input type="checkbox" checked=${showRooms} onChange=${(e) => setShowRooms(e.target.checked)} /> rooms (${rooms.length})</label>` : null}
           </${SelectionControls}>
           ${mode === "events" ? html`<div style="margin-top:8px">${EVENT_CHOICES.map((ty) => html`<span key=${ty} class=${"chip" + (eventTypes.includes(ty) ? " on" : "")} onClick=${() => setEventTypes(eventTypes.includes(ty) ? eventTypes.filter((x) => x !== ty) : [...eventTypes, ty])}>${EVENT_LABEL[ty] || ty}</span>`)}</div>` : null}
         </${Card}>
@@ -68,7 +75,7 @@ export function Heatmaps({ dataVersion, settings }) {
           : sel.positions.loading || events.loading ? html`<${Loading} text="computing heatmap …" />`
           : !sel.selected.length ? html`<${Empty} title="No round selected" text="Click rounds above." />`
           : heat.max === 0 ? html`<${Empty} title="No data in this selection" text=${mode === "events" ? "No events with a known position for the chosen types, players and time window." : "No position samples for the chosen rounds, players, side, level and time window."} />`
-          : html`<${MapCanvas} tracks=${tracks} points=${sel.sitePoints} heat=${heat} time=${null} trail="all" floor=${zFilter} showNames=${false} height=${600} fitKey=${`${sel.key}|${mode}|${cell}`} api=${mapApi} legend=${legend} lineWidth=${0.6} images=${images} imageAlpha=${0.35} />`}
+          : html`<${MapCanvas} tracks=${tracks} points=${sel.sitePoints} heat=${heat} time=${null} trail="all" floor=${zFilter} showNames=${false} height=${600} fitKey=${`${sel.key}|${mode}|${cell}`} api=${mapApi} legend=${legend} lineWidth=${0.6} images=${images} imageAlpha=${0.35} polygons=${polygons} />`}
       </div>
       <div class="side-panel">
         <div class="grid cols-2">

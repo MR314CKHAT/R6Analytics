@@ -19,7 +19,7 @@ position decoder) of its edges:
 | `floor` | free label (`B`, `1F`, `2F`, …) |
 | `x_left`, `x_right` | world x of the image's left and right edge |
 | `y_top`, `y_bottom` | world y of the top and bottom edge (y grows upwards on the canvas) |
-| `z_min`, `z_max` | optional: level range (relative to the site level, 3 m per level) in which the image is shown; without them the image is shown on every level |
+| `z_min`, `z_max` | optional: absolute world z range (metres; the tooltip in the viewer shows z) in which the image is shown; without them the image is shown on every level |
 
 How to get the numbers: open the Tactical Map for the map, switch "show paths"
 on, note two landmarks whose world coordinates you can read from the grid or the
@@ -32,10 +32,19 @@ Calibrations are stored in the app's database (`settings` table, key `map_images
 not in this folder, so the images can be replaced without losing the numbers as
 long as the file names stay the same.
 
+## Rooms
+
+Settings → Rooms: pick the map, click the vertices of a room on the canvas (paths of
+a round and the calibrated image as guidance), name it, give it a z range when the
+map has several floors at that spot, press "finish room" and then "save". Rooms are
+stored in the database (`settings` key `rooms`) and can be exported/imported as JSON
+to share them. Once drawn, room names appear in the text protocol ("Kitchen: near
+site (12 m, site level)", kills "from Kitchen"), in the viewer's player list, in
+Positioning (room column + seconds per room) and in the Event Timeline.
+
 ## Why this is not automatic
 
 The replays contain no map geometry, only world coordinates. Room names used to be
-HUD labels in older builds (Y10S1) and are not recorded by the current build. With a
-calibrated image you can read the room off the picture; deriving room *names*
-automatically would need room polygons per map (drawn once from the images), which
-is a possible next step (`docs/KNOWN_LIMITATIONS.md`).
+HUD labels in older builds (Y10S1) and are not recorded by the current build, so the
+polygons have to be drawn once per map by hand (about 10-20 minutes per map). The
+app does not try to extract them from the images automatically.

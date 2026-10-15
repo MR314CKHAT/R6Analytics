@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 ACTION_CLOCK = 180
 PREP_CLOCK = 45
@@ -57,9 +57,10 @@ def _fmt_t(elapsed: float | None, estimated: bool = False) -> str:
 
 
 class _Site:
-    """Site centre and floor from the defenders' spawn positions."""
+    """Site centre and floor from the defenders' spawn positions (+ optional room names)."""
 
-    def __init__(self, payload: dict[str, Any]) -> None:
+    def __init__(self, payload: dict[str, Any], room_of: Callable[[dict[str, Any]], str | None] | None = None) -> None:
+        self.room_of = room_of
         teams = payload.get("teams") or []
         role_of_team = {i: t.get("role") for i, t in enumerate(teams)}
         pts = [
@@ -73,13 +74,15 @@ class _Site:
         self.z = sum(p["z"] for p in pts) / len(pts) if pts else 0.0
 
     def describe(self, sample: dict[str, Any]) -> str:
+        room = self.room_of(sample) if self.room_of else None
+        prefix = f"{room}: " if room else ""
         if not self.ok:
-            return f"x {sample['x']:.0f} y {sample['y']:.0f} z {sample['z']:.0f}"
+            return f"{prefix}x {sample['x']:.0f} y {sample['y']:.0f} z {sample['z']:.0f}"
         d = math.hypot(sample["x"] - self.x, sample["y"] - self.y)
         level = round((sample["z"] - self.z) / FLOOR_HEIGHT)
         floor = "site level" if level == 0 else (f"{level:+d} level" if abs(level) == 1 else f"{level:+d} levels")
         zone = next(label for limit, label in ZONES if d < limit)
-        return f"{zone} ({d:.0f} m, {floor})"
+        return f"{prefix}{zone} ({d:.0f} m, {floor})"
 
 
 def _movement_lines(samples: list[dict[str, Any]], site: _Site, step: float = 15.0) -> list[str]:
@@ -129,7 +132,9 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def render_round(payload: dict[str, Any]) -> list[str]:
+def render_round(payload: dict[str, Any], room_of: Callable[[dict[str, Any]], str | None] | None = None) -> list[str]:
+    """Protocol lines of one round. *room_of* (sample -> room name) adds user-drawn
+    room names (web app) in front of every location."""
     teams = payload.get("teams") or []
     role_of_team = {i: t.get("role") for i, t in enumerate(teams)}
     winner = next((t for t in teams if t.get("won")), None)
@@ -139,7 +144,7 @@ def render_round(payload: dict[str, Any]) -> list[str]:
         if winner.get("winCondition"):
             outcome += f" ({winner['winCondition']})"
     number = int(payload.get("roundNumber") or 0) + 1
-    site = _Site(payload)
+    site = _Site(payload, room_of)
     clock = payload.get("movementClock") or {}
     lines = [
         f"=== Round {number} | {(payload.get('map') or {}).get('name')} | Site {payload.get('site')} | {outcome}",
@@ -170,12 +175,17 @@ def render_round(payload: dict[str, Any]) -> list[str]:
             victim, killer = e.get("target"), e.get("username")
             hs = " headshot" if e.get("headshot") else ""
             dist = ""
+            where_k = where_v = ""
             if t is not None and killer in tracks and victim in tracks:
                 a, b = _position_at(tracks[killer], t), _position_at(tracks[victim], t)
                 if a and b:
                     dist = f", distance ~{math.hypot(a['x'] - b['x'], a['y'] - b['y']):.0f} m"
-            add(killer, t, f"{_fmt_t(t)} kills {victim} ({operator_of.get(victim)}){hs}{dist}")
-            add(victim, t, f"{_fmt_t(t)} dies to {killer} ({operator_of.get(killer)}){hs}{dist}")
+                if room_of:
+                    ra, rb = (room_of(a) if a else None), (room_of(b) if b else None)
+                    where_k = f" from {ra}" if ra else ""
+                    where_v = f" in {rb}" if rb else ""
+            add(killer, t, f"{_fmt_t(t)} kills {victim} ({operator_of.get(victim)}){hs}{dist}{where_k}")
+            add(victim, t, f"{_fmt_t(t)} dies to {killer} ({operator_of.get(killer)}){hs}{dist}{where_v}")
         elif kind == "Death":
             add(e.get("username"), t, f"{_fmt_t(t)} dies without a killer (fall / own gadget)")
         elif kind == "Downed":
@@ -315,9 +325,9 @@ def render_round(payload: dict[str, Any]) -> list[str]:
     return lines
 
 
-def render_match(payloads: Iterable[dict[str, Any]]) -> str:
+def render_match(payloads: Iterable[dict[str, Any]], room_of: Callable[[dict[str, Any]], str | None] | None = None) -> str:
     out: list[str] = []
     for payload in payloads:
-        out.extend(render_round(payload))
+        out.extend(render_round(payload, room_of))
         out.append("")
     return "\n".join(out)

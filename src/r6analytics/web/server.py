@@ -30,6 +30,7 @@ from ..config.models import Config
 from ..ingest.capabilities import resolve_capabilities
 from .exports import PLAYER_ROUND_COLUMNS, csv_text, match_player_rows, match_protocol, match_report, round_report
 from .importer import ImportJob, analysis_document, match_folders
+from .rooms import RoomIndex, clean_rooms
 from .store import TAGS, Store
 from ..io.protocol_report import render_round
 
@@ -136,6 +137,9 @@ class AppState:
                     entry["calibrated"] = all(k in entry for k in ("x_left", "x_right", "y_top", "y_bottom"))
                     out.append(entry)
         return out
+
+    def rooms(self) -> RoomIndex:
+        return RoomIndex.from_json(self.store.get_setting("rooms", "[]"))
 
     def check_path(self, raw: str) -> Path:
         """Resolve a user-supplied folder and make sure it lies under an allowed root."""
@@ -389,7 +393,8 @@ def api_match_analysis(app: AppState, params: dict[str, str], query: dict[str, s
 def api_match_protocol(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
     match = _match(app, params)
     payloads = [p for p, _, _ in app.store.match_payloads(match["id"])]
-    return text_response(match_protocol(payloads), filename=f"protocol_{match['match_id']}.txt" if query.get("download") else None)
+    room_of = app.rooms().resolver(match.get("map_name"))
+    return text_response(match_protocol(payloads, room_of), filename=f"protocol_{match['match_id']}.txt" if query.get("download") else None)
 
 
 def _round_payload(app: AppState, params: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -412,9 +417,10 @@ def api_round(app: AppState, params: dict[str, str], query: dict[str, str], body
 @route("GET", r"/api/matches/(?P<id>\d+)/rounds/(?P<n>\d+)/protocol")
 def api_round_protocol(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
     payload, meta = _round_payload(app, params)
+    room_of = app.rooms().resolver(meta.get("map_name"))
     if query.get("json"):
-        return json_response({"lines": render_round(payload)})
-    return text_response("\n".join(render_round(payload)) + "\n")
+        return json_response({"lines": render_round(payload, room_of)})
+    return text_response("\n".join(render_round(payload, room_of)) + "\n")
 
 
 @route("GET", r"/api/matches/(?P<id>\d+)/rounds/(?P<n>\d+)/events")
@@ -430,13 +436,45 @@ def api_round_events(app: AppState, params: dict[str, str], query: dict[str, str
 def api_events(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
     types = [t for t in (query.get("types") or "").split(",") if t]
     round_pks = [int(x) for x in (query.get("rounds") or "").split(",") if x.strip().isdigit()]
-    return json_response(
-        app.store.events(
-            match_pk=_int(query.get("match")), round_number=_int(query.get("round")), types=types or None, actor=query.get("actor") or None,
-            limit=_int(query.get("limit"), 200, lo=1, hi=50000), offset=_int(query.get("offset"), 0, lo=0),
-            map_name=query.get("map") or None, round_pks=round_pks or None,
-        )
+    result = app.store.events(
+        match_pk=_int(query.get("match")), round_number=_int(query.get("round")), types=types or None, actor=query.get("actor") or None,
+        limit=_int(query.get("limit"), 200, lo=1, hi=50000), offset=_int(query.get("offset"), 0, lo=0),
+        map_name=query.get("map") or None, round_pks=round_pks or None,
     )
+    rooms = app.rooms()
+    if rooms:
+        for e in result["items"]:
+            e["room"] = rooms.at(e.get("map_name"), e["x"], e["y"], e.get("z")) if e.get("x") is not None else None
+    return json_response(result)
+
+
+# --- rooms (user-drawn polygons) -------------------------------------------------------
+
+
+@route("GET", "/api/rooms")
+def api_rooms(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    index = app.rooms()
+    map_name = query.get("map")
+    rooms = index.rooms_for(map_name) if map_name else [r for rs in index._by_map.values() for r in rs]
+    return json_response({"items": rooms, "maps": sorted({r["map"] for rs in index._by_map.values() for r in rs})})
+
+
+@route("PUT", "/api/rooms")
+def api_rooms_put(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    """Replace the rooms of one map (``{map, rooms: [...]}``) or the whole list (``{rooms: [...]}``)."""
+    if not isinstance(body, dict) or not isinstance(body.get("rooms"), list):
+        raise ApiError(400, "body must be {map?, rooms: [{name, points, z_min?, z_max?}]}")
+    try:
+        incoming = clean_rooms([{**r, "map": body.get("map") or r.get("map")} for r in body["rooms"] if isinstance(r, dict)])
+    except ValueError as exc:
+        raise ApiError(400, str(exc)) from exc
+    current = app.rooms()
+    kept = [] if not body.get("map") else [r for rs in current._by_map.values() for r in rs if r["map"].lower() != str(body["map"]).lower()]
+    merged = kept + incoming
+    if len(merged) > 2000:
+        raise ApiError(400, "too many rooms")
+    app.store.set_setting("rooms", json.dumps(merged, ensure_ascii=False))
+    return api_rooms(app, params, {"map": body.get("map") or ""}, None)
 
 
 @route("GET", "/api/players")
@@ -591,7 +629,7 @@ def api_export_match(app: AppState, params: dict[str, str], query: dict[str, str
     if kind == "csv":
         return text_response(csv_text(match_player_rows(match), PLAYER_ROUND_COLUMNS), filename=f"{stem}_players.csv", content_type="text/csv; charset=utf-8")
     if kind == "protocol":
-        return text_response(match_protocol([p for p, _, _ in app.store.match_payloads(match["id"])]), filename=f"{stem}_protocol.txt")
+        return text_response(match_protocol([p for p, _, _ in app.store.match_payloads(match["id"])], app.rooms().resolver(match.get("map_name"))), filename=f"{stem}_protocol.txt")
     notes = app.store.list_notes(match_pk=match["id"])
     numbers = {r["id"]: r["round_number"] for r in match.get("round_list") or []}
     for n in notes:
@@ -609,9 +647,10 @@ def api_export_round(app: AppState, params: dict[str, str], query: dict[str, str
     if kind == "csv":
         events = app.store.events(match_pk=int(params["id"]), round_number=int(params["n"]), limit=50000)["items"]
         return text_response(csv_text(events, ["t", "seconds_remaining", "phase", "type", "actor", "target", "x", "y", "z", "value", "estimated", "detail"]), filename=f"{stem}_events.csv", content_type="text/csv; charset=utf-8")
+    room_of = app.rooms().resolver(meta.get("map_name"))
     if kind == "protocol":
-        return text_response("\n".join(render_round(payload)) + "\n", filename=f"{stem}_protocol.txt")
-    return text_response(round_report(payload, app.store.list_notes(round_pk=meta["id"])), filename=f"{stem}_report.txt")
+        return text_response("\n".join(render_round(payload, room_of)) + "\n", filename=f"{stem}_protocol.txt")
+    return text_response(round_report(payload, app.store.list_notes(round_pk=meta["id"]), room_of), filename=f"{stem}_report.txt")
 
 
 @route("GET", "/api/export/players.csv")

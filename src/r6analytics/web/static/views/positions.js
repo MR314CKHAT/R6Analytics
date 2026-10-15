@@ -7,6 +7,7 @@ import { Legend, LineChart } from "../components/charts.js";
 import { Badge, Card, Empty, ErrorBox, Loading, SideBadge, Table } from "../components/ui.js";
 import { MatchRoundPicker } from "../components/pickers.js";
 import { hpAt } from "./viewer.js";
+import { roomAt, roomDwell } from "../lib/rooms.js";
 
 const ZONE_NAMES = ZONES.map((z) => z[1]);
 
@@ -46,6 +47,9 @@ function RoundPositions({ matchId, round, dataVersion }) {
   const model = useMemo(() => (data.data ? roundModel(data.data) : null), [data.data]);
   const [t, setT] = useState(0);
   const tMax = model ? Math.max(1, Math.ceil(model.tMax)) : 180;
+  const mapName = data.data ? data.data.meta.map_name : null;
+  const roomsQ = useAsync(() => (mapName ? api.rooms(mapName) : Promise.resolve({ items: [] })), [mapName]);
+  const rooms = roomsQ.data ? roomsQ.data.items : [];
   const distSeries = useMemo(() => (model && model.site ? model.tracks.map((tr) => ({ label: tr.label, color: tr.color, points: tr.samples.filter((s) => s.t !== null && s.t !== undefined).map((s) => [s.t, model.distToSite(s)]) })).filter((s) => s.points.length > 1) : []), [model]);
   const spreadSeries = useMemo(() => {
     if (!model) return [];
@@ -72,7 +76,9 @@ function RoundPositions({ matchId, round, dataVersion }) {
       if (p.side === "Attack") { const s = samples.find((q) => q.t !== null && q.t >= 0 && model.distToSite(q) < 18); reach = s ? s.t : null; }
       else if (p.side === "Defense") { const s = samples.find((q) => q.t !== null && model.distToSite(q) > 18); leave = s ? s.t : null; }
     }
-    return { ...p, tracked: !!tr, samples: samples.length, distance: pathLength(samples), prep: dwellText(d.prep), action: dwellText(d.action), floors: floors.join(", ") || "–", reach, leave, deathT: model.deathT[p.username] ?? null };
+    const rd = rooms.length ? roomDwell(rooms, samples.filter((s) => s.t !== null && s.t >= 0)) : {};
+    const roomsText = Object.entries(rd).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)} s`).join(" · ");
+    return { ...p, tracked: !!tr, samples: samples.length, distance: pathLength(samples), prep: dwellText(d.prep), action: dwellText(d.action), floors: floors.join(", ") || "–", reach, leave, deathT: model.deathT[p.username] ?? null, roomsText };
   });
   const atT = model.players.map((p) => {
     const tr = model.trackOf[p.username];
@@ -105,6 +111,7 @@ function RoundPositions({ matchId, round, dataVersion }) {
         { key: "username", label: "Player", format: (v, p) => html`<span class="dot" style=${`background:${p.color}`}></span>${v}` },
         { key: "side", label: "Side", format: (v) => html`<${SideBadge} side=${v} />` }, { key: "operator", label: "Operator", format: (v) => v || "?" },
         { key: "dead", label: "State", format: (v, p) => (v ? html`<span style="color:var(--bad)">dead</span>` : p.hp.state === "dbno" ? html`<span style="color:var(--warn)">DBNO</span>` : `${p.hp.hp} HP`) },
+        ...(rooms.length ? [{ key: "pos", label: "Room", format: (v) => (v ? roomAt(rooms, v.x, v.y, v.z) || html`<span class="faint">–</span>` : html`<span class="faint">no path</span>`) }] : []),
         { key: "pos", label: "Zone", format: (v) => (v ? model.zoneOf(v) : html`<span class="faint">no path</span>`) },
         { key: "pos", label: "Site distance", num: true, format: (v) => (v && model.site ? `${fmt(model.distToSite(v), 0)} m` : "–") },
         { key: "pos", label: "Level", format: (v) => (v ? floorLabel(v.z, model.site ? model.site.z : null) : "–") },
@@ -125,7 +132,7 @@ function RoundPositions({ matchId, round, dataVersion }) {
         { key: "username", label: "Player", format: (v, p) => html`<span class="dot" style=${`background:${p.color}`}></span>${v}` },
         { key: "side", label: "Side", format: (v) => html`<${SideBadge} side=${v} />` }, { key: "operator", label: "Operator", format: (v) => v || "?" },
         { key: "distance", label: "Distance", num: true, format: (v, p) => (p.tracked ? `~${fmt(v, 0)} m` : html`<span class="faint">no path</span>`) },
-        { key: "prep", label: "Preparation" }, { key: "action", label: "Action" }, { key: "floors", label: "Levels" },
+        { key: "prep", label: "Preparation" }, { key: "action", label: "Action" }, ...(rooms.length ? [{ key: "roomsText", label: "Rooms (action)", format: (v) => v || "–" }] : []), { key: "floors", label: "Levels" },
         { key: "reach", label: "Site area reached / left", format: (v, p) => (p.side === "Attack" ? (v === null ? html`<span class="faint">not reached</span>` : `reached ~${clockLabel(v)}`) : p.side === "Defense" ? (p.leave === null ? html`<span class="faint">stayed within 18 m</span>` : `left ~${clockLabel(p.leave)}`) : "–") },
         { key: "deathT", label: "Death", format: (v) => (v === null || v === undefined ? html`<span style="color:var(--good)">survived</span>` : clockLabel(v)) },
       ]} />

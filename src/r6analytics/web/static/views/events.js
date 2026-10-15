@@ -74,7 +74,7 @@ export function Events({ dataVersion }) {
           { key: "actor", label: "Actor", format: (v) => v ? html`<a href=${href(`/players/${encodeURIComponent(v)}`)} onClick=${(e) => e.stopPropagation()}>${v}</a>` : "–" },
           { key: "target", label: "Target", format: (v) => v || "–" },
           { key: "detail", label: "Detail", format: (v, e) => detailText(e) },
-          { key: "x", label: "Position", format: (v, e) => v !== null && v !== undefined ? html`<span class="mono faint">${e.x.toFixed(0)} / ${e.y.toFixed(0)} / ${e.z.toFixed(0)}${e.estimated ? " ~" : ""}</span>` : html`<span class="faint">–</span>` },
+          { key: "x", label: "Position", format: (v, e) => v !== null && v !== undefined ? html`${e.room ? html`<b>${e.room}</b> ` : null}<span class="mono faint">${e.x.toFixed(0)} / ${e.y.toFixed(0)} / ${e.z.toFixed(0)}${e.estimated ? " ~" : ""}</span>` : html`<span class="faint">–</span>` },
         ]} />`}
     </${Card}>
     <div class="note-box" style="margin-top:12px">Times with ~ and positions come from the estimated movement clock. Damage sources are "probable" (nearest enemy shot) or "ambiguous". Clicking a row opens the viewer at that moment; the complete export of a round is under Round Review or Reports.</div>`;

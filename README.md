@@ -71,9 +71,11 @@ library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build 
   Players page, the dashboard and the players CSV.
 * **Tracked players:** Settings -> Tracked players lists your team; the Players page
   then hides randoms by default (toggle). Totals still use every round.
-* **Map images:** drop blueprint images into `config/map_images/` and calibrate them
-  under Settings -> Map images (world coordinates of the image edges); the canvas
-  views draw them behind the paths. The app ships no images (copyright).
+* **Map images and rooms:** drop blueprint images into `config/map_images/` and
+  calibrate them under Settings -> Map images (world coordinates of the image edges);
+  the canvas views draw them behind the paths. Under Settings -> Rooms you draw room
+  polygons per map once; room names then appear in the protocol, viewer, positioning
+  and event timeline. The app ships no images (copyright).
 * **Import:** Matches -> "Import replays" -> browse the allowed replay roots ->
   tick match folders -> start. Runs in the background (progress in the sidebar), ~5-15 s
   per round, unchanged files are skipped, errors are listed per file, cancel any time.

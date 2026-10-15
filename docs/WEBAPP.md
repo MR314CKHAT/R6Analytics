@@ -53,6 +53,7 @@ ESTIMATED movement clock are flagged (`estimated = 1` in `events`, `~` in the UI
 | GET | `/api/events?match=&round=&types=&actor=&map=&rounds=&limit=&offset=` | global, paginated |
 | GET | `/api/players[?q=&scope=all&tracked=1]` · `/api/players/{name}` | totals in the statistics scope (K/D/A, KOST, entry kills/deaths, traded deaths, plants, defuses, …) / every player-round |
 | GET/PUT | `/api/mapimages` · `GET /mapimg/{file}` | blueprint images in `config/map_images` with their calibration / the image file (read-only, no traversal) |
+| GET/PUT | `/api/rooms[?map=]` | user-drawn room polygons (`{map, name, points, z_min?, z_max?}`); PUT `{map, rooms}` replaces the rooms of one map |
 | GET | `/api/maps` · `/api/rounds?map=` | maps with counts / rounds of one map (with players and site centre) |
 | GET | `/api/positions?rounds=1,2&players=a\|b&match=&t_min=&t_max=&limit=` | `[round_pk, username, t, x, y, z]` samples + sides |
 | GET/POST | `/api/notes` · PATCH/DELETE `/api/notes/{id}` | notes, markers, segments (`t`, `t_end`, `category`, `username`) |
@@ -121,8 +122,12 @@ reinforcement counter only. See `docs/KNOWN_LIMITATIONS.md` and `FEATURE_STATUS.
   completed plants and defuses, traded deaths (teammate killed the killer within 5 s
   on the kill-feed clock) and KOST (kill, objective, survived or traded).
 * Map images live in `config/map_images/` (git-ignored except the README); their
-  calibration (world coordinates of the edges, optional level range) is stored in
-  the `settings` table under `map_images` and served to the canvas views.
+  calibration (world coordinates of the edges, optional absolute z range) is stored
+  in the `settings` table under `map_images` and served to the canvas views.
+* Rooms (`web/rooms.py`): polygons per map in the `settings` table (`rooms`), validated
+  by `clean_rooms`; `RoomIndex.at(map, x, y, z)` picks the containing polygon with the
+  tightest z range. The protocol (`render_round(payload, room_of)`), the reports, the
+  events API (`room` field) and the frontend (`lib/rooms.js`) use it.
 
 ## Damage attribution, measured
 

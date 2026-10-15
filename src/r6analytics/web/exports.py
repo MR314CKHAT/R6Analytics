@@ -70,8 +70,8 @@ def match_report(match: dict[str, Any], notes: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def round_report(payload: dict[str, Any], notes: list[dict[str, Any]]) -> str:
-    lines = render_round(payload)
+def round_report(payload: dict[str, Any], notes: list[dict[str, Any]], room_of: Any = None) -> str:
+    lines = render_round(payload, room_of)
     if notes:
         lines += ["", "  NOTIZEN"]
         for n in notes:
@@ -81,5 +81,5 @@ def round_report(payload: dict[str, Any], notes: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def match_protocol(payloads: list[dict[str, Any]]) -> str:
-    return render_match(payloads)
+def match_protocol(payloads: list[dict[str, Any]], room_of: Any = None) -> str:
+    return render_match(payloads, room_of)

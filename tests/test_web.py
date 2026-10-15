@@ -168,3 +168,20 @@ def test_api_tags_scope_tracked_players_and_map_images(app_server) -> None:
     assert status == 404
     status, body, _ = _get(f"{base}/mapimg/../README.md")
     assert status == 404
+
+
+def test_api_rooms_round_trip_and_room_names(app_server) -> None:
+    base, store, match_pk = app_server
+    status, data = _json(f"{base}/api/rooms?map=Bank")
+    assert status == 200 and data["items"] == []
+    big = [[-500, -500], [500, -500], [500, 500], [-500, 500]]
+    status, data = _json(f"{base}/api/rooms", "PUT", {"map": "Bank", "rooms": [{"name": "Everywhere", "points": big}, {"name": "bad", "points": [[0, 0]]}]})
+    assert status == 400  # one invalid room rejects the whole list
+    status, data = _json(f"{base}/api/rooms", "PUT", {"map": "Bank", "rooms": [{"name": "Everywhere", "points": big}]})
+    assert status == 200 and [r["name"] for r in data["items"]] == ["Everywhere"] and data["maps"] == ["Bank"]
+    status, events = _json(f"{base}/api/events?match={match_pk}&types=kill")
+    assert status == 200 and events["items"][0]["room"] == "Everywhere"
+    status, body, _ = _get(f"{base}/api/matches/{match_pk}/rounds/2/protocol")
+    assert status == 200 and b"Everywhere: " in body
+    status, data = _json(f"{base}/api/rooms", "PUT", {"map": "Bank", "rooms": []})
+    assert status == 200 and data["items"] == []
