@@ -1,6 +1,6 @@
 import { html } from "../vendor/preact-htm-standalone.module.js";
 import { api } from "../lib/api.js";
-import { EVENT_LABEL, TAG_LABEL, fmt, fmtDate, href, ratio, useAsync } from "../lib/util.js";
+import { EVENT_LABEL, TAG_LABEL, scopeLabel, fmt, fmtDate, href, ratio, useAsync } from "../lib/util.js";
 import { Bars } from "../components/charts.js";
 import { Badge, Card, Empty, ErrorBox, Loading, Stat, Table } from "../components/ui.js";
 
@@ -22,7 +22,7 @@ export function Dashboard({ dataVersion, importState, settings }) {
   const noAnalysis = (matches.data ? matches.data.items : []).filter((m) => !m.has_analysis).length;
   const eventItems = Object.entries(s.event_types || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => ({ label: EVENT_LABEL[k] || k, value: v, color: "var(--cyan)" }));
   const imp = importState && importState.status === "running" ? importState : null;
-  const scope = players.data && players.data.scope_tags && players.data.scope_tags.length ? players.data.scope_tags.map((t) => TAG_LABEL[t] || t).join(", ") : "all matches";
+  const scope = players.data ? scopeLabel(players.data.scope_tags, players.data.scope_matches) : "all matches";
   const trackedOnly = players.data && players.data.tracked_players && players.data.tracked_players.length;
   return html`
     <div class="page-head"><div><div class="crumbs">local database · ${s.database}</div><h1>Dashboard</h1></div>

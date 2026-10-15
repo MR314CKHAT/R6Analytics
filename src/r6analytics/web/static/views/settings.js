@@ -38,16 +38,38 @@ function TrackedPlayers({ settings, reload }) {
   </${Card}>`;
 }
 
-function StatsScope({ settings, reload }) {
+function StatsScope({ settings, reload, dataVersion }) {
   const [tags, setTags] = useState(settings.stats_tags || []);
+  const [picked, setPicked] = useState(settings.stats_matches || []);
   useEffect(() => setTags(settings.stats_tags || []), [settings.stats_tags]);
-  const save = async (next) => {
-    try { await api.saveSettings({ stats_tags: next.length ? next : null }); toast(next.length ? "Statistics scope saved" : "Statistics scope: every match", "ok"); reload(); } catch (err) { toast(err.message, "error"); }
+  useEffect(() => setPicked(settings.stats_matches || []), [settings.stats_matches]);
+  const matches = useAsync(() => api.matches(), [dataVersion]);
+  const save = async (body, message) => {
+    try { await api.saveSettings(body); toast(message, "ok"); reload(); } catch (err) { toast(err.message, "error"); }
   };
+  const saveTags = (next) => { setTags(next); save({ stats_tags: next.length ? next : null }, next.length ? "Statistics scope: tags saved" : "Statistics scope: every tag"); };
+  const savePicked = (next) => { setPicked(next); save({ stats_matches: next.length ? next : null }, next.length ? `Statistics scope: ${next.length} selected ${next.length === 1 ? "match" : "matches"}` : "Statistics scope: every match"); };
+  const items = (matches.data && matches.data.items) || [];
+  const visible = tags.length ? items.filter((m) => tags.includes(m.tag)) : items;
+  const hidden = picked.filter((id) => !visible.some((m) => m.id === id)).length;
+  const label = (m) => `${fmtDate(m.first_timestamp)} · ${m.map_name || "unknown map"} · ${(m.final_scores || []).join(":") || "–"} · ${m.rounds} R · ${TAG_LABEL[m.tag] || m.tag || "untagged"}`;
+  const scopeText = (tags.length ? tags.map((t) => TAG_LABEL[t] || t).join(", ") : "every tag") + (picked.length ? ` · ${picked.length} selected ${picked.length === 1 ? "match" : "matches"}` : " · every match");
   return html`<${Card} title="Statistics scope" hint="which matches count for the player statistics">
-    <div class="small muted" style="margin-bottom:8px">Tag every match in the Matches list (ranked, scrim, official, custom, casual, other; new imports get "ranked" or "other" from the playlist). Tick the tags that should count for the Players page, the dashboard and the players CSV. Nothing ticked = every match. Match pages, the viewer and the comparisons always show all data.</div>
-    <div class="row">${(settings.tags || Object.keys(TAG_LABEL)).map((t) => html`<label key=${t} class="chk"><input type="checkbox" checked=${tags.includes(t)} onChange=${(e) => { const next = e.target.checked ? [...tags, t] : tags.filter((x) => x !== t); setTags(next); save(next); }} /> ${TAG_LABEL[t] || t}</label>`)}</div>
-    <div class="faint small" style="margin-top:6px">current scope: ${tags.length ? tags.map((t) => TAG_LABEL[t] || t).join(", ") : "every match"}</div>
+    <div class="small muted" style="margin-bottom:8px">Two filters, and both apply. Tags: tag every match in the Matches list (ranked, scrim, official, custom, casual, other; new imports get "ranked" or "other" from the playlist) and tick the tags that count; nothing ticked = every tag. Matches: tick single matches below to limit the scope to exactly those; nothing ticked = every match with the ticked tags. The scope applies to the Players page, the dashboard and the players CSV. Match pages, the viewer and the comparisons always show all data.</div>
+    <div class="row">${(settings.tags || Object.keys(TAG_LABEL)).map((t) => html`<label key=${t} class="chk"><input type="checkbox" checked=${tags.includes(t)} onChange=${(e) => saveTags(e.target.checked ? [...tags, t] : tags.filter((x) => x !== t))} /> ${TAG_LABEL[t] || t}</label>`)}</div>
+    <div class="row small" style="margin-top:10px;align-items:center;gap:8px;flex-wrap:wrap">
+      <b>Matches</b>
+      <span class="faint">${picked.length ? `${picked.length} selected` : "none selected = every match"}</span>
+      <button class="btn" disabled=${!picked.length} onClick=${() => savePicked([])}>clear selection</button>
+      <button class="btn" disabled=${!visible.length} onClick=${() => savePicked(visible.map((m) => m.id))}>select all shown</button>
+    </div>
+    ${matches.error ? html`<div class="faint small">${matches.error.message}</div>` : null}
+    <div style="max-height:260px;overflow:auto;margin-top:6px;border:1px solid var(--line, #2a3140);border-radius:6px;padding:4px 8px">
+      ${visible.map((m) => html`<label key=${m.id} class="chk" style="display:flex;gap:6px;padding:2px 0"><input type="checkbox" checked=${picked.includes(m.id)} onChange=${(e) => savePicked(e.target.checked ? [...picked, m.id] : picked.filter((x) => x !== m.id))} /> <span>${label(m)}</span></label>`)}
+      ${!visible.length && !matches.loading ? html`<div class="faint small">no matches with the ticked tags</div>` : null}
+    </div>
+    ${hidden ? html`<div class="faint small" style="margin-top:4px">${hidden} selected ${hidden === 1 ? "match is" : "matches are"} outside the ticked tags and therefore not counted.</div>` : null}
+    <div class="faint small" style="margin-top:6px">current scope: ${scopeText}</div>
   </${Card}>`;
 }
 
@@ -117,7 +139,7 @@ export function Settings({ dataVersion, bump }) {
     <div class="page-head"><div><div class="crumbs">Output</div><h1>Settings</h1></div></div>
     <div class="grid cols-2">
       <${TrackedPlayers} settings=${s} reload=${reload} />
-      <${StatsScope} settings=${s} reload=${reload} />
+      <${StatsScope} settings=${s} reload=${reload} dataVersion=${dataVersion} />
     </div>
     <div style="margin-top:14px"><${MapImages} settings=${s} reload=${reload} /></div>
     <div style="margin-top:14px"><${RoomEditor} settings=${s} dataVersion=${dataVersion} /></div>

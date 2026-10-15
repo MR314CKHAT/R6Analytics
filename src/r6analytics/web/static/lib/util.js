@@ -43,6 +43,14 @@ export function ratio(a, b, digits = 2) {
   return fmt(a / b, digits);
 }
 
+/** Human label of the statistics scope: tags and/or selected matches. */
+export function scopeLabel(tags, matchIds) {
+  const tagText = tags && tags.length ? tags.map((t) => TAG_LABEL[t] || t).join(", ") : "";
+  const count = matchIds ? matchIds.length : 0;
+  if (count) return `${count} selected ${count === 1 ? "match" : "matches"}${tagText ? " · " + tagText : ""}`;
+  return tagText || "all matches";
+}
+
 export function fmtDate(iso) {
   if (!iso) return "–";
   const d = new Date(iso);

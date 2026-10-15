@@ -1,6 +1,6 @@
 import { html, render, useEffect, useState } from "./vendor/preact-htm-standalone.module.js";
 import { api } from "./lib/api.js";
-import { TAG_LABEL, useRoute } from "./lib/util.js";
+import { TAG_LABEL, scopeLabel, useRoute } from "./lib/util.js";
 import { Toasts, toast } from "./components/ui.js";
 import { Dashboard } from "./views/dashboard.js";
 import { Matches } from "./views/matches.js";
@@ -105,7 +105,7 @@ function App() {
     case "settings": view = html`<${Settings} ...${common} />`; break;
     default: view = html`<div class="empty"><h3>Page not found</h3><a href="#/">back to the dashboard</a></div>`;
   }
-  const scope = settings && settings.stats_tags && settings.stats_tags.length ? settings.stats_tags.map((t) => TAG_LABEL[t] || t).join(", ") : "all matches";
+  const scope = settings ? scopeLabel(settings.stats_tags, settings.stats_matches) : "all matches";
   return html`<div class="shell">
     <nav class="sidebar">
       <div class="brand"><div class="logo"></div><div><div class="name">R6 Analytics</div><div class="sub">local · ${status ? "v" + status.version : "…"}</div></div></div>

@@ -162,6 +162,24 @@ def test_api_tags_scope_tracked_players_and_map_images(app_server) -> None:
     assert data["items"][0]["entry_kills"] == 1 and data["items"][0]["kost"] == 1
     status, data = _json(f"{base}/api/settings", "PUT", {"stats_tags": ["bogus"]})
     assert status == 400
+    # explicit match selection: limits the scope further; both filters apply
+    status, data = _json(f"{base}/api/settings", "PUT", {"stats_tags": None, "stats_matches": [match_pk + 1000]})
+    assert status == 200 and data["stats_tags"] is None and data["stats_matches"] == [match_pk + 1000]
+    status, data = _json(f"{base}/api/players")
+    assert status == 200 and data["items"] == [] and data["scope_matches"] == [match_pk + 1000]
+    status, data = _json(f"{base}/api/settings", "PUT", {"stats_matches": [match_pk, match_pk]})
+    assert status == 200 and data["stats_matches"] == [match_pk]
+    status, data = _json(f"{base}/api/players")
+    assert status == 200 and "Alpha" in [p["username"] for p in data["items"]] and data["scope_matches"] == [match_pk]
+    status, data = _json(f"{base}/api/settings", "PUT", {"stats_tags": ["ranked"]})
+    status, data = _json(f"{base}/api/players")
+    assert status == 200 and data["items"] == []  # selected, but its tag (scrim) is not in the tag filter
+    status, data = _json(f"{base}/api/players?scope=all")
+    assert status == 200 and "Alpha" in [p["username"] for p in data["items"]]
+    status, data = _json(f"{base}/api/settings", "PUT", {"stats_matches": ["x"]})
+    assert status == 400
+    status, data = _json(f"{base}/api/settings", "PUT", {"stats_matches": None, "stats_tags": None})
+    assert status == 200 and data["stats_matches"] is None and data["stats_tags"] is None
     status, data = _json(f"{base}/api/mapimages")
     assert status == 200 and isinstance(data["items"], list)
     status, data = _json(f"{base}/api/mapimages", "PUT", {"file": "../README.md", "map": "Bank"})

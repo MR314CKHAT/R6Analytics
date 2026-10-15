@@ -68,7 +68,8 @@ library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build 
 * **Match tags and statistics scope:** every match carries a tag (ranked, scrim,
   official, custom, casual, other; set from the playlist at import, editable in the
   Matches list). Settings -> Statistics scope picks the tags that count for the
-  Players page, the dashboard and the players CSV.
+  Players page, the dashboard and the players CSV, and can narrow that further to
+  single ticked matches (a scrim block, one tournament, ...).
 * **Tracked players:** Settings -> Tracked players lists your team; the Players page
   then hides randoms by default (toggle). Totals still use every round.
 * **Map images and rooms:** drop blueprint images into `config/map_images/` and

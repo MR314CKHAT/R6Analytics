@@ -1,6 +1,6 @@
 import { html, useMemo, useState } from "../vendor/preact-htm-standalone.module.js";
 import { api } from "../lib/api.js";
-import { TAG_LABEL, clockLabel, download, fmt, fmtDateShort, href, navigate, pct, ratio, useAsync, usePersisted } from "../lib/util.js";
+import { TAG_LABEL, scopeLabel, clockLabel, download, fmt, fmtDateShort, href, navigate, pct, ratio, useAsync, usePersisted } from "../lib/util.js";
 import { Bars, Columns } from "../components/charts.js";
 import { Badge, Card, Empty, ErrorBox, KeyValue, Loading, SideBadge, Stat, Table, toast } from "../components/ui.js";
 
@@ -69,6 +69,7 @@ export function Players({ dataVersion, settings, bump }) {
   const players = useAsync(() => api.players(params), [q, scope, hasTracked && trackedOnly, dataVersion]);
   const rows = players.data ? players.data.items : [];
   const scopeTags = players.data && players.data.scope_tags;
+  const scopeMatches = players.data && players.data.scope_matches;
   const exportCsv = () => {
     const cols = ["username", "matches", "rounds", "wins", "rounds_with_result", "kills", "deaths", "assists", "headshots", "kost", "survived", "entry_kills", "entry_deaths", "traded", "plants", "defuses", "damage_dealt", "damage_dealt_ambiguous", "damage_taken", "shots", "wall_hits", "gadgets_placed", "drones_deployed", "tracked_rounds", "operators"];
     const esc = (v) => { const s = v === null || v === undefined ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -87,7 +88,7 @@ export function Players({ dataVersion, settings, bump }) {
         <input class="input" placeholder="Search players" value=${q} onInput=${(e) => setQ(e.target.value)} style="min-width:220px" />
         ${hasTracked ? html`<label class="chk"><input type="checkbox" checked=${trackedOnly} onChange=${(e) => setTrackedOnly(e.target.checked)} /> tracked players only (${settings.tracked_players.length})</label>` : html`<span class="faint small">no tracked players yet → add your team under Settings to hide randoms</span>`}
         <label class="chk"><input type="checkbox" checked=${scope === "all"} onChange=${(e) => setScope(e.target.checked ? "all" : "setting")} /> ignore the statistics scope (count every match)</label>
-        <span class="faint small">scope: ${scopeTags && scopeTags.length ? scopeTags.map((t) => TAG_LABEL[t] || t).join(", ") : "all matches"} · damage = probable attribution</span>
+        <span class="faint small">scope: ${scopeLabel(scopeTags, scopeMatches)} · damage = probable attribution</span>
       </div>
       ${players.error ? html`<${ErrorBox} error=${players.error} retry=${players.reload} />` : players.loading ? html`<${Loading} />` : !rows.length ? html`<${Empty} title="No players" text=${q ? "No name matches." : hasTracked && trackedOnly ? "None of the tracked players appears in the matches in scope." : "No rounds in the current scope."} />` : html`<${Table} rows=${rows} rowKey=${(p) => p.username} pageSize=${30} initialSort=${{ key: "rounds", dir: "desc" }} onRowClick=${(p) => navigate(`/players/${encodeURIComponent(p.username)}`)} columns=${[...COLUMNS, { key: "tracked", label: "", format: (v, p) => html`<button class="btn sm" onClick=${(e) => { e.stopPropagation(); track(p.username, !v); }} title=${v ? "stop tracking" : "track this player"}>${v ? "untrack" : "track"}</button>` }]} />`}
     </${Card}>
@@ -98,8 +99,12 @@ export function PlayerProfile({ name, dataVersion, settings, bump }) {
   const detail = useAsync(() => api.player(name), [name, dataVersion]);
   const [scope, setScope] = usePersisted("players.scope", "setting");
   const scopeTags = settings && settings.stats_tags && settings.stats_tags.length ? settings.stats_tags : null;
+  const scopeMatches = settings && settings.stats_matches && settings.stats_matches.length ? settings.stats_matches : null;
   const allRounds = detail.data ? detail.data.rounds : [];
-  const rounds = useMemo(() => (scope === "all" || !scopeTags ? allRounds : allRounds.filter((r) => scopeTags.includes(r.tag))), [allRounds, scope, scopeTags]);
+  const rounds = useMemo(
+    () => (scope === "all" || (!scopeTags && !scopeMatches) ? allRounds : allRounds.filter((r) => (!scopeTags || scopeTags.includes(r.tag)) && (!scopeMatches || scopeMatches.includes(r.match_pk)))),
+    [allRounds, scope, scopeTags, scopeMatches],
+  );
   const agg = useMemo(() => aggregate(rounds), [rounds]);
   if (detail.error) return html`<${ErrorBox} error=${detail.error} retry=${detail.reload} />`;
   if (detail.loading || !detail.data) return html`<${Loading} />`;
@@ -123,7 +128,7 @@ export function PlayerProfile({ name, dataVersion, settings, bump }) {
       </div></div>
     <div class="row" style="margin-bottom:12px">
       <label class="chk"><input type="checkbox" checked=${scope === "all"} onChange=${(e) => setScope(e.target.checked ? "all" : "setting")} /> ignore the statistics scope</label>
-      <span class="faint small">${rounds.length} of ${allRounds.length} rounds in scope (${scopeTags && scope !== "all" ? scopeTags.map((t) => TAG_LABEL[t] || t).join(", ") : "all matches"})</span>
+      <span class="faint small">${rounds.length} of ${allRounds.length} rounds in scope (${scope !== "all" ? scopeLabel(scopeTags, scopeMatches) : "all matches"})</span>
     </div>
     <div class="grid cols-6" style="margin-bottom:14px">
       <${Stat} label="Rounds" value=${agg.rounds} sub=${`${agg.matches} matches`} />

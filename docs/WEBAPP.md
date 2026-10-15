@@ -38,7 +38,7 @@ ESTIMATED movement clock are flagged (`estimated = 1` in `events`, `~` in the UI
 | Method | Route | Notes |
 |---|---|---|
 | GET | `/api/status` | counts, recent imports, event type counts, replay roots |
-| GET/PUT | `/api/settings` | roots, capabilities, tags, `stats_tags`, `tracked_players`, `map_images`; PUT `{extra_roots, stats_tags, tracked_players}` |
+| GET/PUT | `/api/settings` | roots, capabilities, tags, `stats_tags`, `stats_matches`, `tracked_players`, `map_images`; PUT `{extra_roots, stats_tags, stats_matches, tracked_players}` |
 | GET | `/api/browse?path=` | folders under an allowed root (no path -> the roots) |
 | POST | `/api/import` | `{folders: [...], force}` -> 202; 409 while one runs |
 | GET | `/api/import/status` · POST `/api/import/cancel` | progress of the background job |
@@ -118,7 +118,12 @@ reinforcer (the wall is unknown). See `docs/KNOWN_LIMITATIONS.md` and `FEATURE_S
 * Every match has a `tag` (`ranked`, `scrim`, `official`, `custom`, `casual`, `other`),
   set from the playlist at import (`default_tag`) and editable in the Matches list.
   The setting `stats_tags` (Settings → Statistics scope) lists the tags that count
-  for `/api/players`, the dashboard and the players CSV; empty = every match.
+  for `/api/players`, the dashboard and the players CSV; empty = every tag.
+  `stats_matches` (same card, a checkbox list of all matches) limits the scope to
+  exactly the selected match ids; empty = every match. Both filters apply: a
+  selected match whose tag is not ticked does not count (the card says so).
+  `/api/players` reports the active filters as `scope_tags` and `scope_matches`;
+  `scope=all` ignores both.
 * `tracked_players` (Settings → Tracked players) is the team roster; the Players
   page shows only these by default (`tracked=1`), everything else stays computed.
 * `player_totals` adds per round: entry kill / entry death (first kill of the round),

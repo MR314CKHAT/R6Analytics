@@ -255,6 +255,7 @@ def api_settings(app: AppState, params: dict[str, str], query: dict[str, str], b
             "port_note": "The server binds to 127.0.0.1; replays are read locally only.",
             "tags": list(TAGS),
             "stats_tags": app.store.stats_tags(),
+            "stats_matches": app.store.stats_matches(),
             "tracked_players": app.store.tracked_players(),
             "map_images": app.map_images(),
         }
@@ -281,6 +282,11 @@ def api_settings_put(app: AppState, params: dict[str, str], query: dict[str, str
         if tags is not None and (not isinstance(tags, list) or not all(isinstance(t, str) and t in TAGS for t in tags)):
             raise ApiError(400, f"stats_tags must be a list of {', '.join(TAGS)} or null")
         app.store.set_setting("stats_tags", json.dumps(tags) if tags else "")
+    if "stats_matches" in body:
+        ids = body["stats_matches"]
+        if ids is not None and (not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids)):
+            raise ApiError(400, "stats_matches must be a list of match ids or null")
+        app.store.set_setting("stats_matches", json.dumps(sorted(set(ids))) if ids else "")
     if "tracked_players" in body:
         names = body["tracked_players"]
         if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
@@ -593,15 +599,16 @@ def api_holes(app: AppState, params: dict[str, str], query: dict[str, str], body
 
 @route("GET", "/api/players")
 def api_players(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
-    """Totals per player. ``scope=all`` ignores the stats-tags setting, ``tracked=1``
-    limits the list to the tracked players (Settings)."""
+    """Totals per player. ``scope=all`` ignores the statistics scope (tags and selected
+    matches, Settings), ``tracked=1`` limits the list to the tracked players."""
     tags = None if query.get("scope") == "all" else app.store.stats_tags()
+    match_ids = None if query.get("scope") == "all" else app.store.stats_matches()
     tracked = app.store.tracked_players()
     names = tracked if query.get("tracked") == "1" and tracked else None
-    items = app.store.players(q=query.get("q") or None, tags=tags, usernames=names)
+    items = app.store.players(q=query.get("q") or None, tags=tags, match_ids=match_ids, usernames=names)
     for it in items:
         it["tracked"] = it["username"] in tracked
-    return json_response({"items": items, "scope_tags": tags, "tracked_players": tracked})
+    return json_response({"items": items, "scope_tags": tags, "scope_matches": match_ids, "tracked_players": tracked})
 
 
 @route("GET", r"/api/players/(?P<name>[^/]+)")
@@ -770,7 +777,8 @@ def api_export_round(app: AppState, params: dict[str, str], query: dict[str, str
 @route("GET", "/api/export/players.csv")
 def api_export_players(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
     tags = None if query.get("scope") == "all" else app.store.stats_tags()
-    return text_response(csv_text(app.store.players(tags=tags)), filename="players.csv", content_type="text/csv; charset=utf-8")
+    match_ids = None if query.get("scope") == "all" else app.store.stats_matches()
+    return text_response(csv_text(app.store.players(tags=tags, match_ids=match_ids)), filename="players.csv", content_type="text/csv; charset=utf-8")
 
 
 # --- server -----------------------------------------------------------------------------

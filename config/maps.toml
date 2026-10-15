@@ -206,3 +206,16 @@ sites = [
   "B Lab Support, B Lab",
 ]
 spawns = ["Shooting Range", "Gate", "Lift", "Dock"]
+
+[[map]]
+id = "oregon"
+payload_name = "Oregon"
+world_ids = [434715462383]
+name_source = "spawn_labels (Y11S3, Match-2026-10-15_22-18-43: sites Kids' Dorms / Laundry / Kitchen, spawns Construction Site, Junkyard, Street)"
+rounds_seen = 5
+sites = [
+  "2F Kids' Dorms, 2F Dorms Main Hall",
+  "1F Kitchen, 1F Dining Hall",
+  "B Laundry Room, B Supply Room",
+]
+spawns = ["Construction Site", "Junkyard", "Street"]

@@ -298,6 +298,17 @@ class Store:
             return None
         return tags or None
 
+    def stats_matches(self) -> list[int] | None:
+        """Match ids the aggregate statistics are limited to (None = no limit)."""
+        raw = self.get_setting("stats_matches")
+        if not raw:
+            return None
+        try:
+            ids = [int(i) for i in json.loads(raw)]
+        except (ValueError, TypeError):
+            return None
+        return ids or None
+
     def tracked_players(self) -> list[str]:
         raw = self.get_setting("tracked_players", "[]") or "[]"
         try:
@@ -305,10 +316,16 @@ class Store:
         except (ValueError, TypeError):
             return []
 
-    def _scope_clause(self, tags: list[str] | None, alias: str = "m") -> tuple[str, list[Any]]:
-        if not tags:
-            return "", []
-        return f" AND {alias}.tag IN (" + ",".join("?" * len(tags)) + ")", list(tags)
+    def _scope_clause(self, tags: list[str] | None, match_ids: list[int] | None = None, alias: str = "m") -> tuple[str, list[Any]]:
+        """Both filters apply: the match's tag must be in *tags* (if any) AND its id in *match_ids* (if any)."""
+        clause, args = "", []
+        if tags:
+            clause += f" AND {alias}.tag IN (" + ",".join("?" * len(tags)) + ")"
+            args.extend(tags)
+        if match_ids:
+            clause += f" AND {alias}.id IN (" + ",".join("?" * len(match_ids)) + ")"
+            args.extend(int(i) for i in match_ids)
+        return clause, args
 
     def replace_round(
         self,
@@ -555,9 +572,11 @@ class Store:
                 rows = conn.execute("SELECT type, COUNT(*) FROM events WHERE match_pk = ? GROUP BY type", (match_pk,)).fetchall()
         return {r[0]: r[1] for r in rows}
 
-    def players(self, *, q: str | None = None, tags: list[str] | None = None, usernames: list[str] | None = None) -> list[dict[str, Any]]:
+    def players(
+        self, *, q: str | None = None, tags: list[str] | None = None, match_ids: list[int] | None = None, usernames: list[str] | None = None
+    ) -> list[dict[str, Any]]:
         """Totals per username over the matches in scope (see ``player_totals``)."""
-        clause, args = self._scope_clause(tags)
+        clause, args = self._scope_clause(tags, match_ids)
         sql = (
             "SELECT pr.*, r.winner_side, r.planted, r.disabled FROM player_rounds pr JOIN matches m ON m.id = pr.match_pk "
             "JOIN rounds r ON r.id = pr.round_pk WHERE pr.username IS NOT NULL" + clause
