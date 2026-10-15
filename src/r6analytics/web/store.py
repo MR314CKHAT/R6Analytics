@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS matches (
     rounds INTEGER NOT NULL DEFAULT 0,
     team_names_json TEXT, final_scores_json TEXT,
     imported_at TEXT NOT NULL, decoder TEXT,
-    analysis_json BLOB, analysis_error TEXT, analysis_at TEXT
+    analysis_json BLOB, analysis_error TEXT, analysis_at TEXT,
+    tag TEXT
 );
 CREATE TABLE IF NOT EXISTS rounds (
     id INTEGER PRIMARY KEY,
@@ -112,6 +113,105 @@ def unpack(blob: bytes | None) -> Any:
     return json.loads(gzip.decompress(blob).decode("utf-8"))
 
 
+TAGS = ("ranked", "scrim", "official", "custom", "casual", "other")
+
+
+def default_tag(match_type: str | None) -> str:
+    """Tag a match gets at import from its playlist (the user can change it)."""
+    name = (match_type or "").lower()
+    if "ranked" in name:
+        return "ranked"
+    if "custom" in name:
+        return "custom"
+    if name in ("standard", "quickmatch", "quick match", "casual", "unranked"):
+        return "casual"
+    return "other"
+
+
+TRADE_WINDOW = 5.0  # seconds, the owner's rule (docs/DATA_MODEL.md)
+
+
+def player_totals(rows: list[dict[str, Any]], kills: dict[int, list[dict[str, Any]]], objective: dict[int, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Aggregate player-round rows into per-player totals.
+
+    Besides the plain sums, every round contributes: entry kill / entry death
+    (the round's first kill), plants and defuses (completed), traded deaths (a
+    teammate killed the killer within TRADE_WINDOW seconds, kill-feed clock) and
+    KOST (round with a kill, an objective, survival or a traded death).
+    """
+    by_round: dict[int, list[dict[str, Any]]] = {}
+    for r in rows:
+        by_round.setdefault(r["round_pk"], []).append(r)
+    totals: dict[str, dict[str, Any]] = {}
+    sums = ("kills", "deaths", "headshots", "assists", "score", "damage_dealt", "damage_dealt_ambiguous", "damage_taken", "shots", "wall_hits", "gadgets_placed", "drones_deployed", "survived", "has_track", "distance", "downs", "revives")
+
+    def bucket(name: str, profile_id: str | None) -> dict[str, Any]:
+        t = totals.get(name)
+        if t is None:
+            t = {"username": name, "profile_id": profile_id, "rounds": 0, "matches": set(), "wins": 0, "rounds_with_result": 0, "entry_kills": 0, "entry_deaths": 0, "plants": 0, "defuses": 0, "traded": 0, "kost": 0, "operators": {}, "sides": {}}
+            t.update({k: 0 for k in sums})
+            totals[name] = t
+        if profile_id and not t["profile_id"]:
+            t["profile_id"] = profile_id
+        return t
+
+    for round_pk, members in by_round.items():
+        feed = kills.get(round_pk, [])
+        first = feed[0] if feed else None
+        team_of = {m["username"]: m["team_index"] for m in members}
+        killer_of: dict[str, tuple[str | None, float | None]] = {}
+        for k in feed:
+            if k["target"]:
+                killer_of.setdefault(k["target"], (k["actor"], k["t"]))
+        traded: set[str] = set()
+        for victim, (killer, t_death) in killer_of.items():
+            if killer is None or t_death is None:
+                continue
+            for k in feed:
+                if k["target"] == killer and k["t"] is not None and 0 <= k["t"] - t_death <= TRADE_WINDOW and team_of.get(k["actor"]) == team_of.get(victim) and k["actor"] != victim:
+                    traded.add(victim)
+                    break
+        obj = objective.get(round_pk, [])
+        for m in members:
+            name = m["username"]
+            t = bucket(name, m.get("profile_id"))
+            t["rounds"] += 1
+            t["matches"].add(m["match_pk"])
+            for k in sums:
+                t[k] += m.get(k) or 0
+            if m.get("winner_side"):
+                t["rounds_with_result"] += 1
+                if m["winner_side"] == m.get("side"):
+                    t["wins"] += 1
+            if first is not None:
+                if first["actor"] == name:
+                    t["entry_kills"] += 1
+                if first["target"] == name:
+                    t["entry_deaths"] += 1
+            plants = sum(1 for o in obj if o["actor"] == name and o["type"] == "plant_complete")
+            defuses = sum(1 for o in obj if o["actor"] == name and o["type"] == "disable_complete")
+            t["plants"] += plants
+            t["defuses"] += defuses
+            was_traded = name in traded
+            if was_traded:
+                t["traded"] += 1
+            if (m.get("kills") or 0) > 0 or plants or defuses or (m.get("survived") or 0) or was_traded:
+                t["kost"] += 1
+            if m.get("operator"):
+                t["operators"][m["operator"]] = t["operators"].get(m["operator"], 0) + 1
+            if m.get("side"):
+                t["sides"][m["side"]] = t["sides"].get(m["side"], 0) + 1
+    out = []
+    for t in totals.values():
+        t["matches"] = len(t["matches"])
+        t["tracked_rounds"] = t.pop("has_track")
+        t["operators"] = ",".join(k for k, _ in sorted(t["operators"].items(), key=lambda kv: -kv[1]))
+        t["sides"] = ",".join(sorted(t["sides"]))
+        out.append(t)
+    out.sort(key=lambda t: (-t["rounds"], -t["kills"]))
+    return out
+
+
 class Store:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
@@ -122,8 +222,20 @@ class Store:
             row = conn.execute("SELECT version FROM schema_version").fetchone()
             if row is None:
                 conn.execute("INSERT INTO schema_version(version) VALUES (?)", (SCHEMA_VERSION,))
-            elif row[0] != SCHEMA_VERSION:
-                raise RuntimeError(f"database schema {row[0]} != {SCHEMA_VERSION}: {self.path}")
+            elif row[0] < SCHEMA_VERSION:
+                self._migrate(conn, int(row[0]))
+            elif row[0] > SCHEMA_VERSION:
+                raise RuntimeError(f"database schema {row[0]} is newer than this build ({SCHEMA_VERSION}): {self.path}")
+
+    def _migrate(self, conn: sqlite3.Connection, version: int) -> None:
+        """Forward-only migrations; each step is idempotent on a half-applied schema."""
+        if version < 2:
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(matches)").fetchall()}
+            if "tag" not in cols:
+                conn.execute("ALTER TABLE matches ADD COLUMN tag TEXT")
+            for row in conn.execute("SELECT id, match_type FROM matches WHERE tag IS NULL").fetchall():
+                conn.execute("UPDATE matches SET tag = ? WHERE id = ?", (default_tag(row[1]), row[0]))
+        conn.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION,))
 
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=60, check_same_thread=False)
@@ -159,12 +271,40 @@ class Store:
             )
             return int(row["id"])
         cur = conn.execute(
-            "INSERT INTO matches(match_id, folder, map_name, map_id, match_type, game_version, code_version, imported_at, decoder, team_names_json) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO matches(match_id, folder, map_name, map_id, match_type, game_version, code_version, imported_at, decoder, team_names_json, tag) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (match_id, folder, summary.get("map_name"), summary.get("map_id"), summary.get("match_type"), summary.get("game_version"),
-             summary.get("code_version"), now_iso(), decoder, json.dumps(summary.get("team_names"))),
+             summary.get("code_version"), now_iso(), decoder, json.dumps(summary.get("team_names")), default_tag(summary.get("match_type"))),
         )
         return int(cur.lastrowid)
+
+    def set_tag(self, match_pk: int, tag: str) -> bool:
+        with self._write_lock, self.connect() as conn:
+            return conn.execute("UPDATE matches SET tag = ? WHERE id = ?", (tag, match_pk)).rowcount > 0
+
+    # --- scope: which matches count for the aggregate statistics -----------------
+    def stats_tags(self) -> list[str] | None:
+        """Tags included in the aggregate statistics (None = every match)."""
+        raw = self.get_setting("stats_tags")
+        if not raw:
+            return None
+        try:
+            tags = [str(t) for t in json.loads(raw)]
+        except (ValueError, TypeError):
+            return None
+        return tags or None
+
+    def tracked_players(self) -> list[str]:
+        raw = self.get_setting("tracked_players", "[]") or "[]"
+        try:
+            return [str(u) for u in json.loads(raw)]
+        except (ValueError, TypeError):
+            return []
+
+    def _scope_clause(self, tags: list[str] | None, alias: str = "m") -> tuple[str, list[Any]]:
+        if not tags:
+            return "", []
+        return f" AND {alias}.tag IN (" + ",".join("?" * len(tags)) + ")", list(tags)
 
     def replace_round(
         self,
@@ -265,8 +405,8 @@ class Store:
             "recent_imports": [dict(r) for r in last], "database": str(self.path), "schema_version": SCHEMA_VERSION,
         }
 
-    def list_matches(self, *, map_name: str | None = None, player: str | None = None, q: str | None = None, match_type: str | None = None) -> list[dict[str, Any]]:
-        sql = "SELECT m.id, m.match_id, m.folder, m.map_name, m.match_type, m.game_version, m.rounds, m.first_timestamp, m.last_timestamp, m.team_names_json, m.final_scores_json, m.imported_at, m.analysis_error, (m.analysis_json IS NOT NULL) AS has_analysis FROM matches m"
+    def list_matches(self, *, map_name: str | None = None, player: str | None = None, q: str | None = None, match_type: str | None = None, tag: str | None = None) -> list[dict[str, Any]]:
+        sql = "SELECT m.id, m.match_id, m.folder, m.map_name, m.match_type, m.game_version, m.rounds, m.first_timestamp, m.last_timestamp, m.team_names_json, m.final_scores_json, m.imported_at, m.analysis_error, m.tag, (m.analysis_json IS NOT NULL) AS has_analysis FROM matches m"
         where: list[str] = []
         args: list[Any] = []
         if map_name:
@@ -275,6 +415,9 @@ class Store:
         if match_type:
             where.append("m.match_type = ?")
             args.append(match_type)
+        if tag:
+            where.append("m.tag = ?")
+            args.append(tag)
         if player:
             where.append("m.id IN (SELECT match_pk FROM player_rounds WHERE username LIKE ?)")
             args.append(f"%{player}%")
@@ -298,7 +441,7 @@ class Store:
 
     def get_match(self, match_pk: int) -> dict[str, Any] | None:
         with self.connect() as conn:
-            m = conn.execute("SELECT id, match_id, folder, map_name, map_id, match_type, game_version, code_version, rounds, first_timestamp, last_timestamp, team_names_json, final_scores_json, imported_at, decoder, analysis_error, analysis_at, (analysis_json IS NOT NULL) AS has_analysis FROM matches WHERE id = ?", (match_pk,)).fetchone()
+            m = conn.execute("SELECT id, match_id, folder, map_name, map_id, match_type, game_version, code_version, rounds, first_timestamp, last_timestamp, team_names_json, final_scores_json, imported_at, decoder, analysis_error, analysis_at, tag, (analysis_json IS NOT NULL) AS has_analysis FROM matches WHERE id = ?", (match_pk,)).fetchone()
             if m is None:
                 return None
             out = dict(m)
@@ -398,25 +541,46 @@ class Store:
                 rows = conn.execute("SELECT type, COUNT(*) FROM events WHERE match_pk = ? GROUP BY type", (match_pk,)).fetchall()
         return {r[0]: r[1] for r in rows}
 
-    def players(self, *, q: str | None = None) -> list[dict[str, Any]]:
+    def players(self, *, q: str | None = None, tags: list[str] | None = None, usernames: list[str] | None = None) -> list[dict[str, Any]]:
+        """Totals per username over the matches in scope (see ``player_totals``)."""
+        clause, args = self._scope_clause(tags)
         sql = (
-            "SELECT username, MAX(profile_id) AS profile_id, COUNT(*) AS rounds, COUNT(DISTINCT match_pk) AS matches, SUM(kills) AS kills, SUM(deaths) AS deaths, "
-            "SUM(headshots) AS headshots, SUM(damage_dealt) AS damage_dealt, SUM(damage_dealt_ambiguous) AS damage_dealt_ambiguous, SUM(damage_taken) AS damage_taken, SUM(shots) AS shots, SUM(wall_hits) AS wall_hits, "
-            "SUM(survived) AS survived, SUM(has_track) AS tracked_rounds, SUM(distance) AS distance, SUM(assists) AS assists, GROUP_CONCAT(DISTINCT operator) AS operators "
-            "FROM player_rounds WHERE username IS NOT NULL"
+            "SELECT pr.*, r.winner_side, r.planted, r.disabled FROM player_rounds pr JOIN matches m ON m.id = pr.match_pk "
+            "JOIN rounds r ON r.id = pr.round_pk WHERE pr.username IS NOT NULL" + clause
         )
-        args: list[Any] = []
         if q:
-            sql += " AND username LIKE ?"
+            sql += " AND pr.username LIKE ?"
             args.append(f"%{q}%")
-        sql += " GROUP BY username ORDER BY rounds DESC, kills DESC"
+        if usernames:
+            sql += " AND pr.username IN (" + ",".join("?" * len(usernames)) + ")"
+            args.extend(usernames)
         with self.connect() as conn:
-            return [dict(r) for r in conn.execute(sql, args).fetchall()]
+            rows = [dict(r) for r in conn.execute(sql, args).fetchall()]
+            round_pks = sorted({r["round_pk"] for r in rows})
+            kills = self._kill_rows(conn, round_pks)
+            objective = self._objective_rows(conn, round_pks)
+        return player_totals(rows, kills, objective)
+
+    def _kill_rows(self, conn: sqlite3.Connection, round_pks: list[int]) -> dict[int, list[dict[str, Any]]]:
+        out: dict[int, list[dict[str, Any]]] = {}
+        for chunk in (round_pks[i:i + 500] for i in range(0, len(round_pks), 500)):
+            q = "SELECT round_pk, t, actor, target FROM events WHERE type = 'kill' AND round_pk IN (" + ",".join("?" * len(chunk)) + ") ORDER BY round_pk, CASE WHEN t IS NULL THEN 1 ELSE 0 END, t, id"
+            for r in conn.execute(q, chunk).fetchall():
+                out.setdefault(r["round_pk"], []).append(dict(r))
+        return out
+
+    def _objective_rows(self, conn: sqlite3.Connection, round_pks: list[int]) -> dict[int, list[dict[str, Any]]]:
+        out: dict[int, list[dict[str, Any]]] = {}
+        for chunk in (round_pks[i:i + 500] for i in range(0, len(round_pks), 500)):
+            q = "SELECT round_pk, type, actor FROM events WHERE type IN ('plant_complete', 'disable_complete') AND round_pk IN (" + ",".join("?" * len(chunk)) + ")"
+            for r in conn.execute(q, chunk).fetchall():
+                out.setdefault(r["round_pk"], []).append(dict(r))
+        return out
 
     def player_detail(self, username: str) -> dict[str, Any] | None:
         with self.connect() as conn:
             rows = conn.execute(
-                "SELECT pr.*, r.map_name, r.site, r.winner_side, r.win_condition, r.timestamp, m.match_id, m.folder FROM player_rounds pr JOIN rounds r ON r.id = pr.round_pk JOIN matches m ON m.id = pr.match_pk WHERE pr.username = ? ORDER BY r.timestamp, pr.round_number",
+                "SELECT pr.*, r.map_name, r.site, r.winner_side, r.win_condition, r.timestamp, m.match_id, m.folder, m.tag FROM player_rounds pr JOIN rounds r ON r.id = pr.round_pk JOIN matches m ON m.id = pr.match_pk WHERE pr.username = ? ORDER BY r.timestamp, pr.round_number",
                 (username,),
             ).fetchall()
         if not rows:

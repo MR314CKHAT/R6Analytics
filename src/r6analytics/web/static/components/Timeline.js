@@ -39,19 +39,19 @@ export function Timeline({ t, min = -45, max = 180, onChange, markers = [], esti
   const span = Math.max(1, max - min);
   const pos = (v) => `${((v - min) / span) * 100}%`;
   const phases = [
-    { a: min, b: Math.min(max, 0), color: "#2a3140", label: "Vorbereitung" },
-    { a: 0, b: Math.min(max, ACTION_CLOCK), color: "#5a3a2b", label: "Aktion" },
-    ...(max > ACTION_CLOCK ? [{ a: ACTION_CLOCK, b: max, color: "#24435a", label: "Post-Plant" }] : []),
+    { a: min, b: Math.min(max, 0), color: "#2a3140", label: "Preparation" },
+    { a: 0, b: Math.min(max, ACTION_CLOCK), color: "#5a3a2b", label: "Action" },
+    ...(max > ACTION_CLOCK ? [{ a: ACTION_CLOCK, b: max, color: "#24435a", label: "Post-plant" }] : []),
   ].filter((p) => p.b > p.a);
   const types = [...new Set(markers.map((m) => m.type))];
   return html`<div class="timeline">
     <div class="controls">
-      <button class="btn" onClick=${() => onChange(min)} title="Anfang (Home)">⏮</button>
+      <button class="btn" onClick=${() => onChange(min)} title="Start (Home)">⏮</button>
       <button class="btn" onClick=${() => onChange(Math.max(min, t - 5))} title="−5 s (Shift+←)">−5 s</button>
-      <button class="btn primary" style="min-width:48px" onClick=${() => setPlaying(!playing)} title="Leertaste">${playing ? "❚❚" : "▶"}</button>
+      <button class="btn primary" style="min-width:48px" onClick=${() => setPlaying(!playing)} title="Space">${playing ? "❚❚" : "▶"}</button>
       <button class="btn" onClick=${() => onChange(Math.min(max, t + 5))} title="+5 s (Shift+→)">+5 s</button>
-      <button class="btn" onClick=${() => onChange(max)} title="Ende (End)">⏭</button>
-      <select class="input" value=${speed} onChange=${(e) => setSpeed(+e.target.value)} title="Geschwindigkeit">${SPEEDS.map((s) => html`<option value=${s}>${s}×</option>`)}</select>
+      <button class="btn" onClick=${() => onChange(max)} title="End (End)">⏭</button>
+      <select class="input" value=${speed} onChange=${(e) => setSpeed(+e.target.value)} title="Playback speed">${SPEEDS.map((s) => html`<option value=${s}>${s}×</option>`)}</select>
       <span class="clock">${estimated ? "~" : ""}${clockLabel(t)} <span class="faint">(t ${elapsedLabel(t)})</span></span>
       ${extraControls}
     </div>
@@ -63,7 +63,7 @@ export function Timeline({ t, min = -45, max = 180, onChange, markers = [], esti
     <div class="legend">
       ${phases.map((p) => html`<span key=${p.label}><span class="dot" style=${`background:${p.color}`}></span>${p.label}</span>`)}
       ${types.map((ty) => html`<span key=${ty}><span class="dot" style=${`background:${EVENT_COLOR[ty] || "#fff"}`}></span>${EVENT_LABEL[ty] || ty}</span>`)}
-      <span>Tasten: <kbd>Leertaste</kbd> Play, <kbd>←</kbd><kbd>→</kbd> 1 s, <kbd>Shift</kbd> 5 s</span>
+      <span>Keys: <kbd>Space</kbd> play, <kbd>←</kbd><kbd>→</kbd> 1 s, <kbd>Shift</kbd> 5 s</span>
     </div>
   </div>`;
 }

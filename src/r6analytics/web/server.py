@@ -30,11 +30,14 @@ from ..config.models import Config
 from ..ingest.capabilities import resolve_capabilities
 from .exports import PLAYER_ROUND_COLUMNS, csv_text, match_player_rows, match_protocol, match_report, round_report
 from .importer import ImportJob, analysis_document, match_folders
-from .store import Store
+from .store import TAGS, Store
 from ..io.protocol_report import render_round
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_BODY = 1_000_000
+#: Map images (blueprints) the user drops in; served read-only under /mapimg/<file>.
+MAP_IMAGE_DIR = Path(__file__).resolve().parents[3] / "config" / "map_images"
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".svg")
 
 
 @dataclass
@@ -114,6 +117,24 @@ class AppState:
                 continue
             if resolved not in out:
                 out.append(resolved)
+        return out
+
+    def map_images(self) -> list[dict[str, Any]]:
+        """Images in config/map_images with their saved calibration (settings)."""
+        raw = self.store.get_setting("map_images", "[]") or "[]"
+        try:
+            saved = {str(i.get("file")): i for i in json.loads(raw) if isinstance(i, dict)}
+        except (ValueError, TypeError):
+            saved = {}
+        out: list[dict[str, Any]] = []
+        if MAP_IMAGE_DIR.is_dir():
+            for f in sorted(MAP_IMAGE_DIR.iterdir()):
+                if f.suffix.lower() in IMAGE_SUFFIXES and f.is_file():
+                    entry = {"file": f.name, "map": "", "floor": "", "url": f"/mapimg/{f.name}"}
+                    entry.update(saved.get(f.name, {}))
+                    entry["url"] = f"/mapimg/{f.name}"
+                    entry["calibrated"] = all(k in entry for k in ("x_left", "x_right", "y_top", "y_bottom"))
+                    out.append(entry)
         return out
 
     def check_path(self, raw: str) -> Path:
@@ -200,6 +221,10 @@ def api_settings(app: AppState, params: dict[str, str], query: dict[str, str], b
             "capabilities": caps["capabilities"],
             "build_note": caps.get("build_note"),
             "port_note": "The server binds to 127.0.0.1; replays are read locally only.",
+            "tags": list(TAGS),
+            "stats_tags": app.store.stats_tags(),
+            "tracked_players": app.store.tracked_players(),
+            "map_images": app.map_images(),
         }
     )
 
@@ -219,6 +244,16 @@ def api_settings_put(app: AppState, params: dict[str, str], query: dict[str, str
                 raise ApiError(400, f"not a folder: {raw}")
             cleaned.append(str(path.resolve()))
         app.store.set_setting("extra_roots", json.dumps(cleaned))
+    if "stats_tags" in body:
+        tags = body["stats_tags"]
+        if tags is not None and (not isinstance(tags, list) or not all(isinstance(t, str) and t in TAGS for t in tags)):
+            raise ApiError(400, f"stats_tags must be a list of {', '.join(TAGS)} or null")
+        app.store.set_setting("stats_tags", json.dumps(tags) if tags else "")
+    if "tracked_players" in body:
+        names = body["tracked_players"]
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise ApiError(400, "tracked_players must be a list of usernames")
+        app.store.set_setting("tracked_players", json.dumps([n.strip()[:80] for n in names if n.strip()]))
     return api_settings(app, params, query, None)
 
 
@@ -291,7 +326,7 @@ def api_import_cancel(app: AppState, params: dict[str, str], query: dict[str, st
 
 @route("GET", "/api/matches")
 def api_matches(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
-    return json_response({"items": app.store.list_matches(map_name=query.get("map") or None, player=query.get("player") or None, q=query.get("q") or None, match_type=query.get("type") or None)})
+    return json_response({"items": app.store.list_matches(map_name=query.get("map") or None, player=query.get("player") or None, q=query.get("q") or None, match_type=query.get("type") or None, tag=query.get("tag") or None)})
 
 
 def _match(app: AppState, params: dict[str, str]) -> dict[str, Any]:
@@ -307,6 +342,15 @@ def api_match(app: AppState, params: dict[str, str], query: dict[str, str], body
     match["notes"] = app.store.list_notes(match_pk=match["id"])
     match["event_types"] = app.store.event_type_counts(match["id"])
     return json_response(match)
+
+
+@route("PATCH", r"/api/matches/(?P<id>\d+)")
+def api_match_patch(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    match = _match(app, params)
+    if not isinstance(body, dict) or not isinstance(body.get("tag"), str) or body["tag"] not in TAGS:
+        raise ApiError(400, f"body must be {{tag: one of {', '.join(TAGS)}}}")
+    app.store.set_tag(match["id"], body["tag"])
+    return json_response({"id": match["id"], "tag": body["tag"]})
 
 
 @route("DELETE", r"/api/matches/(?P<id>\d+)")
@@ -397,7 +441,15 @@ def api_events(app: AppState, params: dict[str, str], query: dict[str, str], bod
 
 @route("GET", "/api/players")
 def api_players(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
-    return json_response({"items": app.store.players(q=query.get("q") or None)})
+    """Totals per player. ``scope=all`` ignores the stats-tags setting, ``tracked=1``
+    limits the list to the tracked players (Settings)."""
+    tags = None if query.get("scope") == "all" else app.store.stats_tags()
+    tracked = app.store.tracked_players()
+    names = tracked if query.get("tracked") == "1" and tracked else None
+    items = app.store.players(q=query.get("q") or None, tags=tags, usernames=names)
+    for it in items:
+        it["tracked"] = it["username"] in tracked
+    return json_response({"items": items, "scope_tags": tags, "tracked_players": tracked})
 
 
 @route("GET", r"/api/players/(?P<name>[^/]+)")
@@ -408,6 +460,36 @@ def api_player(app: AppState, params: dict[str, str], query: dict[str, str], bod
     if detail is None:
         raise ApiError(404, "player not found")
     return json_response(detail)
+
+
+@route("GET", "/api/mapimages")
+def api_mapimages(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    return json_response({"items": app.map_images(), "folder": str(MAP_IMAGE_DIR)})
+
+
+@route("PUT", "/api/mapimages")
+def api_mapimages_put(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    """Save the calibration of one image (world coordinates of its edges)."""
+    if not isinstance(body, dict) or not isinstance(body.get("file"), str):
+        raise ApiError(400, "body must be {file, map, floor, x_left, x_right, y_top, y_bottom, z_min, z_max}")
+    name = Path(body["file"]).name
+    if Path(name).suffix.lower() not in IMAGE_SUFFIXES or not (MAP_IMAGE_DIR / name).is_file():
+        raise ApiError(404, f"no such image in {MAP_IMAGE_DIR}: {name}")
+    entry: dict[str, Any] = {"file": name, "map": str(body.get("map") or ""), "floor": str(body.get("floor") or "")}
+    for key in ("x_left", "x_right", "y_top", "y_bottom", "z_min", "z_max"):
+        value = body.get(key)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, (int, float)):
+            raise ApiError(400, f"{key} must be a number")
+        entry[key] = float(value)
+    images = [i for i in app.map_images() if i["file"] != name]
+    if body.get("delete"):
+        app.store.set_setting("map_images", json.dumps(images))
+    else:
+        images.append(entry)
+        app.store.set_setting("map_images", json.dumps(images))
+    return json_response({"items": app.map_images()})
 
 
 @route("GET", "/api/maps")
@@ -534,7 +616,8 @@ def api_export_round(app: AppState, params: dict[str, str], query: dict[str, str
 
 @route("GET", "/api/export/players.csv")
 def api_export_players(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
-    return text_response(csv_text(app.store.players()), filename="players.csv", content_type="text/csv; charset=utf-8")
+    tags = None if query.get("scope") == "all" else app.store.stats_tags()
+    return text_response(csv_text(app.store.players(tags=tags)), filename="players.csv", content_type="text/csv; charset=utf-8")
 
 
 # --- server -----------------------------------------------------------------------------
@@ -583,6 +666,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         try:
             if path.startswith("/api/"):
                 response = self._dispatch(method, path, query)
+            elif method == "GET" and path.startswith("/mapimg/"):
+                response = self._map_image(path[len("/mapimg/"):])
             elif method == "GET":
                 response = self._static(path)
             else:
@@ -604,6 +689,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             if pattern.match(path):
                 return error(405, "method not allowed")
         return error(404, "unknown API route")
+
+    def _map_image(self, name: str) -> Response:
+        target = (MAP_IMAGE_DIR / Path(name).name).resolve()
+        if not MAP_IMAGE_DIR.is_dir() or MAP_IMAGE_DIR.resolve() not in target.parents or not target.is_file() or target.suffix.lower() not in IMAGE_SUFFIXES:
+            return error(404, "not found")
+        return Response(200, target.read_bytes(), mimetypes.guess_type(str(target))[0] or "application/octet-stream", {"Cache-Control": "no-cache"})
 
     def _static(self, path: str) -> Response:
         rel = path.lstrip("/") or "index.html"

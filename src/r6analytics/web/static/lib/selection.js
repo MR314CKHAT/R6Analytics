@@ -7,12 +7,12 @@ import { MapPicker, RoundChips } from "../components/pickers.js";
 import { Select } from "../components/ui.js";
 
 export const WINDOWS = [
-  { id: "all", label: "ganze Runde", params: {} },
-  { id: "prep", label: "Vorbereitung", params: { t_max: 0 } },
-  { id: "action", label: "Aktionsphase", params: { t_min: 0 } },
-  { id: "first30", label: "erste 30 s Aktion", params: { t_min: 0, t_max: 30 } },
-  { id: "first60", label: "erste 60 s Aktion", params: { t_min: 0, t_max: 60 } },
-  { id: "late", label: "letzte 60 s (+Post-Plant)", params: { t_min: 120 } },
+  { id: "all", label: "whole round", params: {} },
+  { id: "prep", label: "preparation", params: { t_max: 0 } },
+  { id: "action", label: "action phase", params: { t_min: 0 } },
+  { id: "first30", label: "first 30 s of action", params: { t_min: 0, t_max: 30 } },
+  { id: "first60", label: "first 60 s of action", params: { t_min: 0, t_max: 60 } },
+  { id: "late", label: "last 60 s (+post-plant)", params: { t_min: 120 } },
 ];
 
 // samples: [[round_pk, username, t, x, y, z], ...]; z is made relative to the round's site
@@ -47,7 +47,7 @@ export function useRoundSelection(storageKey, dataVersion) {
   const items = rounds.data ? rounds.data.items : [];
   const roundById = useMemo(() => new Map(items.map((r) => [r.id, r])), [items]);
   const selectedRounds = items.filter((r) => selected.includes(r.id));
-  const playerNames = [...new Set(selectedRounds.flatMap((r) => (r.players || []).map((p) => p.username).filter(Boolean)))].sort((a, b) => a.localeCompare(b, "de"));
+  const playerNames = [...new Set(selectedRounds.flatMap((r) => (r.players || []).map((p) => p.username).filter(Boolean)))].sort((a, b) => a.localeCompare(b, "en"));
   const window = WINDOWS.find((w) => w.id === win) || WINDOWS[0];
   const key = selected.slice().sort((a, b) => a - b).join(",");
   const playerKey = players.join("|");
@@ -60,13 +60,13 @@ export function useRoundSelection(storageKey, dataVersion) {
     [positions.data, roundById, side],
   );
   const floors = useMemo(() => [...new Set(tracks.flatMap((tr) => tr.samples.map((s) => Math.round(s.z / 3))))].sort((a, b) => a - b), [tracks]);
-  const sitePoints = selectedRounds.filter((r) => r.site_x !== null && r.site_x !== undefined).map((r) => ({ x: r.site_x, y: r.site_y, z: 0, t: null, color: "#52b8ff", shape: "ring", size: 8, tip: `Site-Mitte R${r.round_number + 1} (${r.site || "?"})` }));
+  const sitePoints = selectedRounds.filter((r) => r.site_x !== null && r.site_x !== undefined).map((r) => ({ x: r.site_x, y: r.site_y, z: 0, t: null, color: "#52b8ff", shape: "ring", size: 8, tip: `Site centre R${r.round_number + 1} (${r.site || "?"})` }));
   return { map, setMap, rounds, items, selected, setSelected, side, setSide, players, setPlayers, playerNames, win, setWin, window, positions, tracks, floors, roundById, selectedRounds, key, sitePoints };
 }
 
 export function floorLabelRel(band) {
-  if (band === 0) return "Site-Ebene";
-  return `${band > 0 ? "+" : ""}${band} Ebene${Math.abs(band) > 1 ? "n" : ""}`;
+  if (band === 0) return "site level";
+  return `${band > 0 ? "+" : ""}${band} level${Math.abs(band) > 1 ? "s" : ""}`;
 }
 
 export function SelectionControls({ sel, dataVersion, children }) {
@@ -74,13 +74,13 @@ export function SelectionControls({ sel, dataVersion, children }) {
   return html`<div class="stack">
     <div class="row">
       <${MapPicker} value=${sel.map} onChange=${sel.setMap} dataVersion=${dataVersion} />
-      <${Select} value=${sel.side} options=${[{ value: "both", label: "beide Seiten" }, { value: "Attack", label: "nur Angriff" }, { value: "Defense", label: "nur Verteidigung" }]} onChange=${sel.setSide} />
+      <${Select} value=${sel.side} options=${[{ value: "both", label: "both sides" }, { value: "Attack", label: "attack only" }, { value: "Defense", label: "defense only" }]} onChange=${sel.setSide} />
       <${Select} value=${sel.win} options=${WINDOWS.map((w) => ({ value: w.id, label: w.label }))} onChange=${sel.setWin} />
       ${children}
     </div>
-    ${sel.rounds.loading ? html`<span class="muted small">lade Runden …</span>` : sel.items.length ? html`<${RoundChips} rounds=${sel.items} selected=${new Set(sel.selected)} onToggle=${toggle} onAll=${() => sel.setSelected(sel.items.map((r) => r.id))} onNone=${() => sel.setSelected([])} />` : sel.map ? html`<span class="muted small">keine Runden für diese Karte</span>` : null}
+    ${sel.rounds.loading ? html`<span class="muted small">loading rounds …</span>` : sel.items.length ? html`<${RoundChips} rounds=${sel.items} selected=${new Set(sel.selected)} onToggle=${toggle} onAll=${() => sel.setSelected(sel.items.map((r) => r.id))} onNone=${() => sel.setSelected([])} />` : sel.map ? html`<span class="muted small">no rounds on this map</span>` : null}
     ${sel.playerNames.length ? html`<div>
-      <div class="row between"><span class="lbl" style="margin:0">Spieler (${sel.players.length ? sel.players.length : "alle"})</span><button class="btn sm" onClick=${() => sel.setPlayers([])}>alle</button></div>
+      <div class="row between"><span class="lbl" style="margin:0">Players (${sel.players.length ? sel.players.length : "all"})</span><button class="btn sm" onClick=${() => sel.setPlayers([])}>all</button></div>
       <div>${sel.playerNames.map((n) => html`<span key=${n} class=${"chip" + (sel.players.includes(n) ? " on" : "")} onClick=${() => sel.setPlayers(sel.players.includes(n) ? sel.players.filter((x) => x !== n) : [...sel.players, n])}>${n}</span>`)}</div>
     </div>` : null}
   </div>`;

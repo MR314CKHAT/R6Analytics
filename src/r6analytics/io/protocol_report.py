@@ -5,7 +5,7 @@ real usernames, every decoded fact, and an explicit marker on everything that is
 estimated or probable:
 
 * ``~t`` times come from the estimated movement clock (docs/REPLAY_FORMAT.md 14.4);
-* ``(wahrscheinlich)`` / ``(unklar)`` mark damage attribution by nearest enemy shot (11.13);
+* ``(probable)`` / ``(ambiguous)`` mark damage attribution by nearest enemy shot (11.13);
 * positions are given as distance to the site and floor level, because the
   current build does not record room names (13, 14.6).
 """
@@ -20,7 +20,7 @@ ACTION_CLOCK = 180
 PREP_CLOCK = 45
 FLOOR_HEIGHT = 3.0
 #: Distance bands to the site centre (mean of the defenders' spawn positions).
-ZONES = ((8.0, "am Site"), (18.0, "nahe Site"), (35.0, "mittlere Distanz"), (math.inf, "weit weg"))
+ZONES = ((8.0, "on site"), (18.0, "near site"), (35.0, "mid range"), (math.inf, "far away"))
 
 
 def _clock(seconds: int | float | None) -> str:
@@ -52,7 +52,7 @@ def _fmt_t(elapsed: float | None, estimated: bool = False) -> str:
     if elapsed < 0:
         return f"{prefix}Prep {_clock(-elapsed)}"
     if elapsed > ACTION_CLOCK:
-        return f"{prefix}Post-Plant {_clock(ACTION_CLOCK + PREP_CLOCK - elapsed)}"
+        return f"{prefix}Post-plant {_clock(ACTION_CLOCK + PREP_CLOCK - elapsed)}"
     return f"{prefix}{_clock(ACTION_CLOCK - elapsed)}"
 
 
@@ -77,7 +77,7 @@ class _Site:
             return f"x {sample['x']:.0f} y {sample['y']:.0f} z {sample['z']:.0f}"
         d = math.hypot(sample["x"] - self.x, sample["y"] - self.y)
         level = round((sample["z"] - self.z) / FLOOR_HEIGHT)
-        floor = "Site-Ebene" if level == 0 else (f"{level:+d} Ebene" if abs(level) == 1 else f"{level:+d} Ebenen")
+        floor = "site level" if level == 0 else (f"{level:+d} level" if abs(level) == 1 else f"{level:+d} levels")
         zone = next(label for limit, label in ZONES if d < limit)
         return f"{zone} ({d:.0f} m, {floor})"
 
@@ -125,23 +125,27 @@ def _position_at(samples: list[dict[str, Any]], t: float | None) -> dict[str, An
     return best
 
 
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
 def render_round(payload: dict[str, Any]) -> list[str]:
     teams = payload.get("teams") or []
     role_of_team = {i: t.get("role") for i, t in enumerate(teams)}
     winner = next((t for t in teams if t.get("won")), None)
-    outcome = "unbekannt"
+    outcome = "outcome unknown"
     if winner:
-        outcome = {"Attack": "Angriff gewinnt", "Defense": "Verteidigung gewinnt"}.get(winner.get("role"), "?")
+        outcome = {"Attack": "Attack wins", "Defense": "Defense wins"}.get(winner.get("role"), "?")
         if winner.get("winCondition"):
             outcome += f" ({winner['winCondition']})"
     number = int(payload.get("roundNumber") or 0) + 1
     site = _Site(payload)
     clock = payload.get("movementClock") or {}
     lines = [
-        f"=== Runde {number} | {(payload.get('map') or {}).get('name')} | Site {payload.get('site')} | {outcome}",
-        f"    Zeiten mit ~ sind geschätzt (Bewegungsuhr aus {clock.get('anchors', 0)} Ankern); Räume werden auf diesem Build nicht aufgezeichnet,",
-        "    Orte sind Abstand zur Site-Mitte und Ebene. Schadensquelle = nächster gegnerischer Schuss (wahrscheinlich/unklar).",
-        "    Wandtreffer = Zerstörungs-Updates an Wandpaneelen (ein Schrotschuss erzeugt mehrere); Schüsse = Abnahme der Gesamtmunition.",
+        f"=== Round {number} | {(payload.get('map') or {}).get('name')} | Site {payload.get('site')} | {outcome}",
+        f"    Times with ~ are estimated (movement clock from {clock.get('anchors', 0)} anchors); this build does not record room names,",
+        "    Locations are distance to the site centre and floor level. Damage source = nearest enemy shot (probable/ambiguous).",
+        "    Wall hits = destruction updates on wall panels (one shotgun blast makes several); shots = decreases of the total ammo.",
     ]
     players = payload.get("players") or []
     side_of = {p.get("username"): role_of_team.get(p.get("teamIndex")) for p in players}
@@ -164,28 +168,28 @@ def render_round(payload: dict[str, Any]) -> list[str]:
         t = _elapsed_from_event(e) if e.get("timeInSeconds") is not None else None
         if kind == "Kill":
             victim, killer = e.get("target"), e.get("username")
-            hs = " Kopfschuss" if e.get("headshot") else ""
+            hs = " headshot" if e.get("headshot") else ""
             dist = ""
             if t is not None and killer in tracks and victim in tracks:
                 a, b = _position_at(tracks[killer], t), _position_at(tracks[victim], t)
                 if a and b:
-                    dist = f", Abstand ~{math.hypot(a['x'] - b['x'], a['y'] - b['y']):.0f} m"
-            add(killer, t, f"{_fmt_t(t)} tötet {victim} ({operator_of.get(victim)}){hs}{dist}")
-            add(victim, t, f"{_fmt_t(t)} stirbt durch {killer} ({operator_of.get(killer)}){hs}{dist}")
+                    dist = f", distance ~{math.hypot(a['x'] - b['x'], a['y'] - b['y']):.0f} m"
+            add(killer, t, f"{_fmt_t(t)} kills {victim} ({operator_of.get(victim)}){hs}{dist}")
+            add(victim, t, f"{_fmt_t(t)} dies to {killer} ({operator_of.get(killer)}){hs}{dist}")
         elif kind == "Death":
-            add(e.get("username"), t, f"{_fmt_t(t)} stirbt ohne Gegner (Sturz/eigenes Gadget)")
+            add(e.get("username"), t, f"{_fmt_t(t)} dies without a killer (fall / own gadget)")
         elif kind == "Downed":
-            add(e.get("username"), t, f"{_fmt_t(t)} wird DBNO")
+            add(e.get("username"), t, f"{_fmt_t(t)} is downed (DBNO)")
         elif kind == "Revived":
-            add(e.get("username"), t, f"{_fmt_t(t)} wird wiederbelebt")
+            add(e.get("username"), t, f"{_fmt_t(t)} is revived")
         elif kind == "OperatorSwap":
-            add(e.get("username"), t, f"{_fmt_t(t)} wechselt auf {(e.get('operator') or {}).get('name')}")
+            add(e.get("username"), t, f"{_fmt_t(t)} swaps to {(e.get('operator') or {}).get('name')}")
         elif kind in ("DefuserPlantStart", "DefuserPlantComplete", "DefuserDisableStart", "DefuserDisableComplete"):
             label = {
-                "DefuserPlantStart": "beginnt zu planten",
-                "DefuserPlantComplete": "PLANTET den Defuser",
-                "DefuserDisableStart": "beginnt den Defuser zu entschärfen",
-                "DefuserDisableComplete": "ENTSCHÄRFT den Defuser",
+                "DefuserPlantStart": "starts planting",
+                "DefuserPlantComplete": "PLANTS the defuser",
+                "DefuserDisableStart": "starts defusing",
+                "DefuserDisableComplete": "DEFUSES the defuser",
             }[kind]
             add(e.get("username"), t, f"{_fmt_t(t)} {label}")
 
@@ -194,14 +198,14 @@ def render_round(payload: dict[str, Any]) -> list[str]:
         user = h.get("username")
         if h.get("kind") == "damage":
             attacker = h.get("attacker")
-            conf = {"probable": "wahrscheinlich", "ambiguous": "unklar"}.get(h.get("attribution") or "", "")
-            src = f" von {attacker} ({conf})" if attacker else " (Quelle unbekannt: Nahkampf/Gadget/Explosion)"
-            add(user, t, f"{_fmt_t(t)} nimmt {h.get('amount')} Schaden{src}, {h.get('hpAfter')} HP übrig")
+            conf = {"probable": "probable", "ambiguous": "ambiguous"}.get(h.get("attribution") or "", "")
+            src = f" from {attacker} ({conf})" if attacker else " (source unknown: melee / gadget / explosion)"
+            add(user, t, f"{_fmt_t(t)} takes {h.get('amount')} damage{src}, {h.get('hpAfter')} HP left")
             if attacker:
-                add(attacker, t, f"{_fmt_t(t)} trifft {user} für {h.get('amount')} ({conf})")
+                add(attacker, t, f"{_fmt_t(t)} hits {user} for {h.get('amount')} ({conf})")
         elif h.get("kind") == "heal" and (t is None or t >= 0):
             # preparation "heals" are the spawn / operator-swap refills, not heals
-            add(user, t, f"{_fmt_t(t)} heilt {h.get('amount')} auf {h.get('hpAfter')} HP")
+            add(user, t, f"{_fmt_t(t)} heals {h.get('amount')} to {h.get('hpAfter')} HP")
 
     loadout_of = {p.get("username"): p.get("loadout") or {} for p in players}
     swap_times: dict[str, list[float]] = defaultdict(list)
@@ -220,8 +224,8 @@ def render_round(payload: dict[str, Any]) -> list[str]:
             if t > -2.0 or any(abs(t - ts) <= 1.5 for ts in swap_times.get(user, [])):
                 continue
         item = (loadout_of.get(user, {}).get(slot) or {}).get("name") if slot in ("secondary_gadget", "operator_gadget") else None
-        what = item or {"drone": "Drohne", "secondary_gadget": "Sekundär-Gadget", "operator_gadget": "Operator-Gadget"}.get(slot, slot)
-        verb = "setzt" if d.get("event") == "deployed" else "verliert (zerstört oder aufgehoben)"
+        what = item or {"drone": "drone", "secondary_gadget": "secondary gadget", "operator_gadget": "operator gadget"}.get(slot, slot)
+        verb = "places" if d.get("event") == "deployed" else "loses (destroyed or picked up)"
         add(user, t, f"{_fmt_t(t)} {verb} {what}")
 
     # shots: group bursts within 2 s
@@ -235,7 +239,7 @@ def render_round(payload: dict[str, Any]) -> list[str]:
         burst_start, burst_rounds, last_t = None, 0, None
         for t, rounds in shots + [(math.inf, 0)]:
             if burst_start is not None and (t - last_t > 2.0):
-                add(user, burst_start, f"{_fmt_t(burst_start)} schießt ({burst_rounds} Schuss)")
+                add(user, burst_start, f"{_fmt_t(burst_start)} fires ({_plural(burst_rounds, 'round')})")
                 burst_start, burst_rounds = None, 0
             if t == math.inf:
                 break
@@ -254,8 +258,8 @@ def render_round(payload: dict[str, Any]) -> list[str]:
         start, n, large, last_t = None, 0, 0, None
         for t, big in holes + [(math.inf, False)]:
             if start is not None and (t - last_t > 5.0):
-                kind = " (Breach/Shotgun)" if large else ""
-                add(user, start, f"{_fmt_t(start, True)} macht {n} Wandtreffer{kind}")
+                kind = " (breach / shotgun)" if large else ""
+                add(user, start, f"{_fmt_t(start, True)} makes {_plural(n, 'wall hit')}{kind}")
                 start, n, large = None, 0, 0
             if t == math.inf:
                 break
@@ -269,10 +273,10 @@ def render_round(payload: dict[str, Any]) -> list[str]:
     pool = payload.get("reinforcements") or {}
     if pool.get("start") is not None:
         changes = [f"{_fmt_t(_elapsed_from_event(c))}" for c in pool.get("changes", []) if c.get("remaining") is not None]
-        lines.append(f"  VERTEIDIGUNG: {pool.get('used')} von {pool.get('start')} Verstärkungen (Team; wer: nicht aufgezeichnet) um {', '.join(changes)}")
+        lines.append(f"  DEFENSE: {pool.get('used')} of {pool.get('start')} reinforcements (team; who: not recorded) at {', '.join(changes)}")
 
     # --- players ------------------------------------------------------------------
-    titles = {"Defense": "VERTEIDIGUNG", "Attack": "ANGRIFF", None: "OHNE TEAMZUORDNUNG (Reconnect / kein Header-Eintrag)"}
+    titles = {"Defense": "DEFENSE", "Attack": "ATTACK", None: "NO TEAM (reconnect / no header row)"}
     for side in ("Defense", "Attack", None):
         members = [p for p in players if side_of.get(p.get("username")) == side]
         if not members:
@@ -281,25 +285,25 @@ def render_round(payload: dict[str, Any]) -> list[str]:
         for p in members:
             user = p.get("username")
             lo = p.get("loadout") or {}
-            items = " / ".join((lo[k].get("name") or "unbekannt") for k in ("primary_weapon", "secondary_weapon", "operator_gadget", "secondary_gadget") if k in lo)
+            items = " / ".join((lo[k].get("name") or "unknown") for k in ("primary_weapon", "secondary_weapon", "operator_gadget", "secondary_gadget") if k in lo)
             samples = tracks.get(user, [])
             spawn = p.get("spawn") or "?"
-            lines.append(f"    {user} ({operator_of.get(user)}) - Spawn {spawn} - Loadout: {items or 'unbekannt'}")
+            lines.append(f"    {user} ({operator_of.get(user)}) - spawn {spawn} - loadout: {items or 'unknown'}")
             evs = sorted(events.get(user, []), key=lambda x: (x[0] if x[0] is not None else math.inf, x[1]))
             prep = [e for e in evs if e[0] is not None and e[0] < 0]
             action = [e for e in evs if e[0] is None or e[0] >= 0]
             prep_moves = _movement_lines([s for s in samples if s.get("t") is not None and s["t"] < 0], site)
             action_moves = _movement_lines([s for s in samples if s.get("t") is not None and s["t"] >= 0], site)
-            lines.append("      Vorbereitung:")
+            lines.append("      Preparation:")
             if prep_moves:
-                lines.append("        Weg: " + " > ".join(prep_moves))
+                lines.append("        Path: " + " > ".join(prep_moves))
             for _, _, text in prep:
                 lines.append(f"        {text}")
             if not prep and not prep_moves:
-                lines.append("        (nichts aufgezeichnet)")
-            lines.append("      Aktion:")
+                lines.append("        (nothing recorded)")
+            lines.append("      Action:")
             if action_moves:
-                lines.append("        Weg: " + " > ".join(action_moves))
+                lines.append("        Path: " + " > ".join(action_moves))
             for _, _, text in action:
                 lines.append(f"        {text}")
             dist = _distance(samples)
@@ -307,7 +311,7 @@ def render_round(payload: dict[str, Any]) -> list[str]:
             holes = len(by_user_holes.get(user, []))
             dealt = sum(int(h.get("amount") or 0) for h in payload.get("healthEvents") or [] if h.get("kind") == "damage" and h.get("attacker") == user and h.get("attribution") == "probable")
             taken = sum(int(h.get("amount") or 0) for h in payload.get("healthEvents") or [] if h.get("kind") == "damage" and h.get("username") == user)
-            lines.append(f"      Summe: {shots} Schuss, {dealt} Schaden verursacht (wahrscheinlich), {taken} erlitten, {holes} Wandtreffer, ~{dist:.0f} m Weg")
+            lines.append(f"      Total: {_plural(shots, 'shot')}, {dealt} damage dealt (probable), {taken} taken, {_plural(holes, 'wall hit')}, ~{dist:.0f} m travelled")
     return lines
 
 

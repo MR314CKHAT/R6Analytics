@@ -21,11 +21,11 @@ export function Empty({ title, text, action }) {
 }
 
 export function Spinner() { return html`<span class="spinner"></span>`; }
-export function Loading({ text = "lade …" }) { return html`<div class="loading"><${Spinner} /> ${text}</div>`; }
+export function Loading({ text = "loading …" }) { return html`<div class="loading"><${Spinner} /> ${text}</div>`; }
 
 export function ErrorBox({ error, retry }) {
   const message = error && error.message ? error.message : String(error);
-  return html`<div class="note-box bad">Fehler: ${message} ${retry ? html`<button class="btn sm" onClick=${retry}>erneut</button>` : null}</div>`;
+  return html`<div class="note-box bad">Error: ${message} ${retry ? html`<button class="btn sm" onClick=${retry}>retry</button>` : null}</div>`;
 }
 
 export function Badge({ kind = "", children, title }) { return html`<span class=${"badge " + kind} title=${title}>${children}</span>`; }
@@ -51,7 +51,7 @@ export function Select({ value, onChange, options, placeholder, style, disabled 
 }
 
 export function KeyValue({ items }) {
-  return html`<dl class="kv">${items.map(([k, v]) => html`<dt key=${k}>${k}</dt><dd>${v}</dd>`)}</dl>`;
+  return html`<dl class="kv">${items.map(([k, v], i) => html`<dt key=${i}>${k}</dt><dd>${v}</dd>`)}</dl>`;
 }
 
 // --- toasts (module-level store) ----------------------------------------------------
@@ -74,7 +74,7 @@ export function Toasts() {
 
 // --- sortable, pageable table ----------------------------------------------------------
 // columns: [{key, label, num, format(value,row), sortValue(row), width, title}]
-export function Table({ columns, rows, pageSize = 25, initialSort, onRowClick, rowKey, selectedKey, emptyText = "keine Einträge", dense }) {
+export function Table({ columns, rows, pageSize = 25, initialSort, onRowClick, rowKey, selectedKey, emptyText = "no entries", dense }) {
   const [sort, setSort] = useState(initialSort || null);
   const [page, setPage] = useState(0);
   const sorted = useMemo(() => {
@@ -89,7 +89,7 @@ export function Table({ columns, rows, pageSize = 25, initialSort, onRowClick, r
       if (va === null || va === undefined) return 1;
       if (vb === null || vb === undefined) return -1;
       if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
-      return String(va).localeCompare(String(vb), "de") * dir;
+      return String(va).localeCompare(String(vb), "en") * dir;
     });
   }, [rows, sort, columns]);
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
@@ -98,15 +98,15 @@ export function Table({ columns, rows, pageSize = 25, initialSort, onRowClick, r
   const toggle = (key) => setSort((s) => (s && s.key === key ? (s.dir === "asc" ? { key, dir: "desc" } : null) : { key, dir: "asc" }));
   if (!rows.length) return html`<div class="muted small" style="padding:8px 0">${emptyText}</div>`;
   return html`<div class="table-wrap"><table class="tbl" style=${dense ? "font-size:12px" : ""}>
-    <thead><tr>${columns.map((c) => html`<th key=${c.key} class=${(c.num ? "num " : "") + (sort && sort.key === c.key ? "sorted" : "")} style=${c.width ? `width:${c.width}` : ""} title=${c.title || ""} onClick=${() => toggle(c.key)}>${c.label}${sort && sort.key === c.key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</th>`)}</tr></thead>
+    <thead><tr>${columns.map((c, i) => html`<th key=${c.key + i} class=${(c.num ? "num " : "") + (sort && sort.key === c.key ? "sorted" : "")} style=${c.width ? `width:${c.width}` : ""} title=${c.title || ""} onClick=${() => toggle(c.key)}>${c.label}${sort && sort.key === c.key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</th>`)}</tr></thead>
     <tbody>${slice.map((row, i) => {
       const key = rowKey ? rowKey(row) : i;
       return html`<tr key=${key} class=${(onRowClick ? "click " : "") + (selectedKey !== undefined && key === selectedKey ? "sel" : "")} onClick=${onRowClick ? () => onRowClick(row) : null}>
-        ${columns.map((c) => html`<td key=${c.key} class=${c.num ? "num" : ""}>${c.format ? c.format(row[c.key], row) : (typeof row[c.key] === "number" ? fmt(row[c.key]) : (row[c.key] ?? "–"))}</td>`)}
+        ${columns.map((c, j) => html`<td key=${c.key + j} class=${c.num ? "num" : ""}>${c.format ? c.format(row[c.key], row) : (typeof row[c.key] === "number" ? fmt(row[c.key]) : (row[c.key] ?? "–"))}</td>`)}
       </tr>`;
     })}</tbody>
   </table>
-  ${pages > 1 ? html`<div class="pager"><span>${sorted.length} Einträge</span><button class="btn sm" disabled=${current === 0} onClick=${() => setPage(current - 1)}>‹</button><span>Seite ${current + 1} / ${pages}</span><button class="btn sm" disabled=${current >= pages - 1} onClick=${() => setPage(current + 1)}>›</button></div>` : null}
+  ${pages > 1 ? html`<div class="pager"><span>${sorted.length} rows</span><button class="btn sm" disabled=${current === 0} onClick=${() => setPage(current - 1)}>‹</button><span>page ${current + 1} / ${pages}</span><button class="btn sm" disabled=${current >= pages - 1} onClick=${() => setPage(current + 1)}>›</button></div>` : null}
   </div>`;
 }
 

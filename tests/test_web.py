@@ -11,7 +11,7 @@ import pytest
 
 from r6analytics.config.loader import load_config
 from r6analytics.web.server import AppState, make_server
-from r6analytics.web.store import Store
+from r6analytics.web.store import Store, default_tag, player_totals
 from r6analytics.web.summaries import clock_label, event_rows, player_round_rows, position_rows, round_summary
 
 from test_protocol_report import _payload
@@ -119,4 +119,52 @@ def test_api_serves_stored_data_and_the_frontend(app_server) -> None:
     status, data = _json(f"{base}/api/import", "POST", {"folders": ["C:/Windows"]})
     assert status == 403
     status, body, _ = _get(f"{base}/../pyproject.toml")
+    assert status == 404
+
+
+def test_player_totals_entry_trade_and_kost() -> None:
+    rows = [
+        {"round_pk": 1, "match_pk": 1, "username": "A", "team_index": 0, "side": "Attack", "kills": 1, "deaths": 1, "survived": 0, "winner_side": "Attack", "profile_id": "a", "operator": "Ash"},
+        {"round_pk": 1, "match_pk": 1, "username": "B", "team_index": 0, "side": "Attack", "kills": 1, "deaths": 0, "survived": 1, "winner_side": "Attack", "profile_id": "b", "operator": "Sledge"},
+        {"round_pk": 1, "match_pk": 1, "username": "X", "team_index": 1, "side": "Defense", "kills": 1, "deaths": 1, "survived": 0, "winner_side": "Attack", "profile_id": "x", "operator": "Smoke"},
+        {"round_pk": 1, "match_pk": 1, "username": "Y", "team_index": 1, "side": "Defense", "kills": 0, "deaths": 1, "survived": 0, "winner_side": "Attack", "profile_id": "y", "operator": "Mute"},
+    ]
+    # X kills A at 10 s (first kill), B kills X at 13 s (trade within 5 s), A had killed Y? no - A dies first; B kills Y at 40 s
+    kills = {1: [
+        {"round_pk": 1, "t": 10.0, "actor": "X", "target": "A"},
+        {"round_pk": 1, "t": 13.0, "actor": "B", "target": "X"},
+        {"round_pk": 1, "t": 40.0, "actor": "B", "target": "Y"},
+    ]}
+    objective = {1: [{"round_pk": 1, "type": "plant_complete", "actor": "B"}]}
+    totals = {t["username"]: t for t in player_totals(rows, kills, objective)}
+    assert totals["X"]["entry_kills"] == 1 and totals["A"]["entry_deaths"] == 1
+    assert totals["A"]["traded"] == 1 and totals["X"]["traded"] == 0  # B answered X within 5 s; nobody answered B
+    assert totals["B"]["plants"] == 1 and totals["B"]["kost"] == 1 and totals["A"]["kost"] == 1  # A: traded; B: kill+plant+survived
+    assert totals["Y"]["kost"] == 0 and totals["Y"]["wins"] == 0 and totals["A"]["wins"] == 1 and totals["A"]["rounds_with_result"] == 1
+    assert totals["B"]["operators"] == "Sledge" and totals["B"]["tracked_rounds"] == 0
+    assert default_tag("Ranked") == "ranked" and default_tag("Custom Game") == "custom" and default_tag("QuickMatch") == "casual" and default_tag(None) == "other"
+
+
+def test_api_tags_scope_tracked_players_and_map_images(app_server) -> None:
+    base, store, match_pk = app_server
+    status, data = _json(f"{base}/api/matches/{match_pk}", "PATCH", {"tag": "scrim"})
+    assert status == 200 and data["tag"] == "scrim"
+    status, data = _json(f"{base}/api/matches/{match_pk}", "PATCH", {"tag": "nonsense"})
+    assert status == 400
+    status, data = _json(f"{base}/api/matches?tag=scrim")
+    assert status == 200 and [m["id"] for m in data["items"]] == [match_pk]
+    status, data = _json(f"{base}/api/settings", "PUT", {"stats_tags": ["ranked"], "tracked_players": ["Alpha"]})
+    assert status == 200 and data["stats_tags"] == ["ranked"] and data["tracked_players"] == ["Alpha"]
+    status, data = _json(f"{base}/api/players")
+    assert status == 200 and data["items"] == [] and data["scope_tags"] == ["ranked"]  # the only match is a scrim
+    status, data = _json(f"{base}/api/players?scope=all&tracked=1")
+    assert status == 200 and [p["username"] for p in data["items"]] == ["Alpha"] and data["items"][0]["tracked"] is True
+    assert data["items"][0]["entry_kills"] == 1 and data["items"][0]["kost"] == 1
+    status, data = _json(f"{base}/api/settings", "PUT", {"stats_tags": ["bogus"]})
+    assert status == 400
+    status, data = _json(f"{base}/api/mapimages")
+    assert status == 200 and isinstance(data["items"], list)
+    status, data = _json(f"{base}/api/mapimages", "PUT", {"file": "../README.md", "map": "Bank"})
+    assert status == 404
+    status, body, _ = _get(f"{base}/mapimg/../README.md")
     assert status == 404

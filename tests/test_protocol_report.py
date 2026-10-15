@@ -57,22 +57,22 @@ def _payload() -> dict:
 
 def test_protocol_lists_every_fact_with_its_marker() -> None:
     text = "\n".join(render_round(_payload()))
-    assert "=== Runde 3 | Bank | Site B Lockers, B CCTV Room | Angriff gewinnt (DefusedBomb)" in text
-    assert "Alpha (Ash) - Spawn Garden - Loadout: R4-C / BREACHING ROUNDS" in text
-    assert "1:40 tötet Bravo (Smoke) Kopfschuss, Abstand ~20 m" in text  # clock shows seconds remaining
-    assert "1:42 trifft Bravo für 40 (wahrscheinlich)" in text
-    assert "nimmt 70 Schaden (Quelle unbekannt" in text
-    assert "0:50 PLANTET den Defuser" in text
-    assert "Post-Plant 0:20 schießt (1 Schuss)" in text
-    assert "1:43 schießt (3 Schuss)" in text  # burst of two writes within 2 s
-    assert "~1:50 macht 2 Wandtreffer (Breach/Shotgun)" in text
-    assert "Prep 0:30 setzt BARBED WIRE" in text
-    assert "Prep 0:45 setzt Drohne" in text and text.count("setzt Drohne") == 1  # swap / phase-end artefacts dropped
-    assert "heilt" not in text  # preparation refills are not heals
-    assert "Prep 0:30 wechselt auf Ash" in text
-    assert "1 von 10 Verstärkungen" in text
-    assert "weit weg (60 m, Site-Ebene)" in text and "am Site (5 m, Site-Ebene)" in text
-    assert "Summe: 4 Schuss, 40 Schaden verursacht (wahrscheinlich), 0 erlitten, 2 Wandtreffer" in text
+    assert "=== Round 3 | Bank | Site B Lockers, B CCTV Room | Attack wins (DefusedBomb)" in text
+    assert "Alpha (Ash) - spawn Garden - loadout: R4-C / BREACHING ROUNDS" in text
+    assert "1:40 kills Bravo (Smoke) headshot, distance ~20 m" in text  # clock shows seconds remaining
+    assert "1:42 hits Bravo for 40 (probable)" in text
+    assert "takes 70 damage (source unknown" in text
+    assert "0:50 PLANTS the defuser" in text
+    assert "Post-plant 0:20 fires (1 round)" in text
+    assert "1:43 fires (3 rounds)" in text  # burst of two writes within 2 s
+    assert "~1:50 makes 2 wall hits (breach / shotgun)" in text
+    assert "Prep 0:30 places BARBED WIRE" in text
+    assert "Prep 0:45 places drone" in text and text.count("places drone") == 1  # swap / phase-end artefacts dropped
+    assert "heals" not in text  # preparation refills are not heals
+    assert "Prep 0:30 swaps to Ash" in text
+    assert "1 of 10 reinforcements" in text
+    assert "far away (60 m, site level)" in text and "on site (5 m, site level)" in text
+    assert "Total: 4 shots, 40 damage dealt (probable), 0 taken, 2 wall hits" in text
     assert render_match([_payload()]).endswith("\n")
 
 
@@ -80,5 +80,5 @@ def test_protocol_lists_every_fact_with_its_marker() -> None:
 def test_protocol_renders_every_corpus_round(own_rounds) -> None:
     for raw in own_rounds.values():
         text = "\n".join(render_round(raw.payload))
-        assert text.count("Summe:") == len(raw.payload["players"]), raw.filename
-        assert "Weg:" in text
+        assert text.count("Total:") == len(raw.payload["players"]), raw.filename
+        assert "Path:" in text

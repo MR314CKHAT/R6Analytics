@@ -64,15 +64,25 @@ library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build 
 * **Port:** 8766 by default (`--port`), bound to 127.0.0.1 only. The old 2D viewer on
   8765 (`tools/viewer`) is unrelated. If the port is taken: `error: cannot bind` ->
   pick another port.
-* **Import:** Matches -> "Replays importieren" -> browse the allowed replay roots ->
+* **UI language:** English (the text protocol too).
+* **Match tags and statistics scope:** every match carries a tag (ranked, scrim,
+  official, custom, casual, other; set from the playlist at import, editable in the
+  Matches list). Settings -> Statistics scope picks the tags that count for the
+  Players page, the dashboard and the players CSV.
+* **Tracked players:** Settings -> Tracked players lists your team; the Players page
+  then hides randoms by default (toggle). Totals still use every round.
+* **Map images:** drop blueprint images into `config/map_images/` and calibrate them
+  under Settings -> Map images (world coordinates of the image edges); the canvas
+  views draw them behind the paths. The app ships no images (copyright).
+* **Import:** Matches -> "Import replays" -> browse the allowed replay roots ->
   tick match folders -> start. Runs in the background (progress in the sidebar), ~5-15 s
   per round, unchanged files are skipped, errors are listed per file, cancel any time.
-  Other roots: Einstellungen -> Replay-Ordner. Re-decode after a decoder update with
-  "neu analysieren" or the "erneut dekodieren" checkbox.
+  Other roots: Settings -> Replay folders. Re-decode after a decoder update with
+  "re-analyse" or the "re-decode" checkbox.
 * **Database:** `out/web/r6a.sqlite` (SQLite, WAL; `--data-dir` to move it). Holds every
   decoded round (gzip JSON) plus events/positions/player-round tables and notes. It
   contains usernames; `out/` is git-ignored. Delete the file to start over; an older
-  schema version is refused with a message.
+  schema version is migrated forward automatically (v1 -> v2 adds match tags).
 * **Limitations (shown in the UI as well):** movement times are ESTIMATED (median 1.5 s,
   p90 18 s), damage source is "probable" (nearest enemy shot), no room names on the
   current build (distance to the site centre + floor band instead), no map images (10 m
@@ -81,8 +91,8 @@ library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build 
 * **Troubleshooting:** page stays on "lädt …" -> open the browser console, reload with
   Ctrl+F5 (modules are served with `no-cache`); "Server nicht erreichbar" in the sidebar
   -> the Python process stopped, restart it; import shows 403 -> the folder is outside the
-  allowed roots, add it under Einstellungen; a match without "Analyse" -> the analysis
-  failed, the error is shown under Datenqualität, "neu analysieren" retries.
+  allowed roots, add it under Settings; a match without "Analysis" -> the analysis
+  failed, the error is shown under Data quality, "re-analyse" retries.
 
 ## Documentation
 

@@ -48,24 +48,24 @@ export function roundModel({ meta, payload, notes = [] }) {
     if (kind === "Kill") {
       const a = posOf(e.username, t), v = posOf(e.target, t);
       const dist = a && v ? distance(a, v) : null;
-      push(t, "kill", e.username, e.target, `${e.username} tötet ${e.target}${e.headshot ? " (Kopfschuss)" : ""}${dist !== null ? ` · Abstand ~${dist.toFixed(0)} m` : ""}`, { pos: a, distance: dist, headshot: !!e.headshot });
-      push(t, "death", e.target, e.username, `${e.target} stirbt durch ${e.username}`, { pos: v });
-    } else if (kind === "Death") push(t, "death", e.username, null, `${e.username} stirbt ohne Gegner (Sturz/eigenes Gadget)`, { pos: posOf(e.username, t) });
-    else if (kind === "Downed") push(t, "downed", e.username, null, `${e.username} wird DBNO`, { pos: posOf(e.username, t) });
-    else if (kind === "Revived") push(t, "revived", e.username, null, `${e.username} wird wiederbelebt`, { pos: posOf(e.username, t) });
-    else if (kind === "OperatorSwap") push(t, "operator_swap", e.username, null, `${e.username} wechselt auf ${(e.operator || {}).name}`);
-    else if (kind === "DefuserPlantStart") push(t, "plant_start", e.username, null, `${e.username} beginnt zu planten`, { pos: posOf(e.username, t) });
-    else if (kind === "DefuserPlantComplete") push(t, "plant_complete", e.username, null, `${e.username} plantet den Defuser`, { pos: posOf(e.username, t) });
-    else if (kind === "DefuserDisableStart") push(t, "disable_start", e.username, null, `${e.username} beginnt zu entschärfen`, { pos: posOf(e.username, t) });
-    else if (kind === "DefuserDisableComplete") push(t, "disable_complete", e.username, null, `${e.username} entschärft den Defuser`, { pos: posOf(e.username, t) });
+      push(t, "kill", e.username, e.target, `${e.username} kills ${e.target}${e.headshot ? " (headshot)" : ""}${dist !== null ? ` · distance ~${dist.toFixed(0)} m` : ""}`, { pos: a, distance: dist, headshot: !!e.headshot });
+      push(t, "death", e.target, e.username, `${e.target} dies to ${e.username}`, { pos: v });
+    } else if (kind === "Death") push(t, "death", e.username, null, `${e.username} dies without a killer (fall / own gadget)`, { pos: posOf(e.username, t) });
+    else if (kind === "Downed") push(t, "downed", e.username, null, `${e.username} is downed (DBNO)`, { pos: posOf(e.username, t) });
+    else if (kind === "Revived") push(t, "revived", e.username, null, `${e.username} is revived`, { pos: posOf(e.username, t) });
+    else if (kind === "OperatorSwap") push(t, "operator_swap", e.username, null, `${e.username} swaps to ${(e.operator || {}).name}`);
+    else if (kind === "DefuserPlantStart") push(t, "plant_start", e.username, null, `${e.username} starts planting`, { pos: posOf(e.username, t) });
+    else if (kind === "DefuserPlantComplete") push(t, "plant_complete", e.username, null, `${e.username} plants the defuser`, { pos: posOf(e.username, t) });
+    else if (kind === "DefuserDisableStart") push(t, "disable_start", e.username, null, `${e.username} starts defusing`, { pos: posOf(e.username, t) });
+    else if (kind === "DefuserDisableComplete") push(t, "disable_complete", e.username, null, `${e.username} defuses`, { pos: posOf(e.username, t) });
   }
   for (const h of health) {
     const t = elapsedOf(h);
     if (h.kind === "damage") {
-      const conf = h.attribution === "probable" ? "wahrscheinlich" : h.attribution === "ambiguous" ? "unklar" : null;
-      const src = h.attacker ? ` von ${h.attacker} (${conf})` : " (Quelle unbekannt)";
-      push(t, "damage", h.attacker, h.username, `${h.username} nimmt ${h.amount} Schaden${src}, ${h.hpAfter} HP`, { pos: posOf(h.username, t), amount: h.amount, attribution: h.attribution });
-    } else if (h.kind === "heal" && (t === null || t >= 0)) push(t, "heal", h.username, null, `${h.username} heilt ${h.amount} auf ${h.hpAfter} HP`);
+      const conf = h.attribution === "probable" ? "probable" : h.attribution === "ambiguous" ? "ambiguous" : null;
+      const src = h.attacker ? ` from ${h.attacker} (${conf})` : " (source unknown)";
+      push(t, "damage", h.attacker, h.username, `${h.username} takes ${h.amount} damage${src}, ${h.hpAfter} HP left`, { pos: posOf(h.username, t), amount: h.amount, attribution: h.attribution });
+    } else if (h.kind === "heal" && (t === null || t >= 0)) push(t, "heal", h.username, null, `${h.username} heals ${h.amount} to ${h.hpAfter} HP`);
   }
   const swapTimes = {};
   for (const e of feedback) if (e.type && e.type.name === "OperatorSwap") { const t = elapsedOf(e); if (t !== null) (swapTimes[e.username] ||= []).push(t); }
@@ -74,9 +74,9 @@ export function roundModel({ meta, payload, notes = [] }) {
     const slot = d.slot || d.kind;
     if (slot === "drone" && t !== null && t < 0 && (t > -2 || (swapTimes[d.username] || []).some((ts) => Math.abs(t - ts) <= 1.5))) continue;
     const item = (slot === "secondary_gadget" || slot === "operator_gadget") && byName[d.username] ? byName[d.username].loadout[slot] : null;
-    const what = item || { drone: "Drohne", secondary_gadget: "Sekundär-Gadget", operator_gadget: "Operator-Gadget" }[slot] || slot;
+    const what = item || { drone: "drone", secondary_gadget: "secondary gadget", operator_gadget: "operator gadget" }[slot] || slot;
     const deployed = d.event === "deployed";
-    push(t, d.kind === "drone" ? (deployed ? "drone_deployed" : "drone_removed") : (deployed ? "gadget_deployed" : "gadget_removed"), d.username, null, `${d.username} ${deployed ? "setzt" : "verliert"} ${what}`, { pos: posOf(d.username, t) });
+    push(t, d.kind === "drone" ? (deployed ? "drone_deployed" : "drone_removed") : (deployed ? "gadget_deployed" : "gadget_removed"), d.username, null, `${d.username} ${deployed ? "places" : "loses"} ${what}`, { pos: posOf(d.username, t) });
   }
   // shots: bursts within 2 s
   const shotsBy = {};
@@ -85,7 +85,7 @@ export function roundModel({ meta, payload, notes = [] }) {
     list.sort((a, b) => a[0] - b[0]);
     let start = null, n = 0, last = null;
     for (const [t, rounds] of [...list, [Infinity, 0]]) {
-      if (start !== null && t - last > 2) { push(start, "shot", name, null, `${name} schießt (${n} Schuss)`, { rounds: n, pos: posOf(name, start) }); start = null; n = 0; }
+      if (start !== null && t - last > 2) { push(start, "shot", name, null, `${name} fires (${n} rounds)`, { rounds: n, pos: posOf(name, start) }); start = null; n = 0; }
       if (t === Infinity) break;
       if (start === null) start = t;
       n += rounds; last = t;
@@ -97,14 +97,14 @@ export function roundModel({ meta, payload, notes = [] }) {
     list.sort((a, b) => a[0] - b[0]);
     let start = null, n = 0, large = 0, last = null, panel = null;
     for (const [t, big, pnl] of [...list, [Infinity, false, null]]) {
-      if (start !== null && t - last > 5) { push(start, "wall_hit", name, null, `${name} macht ${n} Wandtreffer${large ? " (Breach/Shotgun)" : ""}`, { estimated: true, count: n, large, pos: panel }); start = null; n = 0; large = 0; }
+      if (start !== null && t - last > 5) { push(start, "wall_hit", name, null, `${name} makes ${n} wall hits${large ? " (breach / shotgun)" : ""}`, { estimated: true, count: n, large, pos: panel }); start = null; n = 0; large = 0; }
       if (t === Infinity) break;
       if (start === null) { start = t; panel = pnl; }
       n += 1; large += big ? 1 : 0; last = t;
     }
   }
   const pool = payload.reinforcements || {};
-  for (const c of pool.changes || []) push(elapsedOf(c), "reinforcement", null, null, `Verstärkung gesetzt (Team, ${c.remaining} übrig)`, { remaining: c.remaining });
+  for (const c of pool.changes || []) push(elapsedOf(c), "reinforcement", null, null, `reinforcement placed (team, ${c.remaining} left)`, { remaining: c.remaining });
   events.sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity));
   const end = payload.roundEnd ? elapsedOf(payload.roundEnd) : null;
   const maxSample = Math.max(0, ...tracks.flatMap((tr) => tr.samples.map((s) => s.t ?? 0)));

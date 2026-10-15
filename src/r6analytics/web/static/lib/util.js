@@ -4,8 +4,9 @@ import { useEffect, useState } from "../vendor/preact-htm-standalone.module.js";
 export const ACTION_CLOCK = 180;
 export const PREP_CLOCK = 45;
 export const SIDE_COLOR = { Attack: "#ff9d57", Defense: "#4fa8ff" };
-export const SIDE_LABEL = { Attack: "Angriff", Defense: "Verteidigung" };
+export const SIDE_LABEL = { Attack: "Attack", Defense: "Defense" };
 export const PLAYER_PALETTE = ["#ff9d57", "#4fa8ff", "#5fd38d", "#ffcc4d", "#c792ea", "#ff6e9c", "#7fe3ff", "#f2a07b", "#9dd14d", "#ff5c5c", "#8ab4ff", "#f7d774"];
+export const TAG_LABEL = { ranked: "Ranked", scrim: "Scrim", official: "Official", custom: "Custom", casual: "Casual", other: "Other" };
 
 export function clockLabel(t, estimated = false) {
   if (t === null || t === undefined || Number.isNaN(t)) return "?";
@@ -13,7 +14,7 @@ export function clockLabel(t, estimated = false) {
   let secs;
   let tag = "";
   if (t < 0) { secs = Math.round(-t); tag = "Prep "; }
-  else if (t > ACTION_CLOCK) { secs = Math.round(ACTION_CLOCK + PREP_CLOCK - t); tag = "Post-Plant "; }
+  else if (t > ACTION_CLOCK) { secs = Math.round(ACTION_CLOCK + PREP_CLOCK - t); tag = "Post-plant "; }
   else secs = Math.round(ACTION_CLOCK - t);
   secs = Math.max(0, secs);
   return `${prefix}${tag}${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
@@ -29,12 +30,12 @@ export function elapsedLabel(t) {
 
 export function fmt(n, digits = 0) {
   if (n === null || n === undefined || Number.isNaN(n)) return "–";
-  return Number(n).toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return Number(n).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function pct(part, whole, digits = 0) {
   if (!whole) return "–";
-  return fmt((100 * part) / whole, digits) + " %";
+  return fmt((100 * part) / whole, digits) + "%";
 }
 
 export function ratio(a, b, digits = 2) {
@@ -46,14 +47,14 @@ export function fmtDate(iso) {
   if (!iso) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("de-DE", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 export function fmtDateShort(iso) {
   if (!iso) return "–";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("de-DE", { year: "2-digit", month: "2-digit", day: "2-digit" });
+  return d.toLocaleDateString("en-GB", { year: "2-digit", month: "2-digit", day: "2-digit" });
 }
 
 export function sideOf(player) {
@@ -144,24 +145,24 @@ export function useAsync(fn, deps) {
 export function floorLabel(z, siteZ, step = 3) {
   if (siteZ === null || siteZ === undefined) return `z ${z.toFixed(0)} m`;
   const level = Math.round((z - siteZ) / step);
-  if (level === 0) return "Site-Ebene";
-  return `${level > 0 ? "+" : ""}${level} Ebene${Math.abs(level) > 1 ? "n" : ""}`;
+  if (level === 0) return "site level";
+  return `${level > 0 ? "+" : ""}${level} level${Math.abs(level) > 1 ? "s" : ""}`;
 }
 
 export function floorBand(z, siteZ, step = 3) {
   return siteZ === null || siteZ === undefined ? Math.round(z / step) : Math.round((z - siteZ) / step);
 }
 
-export const ZONES = [[8, "am Site"], [18, "nahe Site"], [35, "mittlere Distanz"], [Infinity, "weit weg"]];
+export const ZONES = [[8, "on site"], [18, "near site"], [35, "mid range"], [Infinity, "far away"]];
 export function zoneLabel(dist) {
   return ZONES.find(([limit]) => dist < limit)[1];
 }
 
 export const EVENT_LABEL = {
-  kill: "Kill", death: "Tod", downed: "DBNO", revived: "Wiederbelebt", operator_swap: "Operator-Wechsel",
-  plant_start: "Plant-Start", plant_complete: "Plant", disable_start: "Defuse-Start", disable_complete: "Defuse",
-  damage: "Schaden", heal: "Heilung", shot: "Schuss", gadget_deployed: "Gadget gesetzt", gadget_removed: "Gadget weg",
-  drone_deployed: "Drohne", drone_removed: "Drohne weg", wall_hit: "Wandtreffer", reinforcement: "Verstärkung", round_end: "Rundenende", marker: "Marker",
+  kill: "Kill", death: "Death", downed: "DBNO", revived: "Revived", operator_swap: "Operator swap",
+  plant_start: "Plant start", plant_complete: "Plant", disable_start: "Defuse start", disable_complete: "Defuse",
+  damage: "Damage", heal: "Heal", shot: "Shot", gadget_deployed: "Gadget placed", gadget_removed: "Gadget removed",
+  drone_deployed: "Drone", drone_removed: "Drone lost", wall_hit: "Wall hit", reinforcement: "Reinforcement", round_end: "Round end", marker: "Marker",
 };
 export const EVENT_COLOR = {
   kill: "#ff5c5c", death: "#ff5c5c", downed: "#ffcc4d", revived: "#5fd38d", plant_complete: "#ff7a45", plant_start: "#ff7a45", disable_complete: "#52b8ff", disable_start: "#52b8ff",

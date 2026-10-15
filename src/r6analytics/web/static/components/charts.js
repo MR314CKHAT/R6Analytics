@@ -4,7 +4,7 @@ import { fmt } from "../lib/util.js";
 // Horizontal bars (HTML): items [{label, value, color, sub, title}]
 export function Bars({ items, max, format = (v) => fmt(v), labelWidth = 150 }) {
   const top = max ?? Math.max(1, ...items.map((i) => i.value || 0));
-  if (!items.length) return html`<div class="muted small">keine Daten</div>`;
+  if (!items.length) return html`<div class="muted small">no data</div>`;
   return html`<div class="bars">${items.map((it) => html`<div key=${it.label} title=${it.title || ""} style="display:grid;grid-template-columns:${labelWidth}px 1fr 70px;gap:8px;align-items:center;margin:3px 0;font-size:12px">
     <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.label}${it.sub ? html`<span class="faint"> ${it.sub}</span>` : null}</span>
     <span style="height:10px;background:var(--line);border-radius:5px;overflow:hidden"><i style=${`display:block;height:100%;width:${Math.max(0, Math.min(100, (100 * (it.value || 0)) / top))}%;background:${it.color || "var(--accent)"}`}></i></span>
@@ -17,7 +17,7 @@ export function LineChart({ series, height = 180, xMin, xMax, yMin = 0, yMax, xF
   const width = 640;
   const pad = { l: 46, r: 12, t: 10, b: 28 };
   const all = series.flatMap((s) => s.points);
-  if (!all.length) return html`<div class="muted small">keine Daten</div>`;
+  if (!all.length) return html`<div class="muted small">no data</div>`;
   const x0 = xMin ?? Math.min(...all.map((p) => p[0]));
   const x1 = xMax ?? Math.max(...all.map((p) => p[0]));
   const y1 = yMax ?? Math.max(1e-9, ...all.map((p) => p[1]));
@@ -44,7 +44,7 @@ export function Legend({ items }) {
 // Vertical column chart for distributions: items [{label, value, color}]
 export function Columns({ items, height = 120, format = (v) => fmt(v) }) {
   const max = Math.max(1, ...items.map((i) => i.value || 0));
-  if (!items.length) return html`<div class="muted small">keine Daten</div>`;
+  if (!items.length) return html`<div class="muted small">no data</div>`;
   return html`<div style=${`display:flex;align-items:flex-end;gap:4px;height:${height}px`}>
     ${items.map((it) => html`<div key=${it.label} title=${`${it.label}: ${format(it.value)}`} style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0">
       <span class="faint" style="font-size:10px">${format(it.value)}</span>

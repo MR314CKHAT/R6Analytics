@@ -1,12 +1,12 @@
 import { html, useMemo } from "../vendor/preact-htm-standalone.module.js";
 import { api } from "../lib/api.js";
-import { clockLabel, elapsedLabel, fmt, href, navigate, pct, useAsync } from "../lib/util.js";
+import { clockLabel, elapsedLabel, fmt, href, navigate, useAsync } from "../lib/util.js";
 import { distance, positionAt, spread } from "../lib/geometry.js";
 import { Bars, Legend, LineChart } from "../components/charts.js";
 import { Card, Empty, ErrorBox, KeyValue, Loading, Select, SideBadge, Stat, Table } from "../components/ui.js";
 import { matchLabel } from "../components/pickers.js";
 
-const NEAR = 18; // metres: "nahe Site" zone of the protocol
+const NEAR = 18; // metres: "near site" zone of the protocol
 
 // Pure computation over a match detail (round_list with players) and its position samples.
 export function teamAnalytics(match, posData) {
@@ -79,7 +79,7 @@ export function teamAnalytics(match, posData) {
     perRound.push({ id: r.id, round_number: r.round_number, site: r.site, attack: A.name, defense: D.name, winner: winner !== null && winner !== undefined && teams[winner] ? teams[winner].name : "?", winner_side: r.winner_side, win_condition: r.win_condition, firstKill: fk ? `${teams[fk.team_index].name} (${fk.username})` : null, entry, reached, attackersTracked, roamers, spread30, planted: r.planted, kills: r.kills });
   }
   const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-  const spreadSeries = ["Attack", "Defense"].map((side) => ({ label: side === "Attack" ? "Angriff" : "Verteidigung", color: side === "Attack" ? "#ff9d57" : "#4fa8ff", points: [...curve[side]].sort((a, b) => a[0] - b[0]).map(([t, vs]) => [t, mean(vs)]) })).filter((s) => s.points.length > 1);
+  const spreadSeries = ["Attack", "Defense"].map((side) => ({ label: side, color: side === "Attack" ? "#ff9d57" : "#4fa8ff", points: [...curve[side]].sort((a, b) => a[0] - b[0]).map(([t, vs]) => [t, mean(vs)]) })).filter((s) => s.points.length > 1);
   return { teams, perRound, names, mean, spreadSeries, truncated: !!(posData && posData.truncated) };
 }
 
@@ -87,8 +87,8 @@ export function Teams({ matchId, dataVersion }) {
   const matches = useAsync(() => api.matches(), [dataVersion]);
   return html`
     <div class="page-head"><div><div class="crumbs">Analytics</div><h1>Team Analytics</h1></div></div>
-    ${matches.error ? html`<${ErrorBox} error=${matches.error} />` : matches.loading ? html`<${Loading} />` : !matches.data.items.length ? html`<${Empty} title="Noch keine Matches" text="Importiere zuerst Replays." />` : html`<div class="row" style="margin-bottom:14px"><${Select} value=${matchId || ""} placeholder="Match wählen …" options=${matches.data.items.map((m) => ({ value: String(m.id), label: matchLabel(m) }))} onChange=${(v) => v && navigate(`/teams/${v}`)} /></div>`}
-    ${matchId ? html`<${TeamAnalytics} key=${matchId} matchId=${matchId} dataVersion=${dataVersion} />` : html`<${Empty} title="Match wählen" text="Die Team-Auswertung vergleicht beide Teams eines Matches: Seiten, Siegbedingungen, erster Kill, Plants, Spawns, Operatoren und (aus den geschätzten Pfaden) Zeit bis zur Site, Roamer und Streuung." />`}`;
+    ${matches.error ? html`<${ErrorBox} error=${matches.error} />` : matches.loading ? html`<${Loading} />` : !matches.data.items.length ? html`<${Empty} title="No matches yet" text="Import replays first." />` : html`<div class="row" style="margin-bottom:14px"><${Select} value=${matchId || ""} placeholder="Choose a match …" options=${matches.data.items.map((m) => ({ value: String(m.id), label: matchLabel(m) }))} onChange=${(v) => v && navigate(`/teams/${v}`)} /></div>`}
+    ${matchId ? html`<${TeamAnalytics} key=${matchId} matchId=${matchId} dataVersion=${dataVersion} />` : html`<${Empty} title="Choose a match" text="The team analysis compares both teams of a match: sides, win conditions, first kills, plants, spawns, operators and (from the estimated paths) time to site, roamers and spread." />`}`;
 }
 
 function TeamAnalytics({ matchId, dataVersion }) {
@@ -97,57 +97,57 @@ function TeamAnalytics({ matchId, dataVersion }) {
   const ta = useMemo(() => (match.data && !positions.loading ? teamAnalytics(match.data, positions.data) : null), [match.data, positions.data, positions.loading]);
   if (match.error) return html`<${ErrorBox} error=${match.error} retry=${match.reload} />`;
   if (positions.error) return html`<${ErrorBox} error=${positions.error} retry=${positions.reload} />`;
-  if (!ta) return html`<${Loading} text="lade Match und Pfade …" />`;
+  if (!ta) return html`<${Loading} text="loading match and paths …" />`;
   const m = match.data;
   const [T0, T1] = ta.teams;
   const statements = [];
   for (const T of ta.teams) {
-    if (T.attackRounds) statements.push(`${T.name} gewann als Angriff ${T.attackWins} von ${T.attackRounds} Runden${T.plants ? `, plantete in ${T.plants} Angriffsrunden und gewann davon ${T.plantWins}` : ", ohne Plant"}.`);
-    if (T.defenseRounds) statements.push(`${T.name} gewann als Verteidigung ${T.defenseWins} von ${T.defenseRounds} Runden.`);
-    if (T.trackedAttackRounds) statements.push(`${T.name} (Angriff) erreichte in ${T.entryTimes.length} von ${T.trackedAttackRounds} Runden mit Pfaddaten die Site-Nähe (< ${NEAR} m); im Mittel nach ~${elapsedLabel(ta.mean(T.entryTimes) || 0)} Aktionszeit (geschätzte Uhr). ${T.reachedAttackers} von ${T.trackedAttackers} verfolgten Angreifern kamen dort an.`);
-    if (T.roamRounds) statements.push(`${T.name} (Verteidigung) hatte zu Beginn der Aktionsphase im Mittel ${fmt(ta.mean(T.roamers), 1)} Spieler weiter als ${NEAR} m von der Site-Mitte entfernt (${T.roamRounds} Runden mit Pfaddaten).`);
+    if (T.attackRounds) statements.push(`${T.name} won ${T.attackWins} of ${T.attackRounds} attack rounds${T.plants ? `, planted in ${T.plants} of them and won ${T.plantWins} of those` : ", without a plant"}.`);
+    if (T.defenseRounds) statements.push(`${T.name} won ${T.defenseWins} of ${T.defenseRounds} defense rounds.`);
+    if (T.trackedAttackRounds) statements.push(`${T.name} (attack) reached the site area (< ${NEAR} m) in ${T.entryTimes.length} of ${T.trackedAttackRounds} rounds with path data; on average after ~${elapsedLabel(ta.mean(T.entryTimes) || 0)} of action time (estimated clock). ${T.reachedAttackers} of ${T.trackedAttackers} tracked attackers got there.`);
+    if (T.roamRounds) statements.push(`${T.name} (defense) had on average ${fmt(ta.mean(T.roamers), 1)} players more than ${NEAR} m from the site centre at the start of the action phase (${T.roamRounds} rounds with path data).`);
   }
   const fkTotal = T0.firstKills + T1.firstKills;
-  if (fkTotal) statements.push(`Der erste Kill ging ${T0.firstKills}× an ${T0.name} und ${T1.firstKills}× an ${T1.name}; das Team mit dem ersten Kill gewann ${T0.firstKillWins + T1.firstKillWins} von ${fkTotal} Runden.`);
+  if (fkTotal) statements.push(`The first kill went ${T0.firstKills}× to ${T0.name} and ${T1.firstKills}× to ${T1.name}; the team with the first kill won ${T0.firstKillWins + T1.firstKillWins} of ${fkTotal} rounds.`);
   const teamCard = (T) => html`<${Card} key=${T.index} title=${T.name}>
     <div class="grid cols-3" style="margin-bottom:10px">
-      <${Stat} label="Angriff" value=${`${T.attackWins}/${T.attackRounds}`} sub="Siege/Runden" />
-      <${Stat} label="Verteidigung" value=${`${T.defenseWins}/${T.defenseRounds}`} sub="Siege/Runden" />
+      <${Stat} label="Attack" value=${`${T.attackWins}/${T.attackRounds}`} sub="wins/rounds" />
+      <${Stat} label="Defense" value=${`${T.defenseWins}/${T.defenseRounds}`} sub="wins/rounds" />
       <${Stat} label="K / D" value=${`${T.kills} / ${T.deaths}`} />
     </div>
     <${KeyValue} items=${[
-      ["Siegbedingungen", Object.entries(T.winConditions).map(([k, v]) => `${k} ×${v}`).join(", ") || "–"],
-      ["Plants", T.attackRounds ? `${T.plants} von ${T.attackRounds} Angriffsrunden (${T.plantWins} gewonnen)` : "–"],
-      ["Erster Kill / erster Tod", `${T.firstKills} / ${T.firstDeaths} Runden`],
-      ["Zeit bis Site-Nähe", T.entryTimes.length ? `~${elapsedLabel(ta.mean(T.entryTimes))} im Mittel (${T.entryTimes.length} Runden)` : "keine Pfaddaten als Angriff"],
-      ["Streuung Angriff bei 2:30", T.spreads30.length ? `~${fmt(ta.mean(T.spreads30), 0)} m mittlerer Abstand (${T.spreads30.length} Runden)` : "–"],
-      ["Roamer (Verteidigung)", T.roamers.length ? `Ø ${fmt(ta.mean(T.roamers), 1)} Spieler > ${NEAR} m bei Aktionsstart` : "–"],
+      ["Win conditions", Object.entries(T.winConditions).map(([k, v]) => `${k} ×${v}`).join(", ") || "–"],
+      ["Plants", T.attackRounds ? `${T.plants} of ${T.attackRounds} attack rounds (${T.plantWins} won)` : "–"],
+      ["First kill / first death", `${T.firstKills} / ${T.firstDeaths} rounds`],
+      ["Time to site area", T.entryTimes.length ? `~${elapsedLabel(ta.mean(T.entryTimes))} on average (${T.entryTimes.length} rounds)` : "no path data as attack"],
+      ["Attack spread at 2:30", T.spreads30.length ? `~${fmt(ta.mean(T.spreads30), 0)} m mean distance (${T.spreads30.length} rounds)` : "–"],
+      ["Roamers (defense)", T.roamers.length ? `Ø ${fmt(ta.mean(T.roamers), 1)} players > ${NEAR} m at action start` : "–"],
     ]} />
     <div class="grid cols-2" style="margin-top:10px">
-      <div><div class="lbl">Operatoren</div><${Bars} items=${Object.entries(T.operators).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ label: k, value: v, color: "var(--cyan)" }))} labelWidth=${110} /></div>
+      <div><div class="lbl">Operators</div><${Bars} items=${Object.entries(T.operators).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => ({ label: k, value: v, color: "var(--cyan)" }))} labelWidth=${110} /></div>
       <div><div class="lbl">Spawns</div><${Bars} items=${[...Object.entries(T.spawnsAttack).map(([k, v]) => ({ label: k, value: v, color: "var(--attack)" })), ...Object.entries(T.spawnsDefense).map(([k, v]) => ({ label: k, value: v, color: "var(--defense)" }))].sort((a, b) => b.value - a.value).slice(0, 8)} labelWidth=${130} /></div>
     </div>
   </${Card}>`;
   return html`<div class="stack">
-    <div class="row"><a class="btn sm" href=${href(`/matches/${m.id}`)}>Match-Details</a><span class="faint small">${m.map_name} · ${fmt((m.round_list || []).length)} Runden · ${positions.data ? fmt(positions.data.count) + " Positionsproben" : "keine Pfaddaten"}</span>${ta.truncated ? html`<span class="badge warn">Positionsabfrage gekappt</span>` : null}</div>
-    <${Card} title="Aussagen" hint="jede mit Nenner; Zeiten aus der geschätzten Bewegungsuhr">
-      ${statements.length ? html`<ul style="margin:0;padding-left:18px">${statements.map((s, i) => html`<li key=${i} style="margin-bottom:4px">${s}</li>`)}</ul>` : html`<div class="muted small">keine Aussagen möglich (Seitenzuordnung fehlt)</div>`}
+    <div class="row"><a class="btn sm" href=${href(`/matches/${m.id}`)}>Match details</a><span class="faint small">${m.map_name} · ${fmt((m.round_list || []).length)} rounds · ${positions.data ? fmt(positions.data.count) + " position samples" : "no path data"}</span>${ta.truncated ? html`<span class="badge warn">position query capped</span>` : null}</div>
+    <${Card} title="Statements" hint="each with its denominator; times from the estimated movement clock">
+      ${statements.length ? html`<ul style="margin:0;padding-left:18px">${statements.map((s, i) => html`<li key=${i} style="margin-bottom:4px">${s}</li>`)}</ul>` : html`<div class="muted small">no statements possible (side assignment missing)</div>`}
     </${Card}>
     <div class="grid cols-2">${ta.teams.map(teamCard)}</div>
-    <${Card} title="Streuung im Team über die Aktionsphase" hint="mittlerer Abstand lebender Spieler, Mittel über Runden">
-      ${ta.spreadSeries.length ? html`<${LineChart} series=${ta.spreadSeries} xMin=${0} xMax=${180} xFormat=${(v) => clockLabel(v)} yFormat=${(v) => `${fmt(v, 0)} m`} height=${200} /><${Legend} items=${ta.spreadSeries} />` : html`<div class="muted small">keine Pfaddaten</div>`}
+    <${Card} title="Team spread over the action phase" hint="mean distance between living players, averaged over rounds">
+      ${ta.spreadSeries.length ? html`<${LineChart} series=${ta.spreadSeries} xMin=${0} xMax=${180} xFormat=${(v) => clockLabel(v)} yFormat=${(v) => `${fmt(v, 0)} m`} height=${200} /><${Legend} items=${ta.spreadSeries} />` : html`<div class="muted small">no path data</div>`}
     </${Card}>
-    <${Card} title="Je Runde">
+    <${Card} title="Per round">
       <${Table} dense rows=${ta.perRound} rowKey=${(r) => r.id} pageSize=${50} onRowClick=${(r) => navigate(`/viewer/${m.id}/${r.round_number}`)} columns=${[
         { key: "round_number", label: "R", num: true, format: (v) => v + 1 }, { key: "site", label: "Site", format: (v) => v || "?" },
-        { key: "attack", label: "Angriff" }, { key: "winner", label: "Sieger", format: (v, r) => html`${v} <${SideBadge} side=${r.winner_side} />` }, { key: "win_condition", label: "Bedingung", format: (v) => v || "–" },
+        { key: "attack", label: "Attack" }, { key: "winner", label: "Winner", format: (v, r) => html`${v} <${SideBadge} side=${r.winner_side} />` }, { key: "win_condition", label: "Condition", format: (v) => v || "–" },
         { key: "kills", label: "Kills", num: true }, { key: "planted", label: "Plant", format: (v) => (v ? "✓" : "–") },
-        { key: "firstKill", label: "Erster Kill", format: (v) => v || "–" },
-        { key: "entry", label: "Site-Nähe ab", format: (v, r) => (v === null ? html`<span class="faint">${r.attackersTracked ? "nicht erreicht" : "kein Pfad"}</span>` : `~${clockLabel(v)} (${r.reached}/${r.attackersTracked})`) },
-        { key: "roamers", label: "Roamer", num: true, format: (v) => (v === null ? html`<span class="faint">–</span>` : v) },
-        { key: "spread30", label: "Streuung 2:30", num: true, format: (v) => (v === null ? html`<span class="faint">–</span>` : `~${fmt(v, 0)} m`) },
+        { key: "firstKill", label: "First kill", format: (v) => v || "–" },
+        { key: "entry", label: "Site area from", format: (v, r) => (v === null ? html`<span class="faint">${r.attackersTracked ? "not reached" : "no path"}</span>` : `~${clockLabel(v)} (${r.reached}/${r.attackersTracked})`) },
+        { key: "roamers", label: "Roamers", num: true, format: (v) => (v === null ? html`<span class="faint">–</span>` : v) },
+        { key: "spread30", label: "Spread 2:30", num: true, format: (v) => (v === null ? html`<span class="faint">–</span>` : `~${fmt(v, 0)} m`) },
       ]} />
     </${Card}>
-    <div class="note-box">Definitionen: „Site-Nähe“ = Abstand zur Site-Mitte (Mittel der Verteidiger-Spawns) unter ${NEAR} m. „Roamer“ = Verteidiger, der bei Beginn der Aktionsphase weiter als ${NEAR} m von der Site-Mitte steht. „Streuung“ = mittlerer paarweiser Abstand der lebenden Spieler eines Teams. Alle Positionen und Zeiten stammen aus der geschätzten Bewegungsuhr (Median-Fehler ~1,5 s, p90 ~18 s).</div>
+    <div class="note-box">Definitions: "site area" = distance to the site centre (mean of the defenders' spawns) under ${NEAR} m. "Roamer" = defender standing more than ${NEAR} m from the site centre when the action phase starts. "Spread" = mean pairwise distance between the living players of a team. All positions and times come from the estimated movement clock (median error ~1.5 s, p90 ~18 s).</div>
   </div>`;
 }

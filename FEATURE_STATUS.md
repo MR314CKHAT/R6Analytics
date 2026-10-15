@@ -13,7 +13,7 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Rounds, map, site, teams, scores, round end | implemented+tested | header + payload; winner from the score delta |
 | Win condition | partial | DERIVED from events (defuse, elimination, bomb, time); `None` when none applies |
 | Kills, headshots, killer-less deaths, DBNO, revives, health | implemented+tested | kill feed + health component |
-| Damage dealt per player | partial | "probable" attribution (nearest enemy shot); ~half of all hits; shown as such |
+| Damage dealt per player | partial | "probable" attribution (nearest enemy shot): 85% of 957 fatal hits match the kill feed (95% with one shooter, 72% with several); alternatives measured and rejected (docs/WEBAPP.md); shown with its confidence |
 | Shots per player | implemented+tested | total-ammo decreases |
 | Wall hits (holes) per player, large vs small | implemented+tested | destruction updates; position = panel, time estimated |
 | Gadgets/drones placed and removed, per player | partial | counts + item name from the loadout; destroyed-by-whom not decoded |
@@ -30,7 +30,13 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Feature | Status | Note |
 |---|---|---|
 | Dashboard (counts, recent matches, event types, imports, top players, quality) | implemented+tested | |
-| Matches list, search, map/type filters, delete, re-analyse | implemented+tested | search covers map, folder, match id, player |
+| Matches list, search, map/playlist/tag filters, delete, re-analyse | implemented+tested | search covers map, folder, match id, player |
+| Match tags (ranked/scrim/official/custom/casual/other) and statistics scope | implemented+tested | tag from the playlist at import, editable per match; scope applies to Players, dashboard, players CSV (`tests/test_web.py`) |
+| Tracked players (team roster) | implemented+tested | Players page hides randoms by default; totals unchanged |
+| Player statistics table (K/D/A, +/−, K/R, HS%, KOST, survival, entry kills/deaths, traded deaths, plants, defuses, damage, shots, wall hits, paths, operators) + CSV | implemented+tested | derived in `player_totals`; definitions on the page |
+| Round Review scoreboard (K/D/A, HS, damage, score, shots, walls, gadgets, alive) | implemented+tested | assists and score from the in-game scoreboard |
+| Map images (blueprints) with calibration and preview | implemented, not fully tested | user-supplied images in `config/map_images`; calibration by edge coordinates; no images shipped (copyright); no automatic room names |
+| English UI and text protocol | implemented+tested | protocol tests updated |
 | Import: folder browser under allowed roots, multi-select, dedupe (path+size+mtime), progress, cancel, errors per file | implemented+tested | background thread; 409 while running |
 | Import of folders outside the allowed roots | implemented+tested | refused (403), roots configurable under Einstellungen |
 | Match detail: rounds table, scoreboard per round, flow charts, streaks | implemented+tested | |
@@ -51,7 +57,7 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Einstellungen: roots, database, capabilities of the build, import log, shortcuts, security notes, reset local view state | implemented+tested | |
 | Keyboard shortcuts | implemented+tested | Space, arrows, Home/End, n/b, f |
 | Dark mode | implemented+tested | only theme |
-| Persistence (SQLite, WAL, schema version, migrations) | partial | schema v1; an older schema is refused, no automatic migration yet |
+| Persistence (SQLite, WAL, schema version, migrations) | implemented+tested | schema v2; forward migrations in `Store._migrate` (v1 → v2 adds match tags) |
 | Performance: background import, cached round payloads (gzip), pagination, position limits | implemented, not fully tested | 18 rounds: 14k samples, 12k events; viewer loads one round (~1-2 MB JSON) |
 | Security: 127.0.0.1 only, no uploads, path validation, body limit, no shell | implemented+tested | `tests/test_web.py` covers 403/404 cases |
 
@@ -59,12 +65,11 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 
 | Feature | Why |
 |---|---|
-| Map images with calibrated coordinates | no map geometry in the project (would need blueprints + calibration per map) |
+| Automatic room names from blueprints | would need room polygons drawn per map on top of calibrated images; the calibrated image overlay is the first step |
 | Room names on the current build | not recorded by the game (Y10S1 had HUD labels; see `docs/KNOWN_LIMITATIONS.md`) |
 | Who reinforced which wall, who destroyed a gadget | not in the data (team counter / state changes without an actor) |
 | Exact damage source | only probable attribution; melee, explosions, gadgets stay open |
 | Video/clip export, PDF reports | out of scope (text/CSV/JSON/PNG only) |
-| Automatic DB migrations | schema v1 only |
 | Multi-user / remote access | deliberately local (no auth) |
 
 ## Verified on 14 Oct 2026 (real replays)

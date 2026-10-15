@@ -25,8 +25,9 @@ r6a web                                              # same thing through the CL
 The database lives at `<paths.out_dir>/web/r6a.sqlite` (default `out/web/`, git-ignored).
 It stores every round payload complete (gzip JSON) plus normalized tables:
 `matches`, `rounds`, `player_rounds`, `events`, `positions`, `notes`, `imports`,
-`settings`, `schema_version`. A schema change bumps `SCHEMA_VERSION`; an older
-database is refused with a clear error (delete or move it, then re-import).
+`settings`, `schema_version`. A schema change bumps `SCHEMA_VERSION` and adds a
+forward migration in `Store._migrate` (v2: `matches.tag`); a database from a newer
+build is refused.
 
 Time axis everywhere: seconds since the action phase started (preparation negative
 −45..0, action 0..180, post-plant 180..225 ordering only). Values that rest on the
@@ -37,12 +38,12 @@ ESTIMATED movement clock are flagged (`estimated = 1` in `events`, `~` in the UI
 | Method | Route | Notes |
 |---|---|---|
 | GET | `/api/status` | counts, recent imports, event type counts, replay roots |
-| GET/PUT | `/api/settings` | roots, capabilities of the current build; PUT `{extra_roots: [...]}` |
+| GET/PUT | `/api/settings` | roots, capabilities, tags, `stats_tags`, `tracked_players`, `map_images`; PUT `{extra_roots, stats_tags, tracked_players}` |
 | GET | `/api/browse?path=` | folders under an allowed root (no path -> the roots) |
 | POST | `/api/import` | `{folders: [...], force}` -> 202; 409 while one runs |
 | GET | `/api/import/status` · POST `/api/import/cancel` | progress of the background job |
 | GET | `/api/matches?map=&player=&q=&type=` | match list |
-| GET/DELETE | `/api/matches/{id}` | detail (rounds, players, notes) / remove from the database |
+| GET/PATCH/DELETE | `/api/matches/{id}` | detail (rounds, players, notes) / PATCH `{tag}` / remove from the database |
 | POST | `/api/matches/{id}/reanalyze` | re-decode the folder (if still present) or rebuild the analysis from the store |
 | GET | `/api/matches/{id}/analysis` | analysis document (`io/json_out.to_document`) |
 | GET | `/api/matches/{id}/protocol` | text protocol of all rounds (text/plain) |
@@ -50,13 +51,14 @@ ESTIMATED movement clock are flagged (`estimated = 1` in `events`, `~` in the UI
 | GET | `/api/matches/{id}/rounds/{n}/protocol[?json=1]` | protocol of one round |
 | GET | `/api/matches/{id}/rounds/{n}/events` | event rows of one round |
 | GET | `/api/events?match=&round=&types=&actor=&map=&rounds=&limit=&offset=` | global, paginated |
-| GET | `/api/players[?q=]` · `/api/players/{name}` | totals / every player-round |
+| GET | `/api/players[?q=&scope=all&tracked=1]` · `/api/players/{name}` | totals in the statistics scope (K/D/A, KOST, entry kills/deaths, traded deaths, plants, defuses, …) / every player-round |
+| GET/PUT | `/api/mapimages` · `GET /mapimg/{file}` | blueprint images in `config/map_images` with their calibration / the image file (read-only, no traversal) |
 | GET | `/api/maps` · `/api/rounds?map=` | maps with counts / rounds of one map (with players and site centre) |
 | GET | `/api/positions?rounds=1,2&players=a\|b&match=&t_min=&t_max=&limit=` | `[round_pk, username, t, x, y, z]` samples + sides |
 | GET/POST | `/api/notes` · PATCH/DELETE `/api/notes/{id}` | notes, markers, segments (`t`, `t_end`, `category`, `username`) |
 | GET | `/api/export/matches/{id}/{json\|csv\|protocol\|report}` | downloads |
 | GET | `/api/export/matches/{id}/rounds/{n}/{json\|csv\|protocol\|report}` | downloads |
-| GET | `/api/export/players.csv` | all players |
+| GET | `/api/export/players.csv[?scope=all]` | all players (statistics scope applied unless `scope=all`) |
 
 Round numbers in URLs are 0-based (`roundNumber` of the payload); the UI shows R1…
 
@@ -106,3 +108,30 @@ Round numbers in URLs are 0-based (`roundNumber` of the payload); the UI shows R
 Limitations that apply to every page: estimated movement clock (median 1.5 s, p90
 18 s), probable damage attribution, no room names on the current build, team-level
 reinforcement counter only. See `docs/KNOWN_LIMITATIONS.md` and `FEATURE_STATUS.md`.
+
+## Statistics scope, tracked players, map images
+
+* Every match has a `tag` (`ranked`, `scrim`, `official`, `custom`, `casual`, `other`),
+  set from the playlist at import (`default_tag`) and editable in the Matches list.
+  The setting `stats_tags` (Settings → Statistics scope) lists the tags that count
+  for `/api/players`, the dashboard and the players CSV; empty = every match.
+* `tracked_players` (Settings → Tracked players) is the team roster; the Players
+  page shows only these by default (`tracked=1`), everything else stays computed.
+* `player_totals` adds per round: entry kill / entry death (first kill of the round),
+  completed plants and defuses, traded deaths (teammate killed the killer within 5 s
+  on the kill-feed clock) and KOST (kill, objective, survived or traded).
+* Map images live in `config/map_images/` (git-ignored except the README); their
+  calibration (world coordinates of the edges, optional level range) is stored in
+  the `settings` table under `map_images` and served to the canvas views.
+
+## Damage attribution, measured
+
+On 143 rounds (19 matches, Y11S3) the kill feed judged 957 fatal hits: the nearest
+enemy shot named the killer in 813 (85%); when only one enemy had shot within the
+window it was right in 667 of 701 (95%), with several shooters in 146 of 204 (72%),
+and 52 fatal hits had no enemy shot in the window at all (melee, gadgets,
+explosions). Alternatives tried on the ambiguous hits (nearest shooter by position,
+nearest living enemy, weapon-damage plausibility from the probable hits, earlier
+hits on the same victim, most shots in a tighter byte window, nearest shot written
+after the hit) did not beat the current rule beyond noise (best +4 of 146). The
+attacker is therefore reported with its confidence and never counted as a fact.

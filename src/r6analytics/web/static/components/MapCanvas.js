@@ -1,14 +1,27 @@
-// Top-down canvas of world coordinates (metres). No map image exists in the project,
-// so the background is a 10 m grid; positions, tracks, events and heat cells are
-// drawn in the game's own coordinate frame (x right, y up).
+// Top-down canvas of world coordinates (metres). The background is a 10 m grid and,
+// when the user has dropped calibrated blueprint images into config/map_images, those
+// images (x_left/x_right/y_top/y_bottom = world coordinates of the image edges).
 import { html, useEffect, useRef } from "../vendor/preact-htm-standalone.module.js";
 import { boundsOf, heatColor, positionAt } from "../lib/geometry.js";
 
 const GRID = 10;
+const imageCache = new Map();
+function loadImage(url, onReady) {
+  let entry = imageCache.get(url);
+  if (!entry) {
+    const img = new Image();
+    entry = { img, ready: false };
+    img.onload = () => { entry.ready = true; onReady && onReady(); };
+    img.src = url;
+    imageCache.set(url, entry);
+  }
+  return entry;
+}
 
 export function MapCanvas({
   tracks = [], points = [], time = null, trail = "until", floor = null, showNames = true, heat = null,
   height = 560, onPick, fitKey, api, legend, background = "#0b0e13", pointsFollowTime = true, lineWidth = 1.3,
+  images = [], imageAlpha = 0.55,
 }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -17,7 +30,7 @@ export function MapCanvas({
   const props = useRef({});
   const lastFit = useRef(null);
   const drag = useRef(null);
-  props.current = { tracks, points, time, trail, floor, showNames, heat, onPick, background, pointsFollowTime, lineWidth };
+  props.current = { tracks, points, time, trail, floor, showNames, heat, onPick, background, pointsFollowTime, lineWidth, images, imageAlpha };
 
   const fit = () => {
     const canvas = canvasRef.current;
@@ -26,6 +39,7 @@ export function MapCanvas({
     for (const tr of tracks) for (const s of tr.samples) pts.push(s);
     for (const p of points) pts.push(p);
     if (heat) for (const key of heat.cells.keys()) { const [ix, iy] = key.split(",").map(Number); pts.push({ x: ix * heat.cell, y: iy * heat.cell }); }
+    if (!pts.length) for (const im of images) { pts.push({ x: im.x_left, y: im.y_top }); pts.push({ x: im.x_right, y: im.y_bottom }); }
     const b = boundsOf(pts, 6);
     const w = canvas.clientWidth || 600, h = canvas.clientHeight || height;
     if (!b) { view.current = { scale: 4, ox: w / 2, oy: h / 2 }; return; }
@@ -46,10 +60,19 @@ export function MapCanvas({
     const X = (x) => ox + x * scale, Y = (y) => oy - y * scale;
     const inFloor = (z) => !p.floor || p.floor(z);
     ctx.fillStyle = p.background; ctx.fillRect(0, 0, w, h);
+    // blueprint images
+    for (const im of p.images) {
+      if (im.x_left === undefined || im.x_right === undefined || im.y_top === undefined || im.y_bottom === undefined) continue;
+      const entry = loadImage(im.url, draw);
+      if (!entry.ready) continue;
+      ctx.globalAlpha = p.imageAlpha;
+      ctx.drawImage(entry.img, X(im.x_left), Y(im.y_top), (im.x_right - im.x_left) * scale, (im.y_top - im.y_bottom) * scale);
+      ctx.globalAlpha = 1;
+    }
     // grid
     const gx0 = Math.floor((0 - ox) / scale / GRID) * GRID, gx1 = Math.ceil((w - ox) / scale / GRID) * GRID;
     const gy0 = Math.floor((oy - h) / scale / GRID) * GRID, gy1 = Math.ceil(oy / scale / GRID) * GRID;
-    ctx.strokeStyle = "#1c222c"; ctx.lineWidth = 1;
+    ctx.strokeStyle = p.images.length ? "#1c222c66" : "#1c222c"; ctx.lineWidth = 1;
     if ((gx1 - gx0) / GRID < 400) {
       for (let x = gx0; x <= gx1; x += GRID) { ctx.beginPath(); ctx.moveTo(X(x), 0); ctx.lineTo(X(x), h); ctx.stroke(); }
       for (let y = gy0; y <= gy1; y += GRID) { ctx.beginPath(); ctx.moveTo(0, Y(y)); ctx.lineTo(w, Y(y)); ctx.stroke(); }
@@ -184,6 +207,11 @@ export function MapCanvas({
         a.click();
       },
       fullscreen: () => { const el = wrapRef.current; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen && el.requestFullscreen(); },
+      worldAt: (clientX, clientY) => {
+        const r = canvasRef.current.getBoundingClientRect();
+        const { scale, ox, oy } = view.current;
+        return { x: (clientX - r.left - ox) / scale, y: (oy - (clientY - r.top)) / scale };
+      },
     };
   });
   return html`<div class="map-wrap" ref=${wrapRef} style=${`height:${height}px`}>
@@ -191,4 +219,11 @@ export function MapCanvas({
     <div class="map-tip" ref=${tipRef}></div>
     ${legend ? html`<div class="map-legend">${legend}</div>` : null}
   </div>`;
+}
+
+// Images of one map that apply to a floor band (relative z): all images of the map when
+// no z range is set, else those whose [z_min, z_max] contains the band's centre.
+export function imagesFor(all, mapName, zRel = null) {
+  return (all || []).filter((im) => im.calibrated && im.map && mapName && im.map.toLowerCase() === mapName.toLowerCase())
+    .filter((im) => zRel === null || im.z_min === undefined || im.z_max === undefined || (zRel >= im.z_min && zRel <= im.z_max));
 }
