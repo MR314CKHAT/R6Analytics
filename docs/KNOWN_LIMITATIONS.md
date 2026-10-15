@@ -25,9 +25,10 @@ the metrics exist with definitions and reasons, not with numbers.
 |---|---|---|
 | `positions` | partial | world x/y/z per player from the movement section, bound to the player by the operator id in the pawn's spawn record (27/27 rounds complete). Partial only because the TIME of a sample is estimated (`movement_clock`): median 1.5 s, 90th percentile 18 s off at the death anchors. In the payload (`playerPositions`), not in metrics |
 | `movement_clock` | partial | interpolation by payload offset between anchors (prep start, attacker spawn, deaths, round end); never a tick |
-| `wall_destruction` | partial | who hit which panel where (92 % of 7 583 updates carry the player); hole size and kind (foot/head hole, rotation) are not decoded, time estimated |
+| `wall_destruction` | partial | who hit which panel where (92 % of 7 583 updates carry the player); the hole geometry is not decoded. `derive/holes.py` groups hits (2 m, 5 s) into hole events and ESTIMATES the kind from the hit count (20+ hits = large / walkable, 8-19 = medium, less = small); with room polygons the hole is named by the rooms on both sides of the wall. Time estimated |
 | `loadout_items` | partial | weapon/gadget names from the spawn record via `config/game_items.toml` (external MIT table): primaries/secondaries/operator gadgets ~97 % named, universal secondary gadgets ~40 % |
 | `room_locations` on the current build | partial | the file carries no room labels; the web app lets the user draw room polygons per map (Settings -> Rooms) and labels every position with them (`web/rooms.py`). Accuracy = accuracy of the polygons and of the estimated path; nothing is inferred automatically |
+| `reinforcement_attribution` (2026-10-15) | partial, ESTIMATED | the pool is a team counter. `ingest/own_adapter._reinforcement_events`: a pawn writes no position packets while standing still, so the defender with a 3-10 s packet gap without displacement around the pool decrement (event clock, 2 s tolerance) is taken as the one who placed it, at most two per defender. Measured on 16 rounds / 97 decrements: 42 unique (43%), 33 ambiguous (several candidates), 22 none; no ground truth exists, the 2-per-player cap is the only consistency check (0 violations) |
 | `damage_attribution` (measured 2026-10-15) | partial | 957 fatal hits on 143 Y11S3 rounds: nearest enemy shot = killer in 85% (95% with one shooter in the window, 72% with several, 5% no shot in the window). Position-, weapon-damage-, shot-count- and order-based alternatives did not beat it beyond noise (docs/WEBAPP.md); the attacker stays `probable`/`ambiguous`, never a fact |
 | `win_condition` | partial | DERIVED, not read: `DisabledDefuser` (defuse completed), `KilledOpponents` (every opponent in the kill feed), `DefusedBomb` (plant never disabled), `Time` (defence, no plant, action clock at 0:00); anything else stays absent. The header has no win-condition field (`ingest/own_adapter.derive_win_condition`) |
 | `scoreboard kills` | — | the in-game scoreboard credits 2 of 199 kills to a different player than the kill feed; `kills` stays kill-feed based, the scoreboard value is reported separately |
@@ -121,3 +122,13 @@ decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
   and can end up `Flag.OUTCOME_UNRELIABLE`.
 * All measurements come from ONE build (Y10S1_Alpha02). Version rules exist for
   ≥ Y9S1 message feedback, but other builds are untested.
+
+## Attacker field: searched, not found (2026-10-15)
+
+Two byte probes on 144 and 190 fatal hits (`scratchpad` scripts, documented in
+docs/REPLAY_FORMAT.md 16): within ±1200/±1500 bytes of the victim's health
+decrease neither the killer's player entity id (10 random occurrences, max 1 per
+relative offset) nor any entity owned by the killer (weapons, gadgets; no relative
+offset with more than 4 killer vs 2 other occurrences) appears. The health update
+carries no attacker reference; damage attribution stays the shot-proximity
+heuristic.

@@ -48,6 +48,11 @@ export function RoomEditor({ settings, dataVersion }) {
     try { const r = await api.saveRooms(map, rooms); setRooms(r.items); setDirty(false); toast(`${r.items.length} rooms saved for ${map}`, "ok"); } catch (err) { toast(err.message, "error"); }
   };
   const exportJson = () => download(`rooms_${map || "all"}.json`, JSON.stringify(rooms, null, 1), "application/json");
+  const coverage = useAsync(() => (map && !dirty ? api.roomCoverage(map) : Promise.resolve(null)), [map, dirty, roomsQ.data]);
+  const cov = coverage.data && coverage.data.items.length ? coverage.data.items[0] : null;
+  const publish = async () => {
+    try { const r = await api.publishRooms(map); toast(`${r.rooms} rooms written to ${r.written}`, "ok"); } catch (err) { toast(err.message, "error"); }
+  };
   const importJson = (file) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -87,12 +92,14 @@ export function RoomEditor({ settings, dataVersion }) {
           </div>
           <div class="row between">
             <span class="lbl" style="margin:0">Rooms on ${map} (${rooms.length})${dirty ? html` <span style="color:var(--warn)">· unsaved</span>` : ""}</span>
-            <span class="row"><button class="btn primary sm" onClick=${save} disabled=${!dirty}>save</button><button class="btn sm" onClick=${exportJson} disabled=${!rooms.length}>export JSON</button><label class="btn sm">import JSON<input type="file" accept="application/json,.json" style="display:none" onChange=${(e) => e.target.files[0] && importJson(e.target.files[0])} /></label></span>
+            <span class="row"><button class="btn primary sm" onClick=${save} disabled=${!dirty}>save</button><button class="btn sm" onClick=${exportJson} disabled=${!rooms.length}>export JSON</button><button class="btn sm" onClick=${publish} disabled=${!rooms.length || dirty} title="write config/rooms/<map>.json so the whole team gets these rooms">publish to config</button><label class="btn sm">import JSON<input type="file" accept="application/json,.json" style="display:none" onChange=${(e) => e.target.files[0] && importJson(e.target.files[0])} /></label></span>
           </div>
+          ${cov && cov.rooms ? html`<div class="note-box small">Coverage: ${cov.pct}% of ${cov.samples.toLocaleString("en-US")} stored position samples on ${map} fall into a room.${cov.rounds.length && cov.rounds[0].pct !== null && cov.rounds[0].pct < 80 ? ` Lowest rounds: ${cov.rounds.slice(0, 3).map((r) => `R${r.round_number + 1} (match ${r.match_pk}) ${r.pct}%`).join(", ")} – open them in the viewer to see which area is missing.` : ""}</div>` : null}
           <${Table} dense rows=${rooms} rowKey=${(r) => r.name} pageSize=${40} onRowClick=${(r) => setSelected(selected === r.name ? null : r.name)} selectedKey=${selected || undefined} columns=${[
             { key: "name", label: "Room" },
             { key: "z_min", label: "z", format: (v, r) => (r.z_min === undefined && r.z_max === undefined ? "all" : `${r.z_min ?? "−∞"} … ${r.z_max ?? "∞"}`) },
             { key: "points", label: "Pts", num: true, format: (v) => v.length },
+            { key: "source", label: "Source", format: (v) => (v === "database" || !v ? "db" : html`<span title=${v}>file</span>`) },
             { key: "name", label: "", format: (v) => html`<button class="btn sm danger" onClick=${(e) => { e.stopPropagation(); if (confirmDialog(`Delete room ${v}?`)) remove(v); }}>✕</button>` },
           ]} emptyText="no rooms yet" />
         </div>

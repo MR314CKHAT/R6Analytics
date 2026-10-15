@@ -20,6 +20,8 @@ export function TacticalMap({ dataVersion, settings }) {
   const roomsQ = useAsync(() => (sel.map ? api.rooms(sel.map) : Promise.resolve({ items: [] })), [sel.map, dataVersion]);
   const rooms = roomsQ.data ? roomsQ.data.items : [];
   const events = useAsync(() => (sel.key && showEvents ? api.events({ rounds: sel.key, types: EVENT_TYPES, limit: 5000 }) : Promise.resolve(null)), [sel.key, showEvents, dataVersion]);
+  const [showHoles, setShowHoles] = usePersisted("map.holes", false);
+  const holes = useAsync(() => (sel.key && showHoles ? api.holes(sel.key) : Promise.resolve(null)), [sel.key, showHoles, dataVersion]);
   const points = useMemo(() => {
     const pts = [...sel.sitePoints];
     if (events.data) {
@@ -33,8 +35,17 @@ export function TacticalMap({ dataVersion, settings }) {
         pts.push({ x: e.x, y: e.y, z, t: null, color: EVENT_COLOR[e.type] || "#fff", shape: e.type === "death" ? "x" : "diamond", size: e.type === "kill" || e.type === "death" ? 5 : 7, tip: `R${e.round_number + 1} ${clockLabel(e.t, !!e.estimated)} ${text}` });
       }
     }
+    if (holes.data) {
+      for (const h of holes.data.items) {
+        if (sel.players.length && !sel.players.includes(h.username)) continue;
+        const r = sel.roundById.get(h.round_pk);
+        const z = r && r.site_z !== null && r.site_z !== undefined ? h.z - r.site_z : h.z;
+        const where = h.rooms && h.rooms.length >= 2 ? ` between ${h.rooms[0]} and ${h.rooms[1]}` : h.rooms && h.rooms.length ? ` in ${h.rooms[0]}` : "";
+        pts.push({ x: h.x, y: h.y, z, t: null, color: h.hits >= 20 ? "#ffcc4d" : "#a2abb8", shape: "square", size: Math.min(12, 4 + Math.sqrt(h.hits)), alpha: 0.8, tip: `R${h.round_number + 1} ~${clockLabel(h.t)} ${h.username}: ${h.kind}${where}, ${h.hits} ${h.hits === 1 ? "hit" : "hits"}${h.tool ? ", " + h.tool : ""}` });
+      }
+    }
     return pts;
-  }, [events.data, sel.sitePoints, sel.side, sel.players, sel.roundById, sel.positions.data]);
+  }, [events.data, holes.data, sel.sitePoints, sel.side, sel.players, sel.roundById, sel.positions.data]);
   const tracks = useMemo(() => sel.tracks.map((tr) => ({ ...tr, showSpawn: showSpawns, highlight: highlight === tr.key })), [sel.tracks, showSpawns, highlight]);
   const floorFn = floor === "all" ? null : (z) => Math.round(z / 3) === +floor;
   const sampleCount = sel.positions.data ? sel.positions.data.count : 0;
@@ -57,6 +68,7 @@ export function TacticalMap({ dataVersion, settings }) {
             <${Select} value=${trail} options=${[{ value: "all", label: "show paths" }, { value: "none", label: "end points only" }]} onChange=${setTrail} />
             <label class="chk"><input type="checkbox" checked=${showEvents} onChange=${(e) => setShowEvents(e.target.checked)} /> kills / plants</label>
             <label class="chk"><input type="checkbox" checked=${showSpawns} onChange=${(e) => setShowSpawns(e.target.checked)} /> spawns</label>
+            <label class="chk"><input type="checkbox" checked=${showHoles} onChange=${(e) => setShowHoles(e.target.checked)} /> holes (est.)</label>
             ${rooms.length ? html`<label class="chk"><input type="checkbox" checked=${showRooms} onChange=${(e) => setShowRooms(e.target.checked)} /> rooms (${rooms.length})</label>` : null}
           </${SelectionControls}>
         </${Card}>

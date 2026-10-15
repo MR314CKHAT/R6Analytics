@@ -16,6 +16,8 @@ import math
 from collections import defaultdict
 from typing import Any, Callable, Iterable
 
+from ..derive.holes import cluster_holes, describe_hole
+
 ACTION_CLOCK = 180
 PREP_CLOCK = 45
 FLOOR_HEIGHT = 3.0
@@ -258,32 +260,34 @@ def render_round(payload: dict[str, Any], room_of: Callable[[dict[str, Any]], st
             burst_rounds += rounds
             last_t = t
 
-    # wall hits: group within 5 s of estimated time
-    by_user_holes: dict[str, list[tuple[float, bool]]] = defaultdict(list)
+    # wall hits -> hole events (derive/holes.py): size ESTIMATED from the hit count
+    by_user_holes: dict[str, int] = defaultdict(int)
+    hits = []
     for d in payload.get("destructionEvents") or []:
         if d.get("username") and d.get("t") is not None:
-            by_user_holes[d["username"]].append((float(d["t"]), bool(d.get("large"))))
-    for user, holes in by_user_holes.items():
-        holes.sort()
-        start, n, large, last_t = None, 0, 0, None
-        for t, big in holes + [(math.inf, False)]:
-            if start is not None and (t - last_t > 5.0):
-                kind = " (breach / shotgun)" if large else ""
-                add(user, start, f"{_fmt_t(start, True)} makes {_plural(n, 'wall hit')}{kind}")
-                start, n, large = None, 0, 0
-            if t == math.inf:
-                break
-            if start is None:
-                start = t
-            n += 1
-            large += big
-            last_t = t
+            by_user_holes[d["username"]] += 1
+            panel = d.get("panel") or {}
+            hits.append({"t": float(d["t"]), "x": panel.get("x"), "y": panel.get("y"), "z": panel.get("z"), "username": d["username"], "large": bool(d.get("large"))})
+    for hole in cluster_holes(hits):
+        add(hole["username"], hole["t"], f"{_fmt_t(hole['t'], True)} makes {describe_hole(hole, room_of)}")
+
+    # reinforcements attributed to a stationary defender (ESTIMATED, ingest/own_adapter.py)
+    for r in payload.get("reinforcementEvents") or []:
+        if not r.get("username"):
+            continue
+        t = _elapsed_from_event(r)
+        pos = r.get("position")
+        room = room_of(pos) if room_of and pos else None
+        where = f" in {room}" if room else (f" at {site.describe(pos).split(' (')[0]}" if pos and site.ok else "")
+        add(r["username"], t, f"{_fmt_t(t)} reinforces a wall{where} (estimated: stood still while the team pool dropped to {r.get('remaining')})")
 
     # --- team block --------------------------------------------------------------
     pool = payload.get("reinforcements") or {}
     if pool.get("start") is not None:
         changes = [f"{_fmt_t(_elapsed_from_event(c))}" for c in pool.get("changes", []) if c.get("remaining") is not None]
-        lines.append(f"  DEFENSE: {pool.get('used')} of {pool.get('start')} reinforcements (team; who: not recorded) at {', '.join(changes)}")
+        attributed = [r for r in payload.get("reinforcementEvents") or [] if r.get("username")]
+        who = f"; {len(attributed)} attributed to a stationary defender (estimated)" if attributed else "; who: not recorded"
+        lines.append(f"  DEFENSE: {pool.get('used')} of {pool.get('start')} reinforcements (team{who}) at {', '.join(changes)}")
 
     # --- players ------------------------------------------------------------------
     titles = {"Defense": "DEFENSE", "Attack": "ATTACK", None: "NO TEAM (reconnect / no header row)"}
@@ -318,7 +322,7 @@ def render_round(payload: dict[str, Any], room_of: Callable[[dict[str, Any]], st
                 lines.append(f"        {text}")
             dist = _distance(samples)
             shots = sum(r for _, r in by_user_shots.get(user, []))
-            holes = len(by_user_holes.get(user, []))
+            holes = by_user_holes.get(user, 0)
             dealt = sum(int(h.get("amount") or 0) for h in payload.get("healthEvents") or [] if h.get("kind") == "damage" and h.get("attacker") == user and h.get("attribution") == "probable")
             taken = sum(int(h.get("amount") or 0) for h in payload.get("healthEvents") or [] if h.get("kind") == "damage" and h.get("username") == user)
             lines.append(f"      Total: {_plural(shots, 'shot')}, {dealt} damage dealt (probable), {taken} taken, {_plural(holes, 'wall hit')}, ~{dist:.0f} m travelled")

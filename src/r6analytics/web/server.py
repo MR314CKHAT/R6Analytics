@@ -30,6 +30,7 @@ from ..config.models import Config
 from ..ingest.capabilities import resolve_capabilities
 from .exports import PLAYER_ROUND_COLUMNS, csv_text, match_player_rows, match_protocol, match_report, round_report
 from .importer import ImportJob, analysis_document, match_folders
+from ..derive.holes import cluster_holes, rooms_around
 from .rooms import RoomIndex, clean_rooms
 from .store import TAGS, Store
 from ..io.protocol_report import render_round
@@ -38,6 +39,8 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_BODY = 1_000_000
 #: Map images (blueprints) the user drops in; served read-only under /mapimg/<file>.
 MAP_IMAGE_DIR = Path(__file__).resolve().parents[3] / "config" / "map_images"
+#: Room polygons shipped with the project (one JSON list per map); the database can add/override.
+ROOMS_DIR = Path(__file__).resolve().parents[3] / "config" / "rooms"
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".svg")
 
 
@@ -138,8 +141,33 @@ class AppState:
                     out.append(entry)
         return out
 
+    def file_rooms(self) -> list[dict[str, Any]]:
+        """Rooms from config/rooms/*.json (team-shared baseline)."""
+        out: list[dict[str, Any]] = []
+        if ROOMS_DIR.is_dir():
+            for f in sorted(ROOMS_DIR.glob("*.json")):
+                try:
+                    data = json.loads(f.read_text(encoding="utf-8"))
+                    for r in clean_rooms(data if isinstance(data, list) else data.get("items", [])):
+                        r["source"] = f.name
+                        out.append(r)
+                except (OSError, ValueError, TypeError, AttributeError):
+                    continue
+        return out
+
+    def all_rooms(self) -> list[dict[str, Any]]:
+        """File rooms plus database rooms; a database room replaces a file room of the same map and name."""
+        try:
+            db = clean_rooms(json.loads(self.store.get_setting("rooms", "[]") or "[]"))
+        except (ValueError, TypeError):
+            db = []
+        for r in db:
+            r["source"] = "database"
+        keys = {(r["map"].lower(), r["name"].lower()) for r in db}
+        return [r for r in self.file_rooms() if (r["map"].lower(), r["name"].lower()) not in keys] + db
+
     def rooms(self) -> RoomIndex:
-        return RoomIndex.from_json(self.store.get_setting("rooms", "[]"))
+        return RoomIndex(self.all_rooms())
 
     def check_path(self, raw: str) -> Path:
         """Resolve a user-supplied folder and make sure it lies under an allowed root."""
@@ -453,10 +481,11 @@ def api_events(app: AppState, params: dict[str, str], query: dict[str, str], bod
 
 @route("GET", "/api/rooms")
 def api_rooms(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
-    index = app.rooms()
+    rooms = app.all_rooms()
     map_name = query.get("map")
-    rooms = index.rooms_for(map_name) if map_name else [r for rs in index._by_map.values() for r in rs]
-    return json_response({"items": rooms, "maps": sorted({r["map"] for rs in index._by_map.values() for r in rs})})
+    if map_name:
+        rooms = [r for r in rooms if r["map"].lower() == map_name.lower()]
+    return json_response({"items": rooms, "maps": sorted({r["map"] for r in app.all_rooms()}), "folder": str(ROOMS_DIR)})
 
 
 @route("PUT", "/api/rooms")
@@ -468,13 +497,98 @@ def api_rooms_put(app: AppState, params: dict[str, str], query: dict[str, str], 
         incoming = clean_rooms([{**r, "map": body.get("map") or r.get("map")} for r in body["rooms"] if isinstance(r, dict)])
     except ValueError as exc:
         raise ApiError(400, str(exc)) from exc
-    current = app.rooms()
-    kept = [] if not body.get("map") else [r for rs in current._by_map.values() for r in rs if r["map"].lower() != str(body["map"]).lower()]
+    try:
+        current = clean_rooms(json.loads(app.store.get_setting("rooms", "[]") or "[]"))
+    except (ValueError, TypeError):
+        current = []
+    kept = [] if not body.get("map") else [r for r in current if r["map"].lower() != str(body["map"]).lower()]
     merged = kept + incoming
     if len(merged) > 2000:
         raise ApiError(400, "too many rooms")
     app.store.set_setting("rooms", json.dumps(merged, ensure_ascii=False))
     return api_rooms(app, params, {"map": body.get("map") or ""}, None)
+
+
+@route("POST", "/api/rooms/publish")
+def api_rooms_publish(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    """Write the rooms of one map to config/rooms/<map>.json so the team can share them."""
+    if not isinstance(body, dict) or not isinstance(body.get("map"), str) or not body["map"].strip():
+        raise ApiError(400, "body must be {map}")
+    map_name = body["map"].strip()
+    rooms = [{k: v for k, v in r.items() if k != "source"} for r in app.all_rooms() if r["map"].lower() == map_name.lower()]
+    if not rooms:
+        raise ApiError(404, f"no rooms for {map_name}")
+    slug = "".join(ch for ch in map_name.lower() if ch.isalnum() or ch in "-_") or "map"
+    ROOMS_DIR.mkdir(parents=True, exist_ok=True)
+    target = ROOMS_DIR / f"{slug}.json"
+    target.write_text(json.dumps(rooms, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return json_response({"written": str(target), "rooms": len(rooms)})
+
+
+@route("GET", "/api/rooms/coverage")
+def api_rooms_coverage(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    """Share of stored position samples that fall into a room, per map (and per round)."""
+    index = app.rooms()
+    wanted = query.get("map")
+    maps = [wanted] if wanted else sorted({r["map"] for r in app.all_rooms()})
+    out = []
+    with app.store.connect() as conn:
+        for map_name in maps:
+            if not index.rooms_for(map_name):
+                out.append({"map": map_name, "rooms": 0, "samples": 0, "inside": 0, "pct": None, "rounds": []})
+                continue
+            rows = conn.execute(
+                "SELECT p.round_pk, r.round_number, r.match_pk, p.x, p.y, p.z FROM positions p JOIN rounds r ON r.id = p.round_pk WHERE r.map_name = ? COLLATE NOCASE",
+                (map_name,),
+            ).fetchall()
+            per_round: dict[int, list[int]] = {}
+            inside = 0
+            for rpk, number, mpk, x, y, z in rows:
+                hit = index.at(map_name, x, y, z) is not None
+                inside += hit
+                cell = per_round.setdefault(rpk, [0, 0, number, mpk])
+                cell[0] += hit
+                cell[1] += 1
+            rounds = sorted(({"round_pk": k, "round_number": v[2], "match_pk": v[3], "samples": v[1], "pct": round(100 * v[0] / v[1], 1) if v[1] else None} for k, v in per_round.items()), key=lambda r: (r["pct"] if r["pct"] is not None else -1))
+            out.append({"map": map_name, "rooms": len(index.rooms_for(map_name)), "samples": len(rows), "inside": inside, "pct": round(100 * inside / len(rows), 1) if rows else None, "rounds": rounds[:15]})
+    return json_response({"items": out})
+
+
+# --- holes: wall hits -> hole events (derive/holes.py) ------------------------------------
+
+
+def _holes_for(app: AppState, round_pks: list[int], limit: int = 20000) -> list[dict[str, Any]]:
+    rooms = app.rooms()
+    out: list[dict[str, Any]] = []
+    with app.store.connect() as conn:
+        for pk in round_pks:
+            meta = conn.execute("SELECT r.round_number, r.match_pk, r.map_name FROM rounds r WHERE r.id = ?", (pk,)).fetchone()
+            if meta is None:
+                continue
+            rows = conn.execute("SELECT t, x, y, z, actor, detail_json FROM events WHERE round_pk = ? AND type = 'wall_hit' AND actor IS NOT NULL AND t IS NOT NULL LIMIT ?", (pk, limit)).fetchall()
+            hits = [{"t": r["t"], "x": r["x"], "y": r["y"], "z": r["z"], "username": r["actor"], "large": bool(json.loads(r["detail_json"] or "{}").get("large"))} for r in rows if r["x"] is not None]
+            room_of = rooms.resolver(meta["map_name"])
+            for hole in cluster_holes(hits):
+                hole.update({"round_pk": pk, "round_number": meta["round_number"], "match_pk": meta["match_pk"], "map_name": meta["map_name"]})
+                hole["rooms"] = rooms_around(room_of, hole["x"], hole["y"], hole["z"]) if room_of else []
+                out.append(hole)
+    return out
+
+
+@route("GET", r"/api/matches/(?P<id>\d+)/rounds/(?P<n>\d+)/holes")
+def api_round_holes(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    pk = app.store.round_pk(int(params["id"]), int(params["n"]))
+    if pk is None:
+        raise ApiError(404, "round not found")
+    return json_response({"items": _holes_for(app, [pk])})
+
+
+@route("GET", "/api/holes")
+def api_holes(app: AppState, params: dict[str, str], query: dict[str, str], body: Any) -> Response:
+    round_pks = [int(x) for x in (query.get("rounds") or "").split(",") if x.strip().isdigit()][:400]
+    if not round_pks:
+        raise ApiError(400, "rounds parameter required")
+    return json_response({"items": _holes_for(app, round_pks)})
 
 
 @route("GET", "/api/players")

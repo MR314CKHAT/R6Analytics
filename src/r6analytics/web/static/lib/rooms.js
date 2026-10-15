@@ -44,6 +44,30 @@ export function roomPolygons(rooms, zAbs = null, color = "#ffcc4d") {
   }).map((r) => ({ points: r.points, label: r.name, color }));
 }
 
+// Hole kind from the hit count (same thresholds as derive/holes.py, ESTIMATED)
+export function holeKind(hits) {
+  if (hits >= 20) return "large hole (est. walkable)";
+  if (hits >= 8) return "medium hole (est. vault / sight line)";
+  return "small hole(s)";
+}
+
+// Rooms on a circle around a wall panel: two names = the wall sits between them
+export function roomsAround(rooms, x, y, z, radius = 1.2) {
+  const found = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (2 * Math.PI * k) / 8;
+    const name = roomAt(rooms, x + radius * Math.cos(a), y + radius * Math.sin(a), z);
+    if (name && !found.includes(name)) found.push(name);
+  }
+  return found;
+}
+
+export function holeWhere(rooms, hole) {
+  if (!rooms || !rooms.length) return "";
+  const r = roomsAround(rooms, hole.x, hole.y, hole.z);
+  return r.length >= 2 ? ` between ${r[0]} and ${r[1]}` : r.length ? ` in ${r[0]}` : "";
+}
+
 // Seconds per room from a sample track (dt capped like the dwell heatmap)
 export function roomDwell(rooms, samples, cap = 3) {
   const out = {};

@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS player_rounds (
     damage_dealt INTEGER, damage_dealt_ambiguous INTEGER, damage_taken INTEGER,
     shots INTEGER, wall_hits INTEGER, wall_hits_large INTEGER, gadgets_placed INTEGER, drones_deployed INTEGER,
     distance REAL, survived INTEGER, first_kill_t REAL, death_t REAL, downs INTEGER, revives INTEGER,
-    sample_count INTEGER, has_track INTEGER
+    sample_count INTEGER, has_track INTEGER, reinforcements_est INTEGER
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY,
@@ -143,7 +143,7 @@ def player_totals(rows: list[dict[str, Any]], kills: dict[int, list[dict[str, An
     for r in rows:
         by_round.setdefault(r["round_pk"], []).append(r)
     totals: dict[str, dict[str, Any]] = {}
-    sums = ("kills", "deaths", "headshots", "assists", "score", "damage_dealt", "damage_dealt_ambiguous", "damage_taken", "shots", "wall_hits", "gadgets_placed", "drones_deployed", "survived", "has_track", "distance", "downs", "revives")
+    sums = ("kills", "deaths", "headshots", "assists", "score", "damage_dealt", "damage_dealt_ambiguous", "damage_taken", "shots", "wall_hits", "gadgets_placed", "drones_deployed", "survived", "has_track", "distance", "downs", "revives", "reinforcements_est")
 
     def bucket(name: str, profile_id: str | None) -> dict[str, Any]:
         t = totals.get(name)
@@ -235,6 +235,10 @@ class Store:
                 conn.execute("ALTER TABLE matches ADD COLUMN tag TEXT")
             for row in conn.execute("SELECT id, match_type FROM matches WHERE tag IS NULL").fetchall():
                 conn.execute("UPDATE matches SET tag = ? WHERE id = ?", (default_tag(row[1]), row[0]))
+        if version < 3:
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(player_rounds)").fetchall()}
+            if "reinforcements_est" not in cols:
+                conn.execute("ALTER TABLE player_rounds ADD COLUMN reinforcements_est INTEGER")
         conn.execute("UPDATE schema_version SET version = ?", (SCHEMA_VERSION,))
 
     def connect(self) -> sqlite3.Connection:
@@ -322,6 +326,11 @@ class Store:
         event_rows: list[dict[str, Any]],
         position_rows: list[tuple[str, float, float, float, float]],
     ) -> int:
+        old = conn.execute("SELECT id FROM rounds WHERE match_pk = ? AND round_number = ? AND filename = ?", (match_pk, summary["round_number"], filename)).fetchone()
+        saved_notes = []
+        if old is not None:
+            # a re-decode must not lose the user's notes and markers (ON DELETE CASCADE)
+            saved_notes = [dict(r) for r in conn.execute("SELECT t, t_end, username, category, text, created_at, updated_at FROM notes WHERE round_pk = ?", (old["id"],)).fetchall()]
         conn.execute("DELETE FROM rounds WHERE match_pk = ? AND round_number = ? AND filename = ?", (match_pk, summary["round_number"], filename))
         cur = conn.execute(
             "INSERT INTO rounds(match_pk, round_number, filename, path, file_size, file_mtime, map_name, site, winner_team, winner_side, win_condition, "
@@ -340,16 +349,21 @@ class Store:
         )
         round_pk = int(cur.lastrowid)
         number = summary["round_number"]
+        for n in saved_notes:
+            conn.execute(
+                "INSERT INTO notes(match_pk, round_pk, t, t_end, username, category, text, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                (match_pk, round_pk, n["t"], n["t_end"], n["username"], n["category"], n["text"], n["created_at"], n["updated_at"]),
+            )
         conn.executemany(
             "INSERT INTO player_rounds(round_pk, match_pk, round_number, username, profile_id, player_id, team_index, side, operator, loadout_json, spawn, spawn_x, spawn_y, spawn_z, "
             "kills, deaths, headshots, assists, score, damage_dealt, damage_dealt_ambiguous, damage_taken, shots, wall_hits, wall_hits_large, gadgets_placed, drones_deployed, "
-            "distance, survived, first_kill_t, death_t, downs, revives, sample_count, has_track) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "distance, survived, first_kill_t, death_t, downs, revives, sample_count, has_track, reinforcements_est) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [
                 (
                     round_pk, match_pk, number, r["username"], r["profile_id"], r["player_id"], r["team_index"], r["side"], r["operator"], r["loadout_json"], r["spawn"],
                     r["spawn_x"], r["spawn_y"], r["spawn_z"], r["kills"], r["deaths"], r["headshots"], r["assists"], r["score"], r["damage_dealt"], r["damage_dealt_ambiguous"],
                     r["damage_taken"], r["shots"], r["wall_hits"], r["wall_hits_large"], r["gadgets_placed"], r["drones_deployed"], r["distance"], r["survived"],
-                    r["first_kill_t"], r["death_t"], r["downs"], r["revives"], r["sample_count"], r["has_track"],
+                    r["first_kill_t"], r["death_t"], r["downs"], r["revives"], r["sample_count"], r["has_track"], r.get("reinforcements_est"),
                 )
                 for r in player_rows
             ],
@@ -456,7 +470,7 @@ class Store:
                 d = dict(r)
                 for key in ("team_names_json", "scores_json", "starting_scores_json", "quality_json"):
                     d[key[:-5]] = json.loads(d.pop(key) or "null")
-                d["players"] = [dict(p) for p in conn.execute("SELECT username, profile_id, team_index, side, operator, loadout_json, spawn, kills, deaths, headshots, assists, score, damage_dealt, damage_dealt_ambiguous, damage_taken, shots, wall_hits, wall_hits_large, gadgets_placed, drones_deployed, distance, survived, first_kill_t, death_t, downs, revives, sample_count, has_track FROM player_rounds WHERE round_pk = ? ORDER BY team_index, username", (r["id"],)).fetchall()]
+                d["players"] = [dict(p) for p in conn.execute("SELECT username, profile_id, team_index, side, operator, loadout_json, spawn, kills, deaths, headshots, assists, score, damage_dealt, damage_dealt_ambiguous, damage_taken, shots, wall_hits, wall_hits_large, gadgets_placed, drones_deployed, distance, survived, first_kill_t, death_t, downs, revives, sample_count, has_track, reinforcements_est FROM player_rounds WHERE round_pk = ? ORDER BY team_index, username", (r["id"],)).fetchall()]
                 for p in d["players"]:
                     p["loadout"] = json.loads(p.pop("loadout_json") or "{}")
                 out["round_list"].append(d)

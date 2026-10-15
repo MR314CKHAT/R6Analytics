@@ -108,6 +108,7 @@ class HitAttribution:
     attacker_entity_id: int | None
     confidence: str | None  # PROBABLE | AMBIGUOUS | None
     gap_bytes: int | None
+    candidates: tuple[int, ...] = ()  # every enemy that shot inside the window, nearest first
 
 
 def attribute_hits(
@@ -140,7 +141,10 @@ def attribute_hits(
             out.append(HitAttribution(None, None, None))
             continue
         nearest = min(candidates, key=lambda shot: abs(offset - shot.offset))
-        shooters = {shot.player_entity_id for shot in candidates}
-        confidence = PROBABLE if len(shooters) == 1 else AMBIGUOUS
-        out.append(HitAttribution(nearest.player_entity_id, confidence, offset - nearest.offset))
+        ordered_ids: list[int] = []
+        for shot in sorted(candidates, key=lambda shot: abs(offset - shot.offset)):
+            if shot.player_entity_id not in ordered_ids:
+                ordered_ids.append(shot.player_entity_id)
+        confidence = PROBABLE if len(ordered_ids) == 1 else AMBIGUOUS
+        out.append(HitAttribution(nearest.player_entity_id, confidence, offset - nearest.offset, tuple(ordered_ids)))
     return out

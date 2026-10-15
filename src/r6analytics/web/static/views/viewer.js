@@ -16,7 +16,8 @@ export const EVENT_GROUPS = [
   { id: "walls", label: "Wall hits", types: ["wall_hit"] },
   { id: "damage", label: "Damage", types: ["damage"] },
   { id: "shots", label: "Shots", types: ["shot"] },
-  { id: "other", label: "Other", types: ["operator_swap", "heal", "reinforcement"] },
+  { id: "reinf", label: "Reinforcements", types: ["reinforcement"] },
+  { id: "other", label: "Other", types: ["operator_swap", "heal"] },
 ];
 
 // Health of one player at elapsed time t, from the round's health events (hpAfter).
@@ -55,7 +56,8 @@ export function eventPoints(model, types, hidden) {
     if (e.type === "kill") pts.push({ ...base, shape: "diamond", size: 6 });
     else if (e.type === "death") pts.push({ ...base, shape: "x", size: 6 });
     else if (e.type === "downed" || e.type === "revived") pts.push({ ...base, shape: "ring", size: 6 });
-    else if (e.type === "wall_hit") pts.push({ ...base, shape: "square", size: 5, alpha: 0.7 });
+    else if (e.type === "wall_hit") pts.push({ ...base, shape: "square", size: e.hole ? Math.min(12, 4 + Math.sqrt(e.hole.hits)) : 5, alpha: 0.7 });
+    else if (e.type === "reinforcement") pts.push({ ...base, shape: "square", size: 7, color: "#4fa8ff" });
     else if (e.type.startsWith("plant") || e.type.startsWith("disable")) pts.push({ ...base, shape: "diamond", size: 8 });
     else if (e.type.startsWith("gadget") || e.type.startsWith("drone")) pts.push({ ...base, shape: "square", size: 6 });
     else if (e.type === "damage") pts.push({ ...base, shape: "circle", size: 2.5, alpha: 0.7 });
@@ -78,11 +80,13 @@ export function Viewer({ matchId, round, dataVersion, route, settings }) {
 
 function RoundViewer({ matchId, round, dataVersion, initialT, settings }) {
   const data = useAsync(() => api.round(matchId, round), [matchId, round, dataVersion]);
-  const model = useMemo(() => (data.data ? roundModel(data.data) : null), [data.data]);
+  const mapNameEarly = data.data ? data.data.meta.map_name : null;
+  const roomsEarly = useAsync(() => (mapNameEarly ? api.rooms(mapNameEarly) : Promise.resolve({ items: [] })), [mapNameEarly]);
+  const model = useMemo(() => (data.data ? roundModel(data.data, roomsEarly.data ? roomsEarly.data.items : []) : null), [data.data, roomsEarly.data]);
   const [t, setT] = useState(initialT ?? -45);
   const [selected, setSelected] = useState(null);
   const [hidden, setHidden] = useState([]);
-  const [groups, setGroups] = usePersisted("viewer.groups", { fights: true, objective: true, gadgets: true, walls: true, damage: false, shots: false, other: false });
+  const [groups, setGroups] = usePersisted("viewer.groups", { fights: true, objective: true, gadgets: true, walls: true, reinf: true, damage: false, shots: false, other: false });
   const [floor, setFloor] = useState("all");
   const [trail, setTrail] = usePersisted("viewer.trail", "until");
   const [names, setNames] = usePersisted("viewer.names", true);
@@ -91,9 +95,7 @@ function RoundViewer({ matchId, round, dataVersion, initialT, settings }) {
   const mapApi = useRef(null);
   const listRef = useRef(null);
   useEffect(() => { if (data.data) setNotes(data.data.notes || []); }, [data.data]);
-  const mapName = data.data ? data.data.meta.map_name : null;
-  const roomsQ = useAsync(() => (mapName ? api.rooms(mapName) : Promise.resolve({ items: [] })), [mapName]);
-  const rooms = roomsQ.data ? roomsQ.data.items : [];
+  const rooms = roomsEarly.data ? roomsEarly.data.items : [];
   const types = useMemo(() => new Set(EVENT_GROUPS.filter((g) => groups[g.id]).flatMap((g) => g.types)), [groups]);
   const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
   const events = useMemo(() => (model ? model.events.filter((e) => types.has(e.type) && (!selected || e.actor === selected || e.target === selected)) : []), [model, types, selected]);

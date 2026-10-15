@@ -65,7 +65,7 @@ def test_protocol_lists_every_fact_with_its_marker() -> None:
     assert "0:50 PLANTS the defuser" in text
     assert "Post-plant 0:20 fires (1 round)" in text
     assert "1:43 fires (3 rounds)" in text  # burst of two writes within 2 s
-    assert "~1:50 makes 2 wall hits (breach / shotgun)" in text
+    assert "~1:50 makes small hole(s), 2 hits, breach / shotgun" in text
     assert "Prep 0:30 places BARBED WIRE" in text
     assert "Prep 0:45 places drone" in text and text.count("places drone") == 1  # swap / phase-end artefacts dropped
     assert "heals" not in text  # preparation refills are not heals

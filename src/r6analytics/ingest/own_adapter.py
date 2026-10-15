@@ -51,10 +51,12 @@ Anything that cannot be decoded is ``None``/absent plus a note in
 
 from __future__ import annotations
 
+import math
+
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Callable, Any
 
 from .. import __version__
 from ..config.models import Config
@@ -541,6 +543,7 @@ def build_round_payload(
         "playerPositions": movement["tracks"],
         "destructionEvents": movement["destruction"],
         "movementClock": movement["clock"],
+        "reinforcementEvents": movement["reinforcement_events"],
         "playerRooms": [
             {
                 "username": player.get("username"),
@@ -766,6 +769,7 @@ def _health_events(
                         {
                             "attacker": username_of(attribution.attacker_entity_id),
                             "attribution": attribution.confidence,
+                            "attackerCandidates": [username_of(e) for e in attribution.candidates],
                         }
                         if kind == "damage" and attribution is not None
                         else {}
@@ -929,6 +933,88 @@ def derive_win_condition(
     return None
 
 
+_REINFORCE_GAP_MIN_S = 3.0    # a pawn that does not move writes no position packets: a gap this long ...
+_REINFORCE_GAP_MAX_S = 10.0   # ... (but not an AFK-length one) ...
+_REINFORCE_STILL_M = 0.6      # ... with no displacement across it is a player standing still
+_REINFORCE_TOLERANCE_S = 2.0  # event clock vs estimated movement clock
+_REINFORCE_MAX_PER_PLAYER = 2 # the game hands every defender two reinforcements
+
+
+def _reinforcement_events(
+    pool: tuple[Any, ...],
+    clock: _Clock,
+    estimate: Callable[[int], float | None],
+    positions: dict[int, list[Any]],
+    pawn_of: dict[int, int],
+    side_of: dict[int, str | None],
+    username_of: Any,
+    death_offsets: dict[int, int] | None = None,
+) -> list[dict[str, Any]]:
+    """Who placed a reinforcement - ESTIMATED from the position stream.
+
+    The pool is a team counter without a player or a wall. A pawn only writes
+    position packets while it moves, so a defender placing a reinforcement
+    (~4.6 s animation) leaves a 3-14 s gap with no displacement in its packet
+    stream. The pool decrement (event clock) must fall into that gap, with 2.5 s
+    tolerance for the estimated movement clock. Exactly one such defender ->
+    ``estimated``; several -> ``ambiguous`` (candidates listed, no username);
+    none -> unattributed. The place is the packet before the gap.
+    """
+    deaths = death_offsets or {}
+    defenders = [p for p, side in side_of.items() if side == "Defense" and positions.get(pawn_of.get(p, -1))]
+    gaps: dict[int, list[tuple[float, float, Any]]] = {}
+    for player in defenders:
+        samples = positions[pawn_of[player]]
+        out_gaps: list[tuple[float, float, Any]] = []
+        prev = None
+        prev_t = None
+        for sample in samples:
+            t = estimate(sample.offset)
+            if t is None:
+                continue
+            if prev is not None and prev_t is not None:
+                gap = t - prev_t
+                if _REINFORCE_GAP_MIN_S <= gap <= _REINFORCE_GAP_MAX_S and math.hypot(sample.x - prev.x, sample.y - prev.y) < _REINFORCE_STILL_M:
+                    out_gaps.append((prev_t, t, prev))
+            prev, prev_t = sample, t
+        gaps[player] = out_gaps
+    out: list[dict[str, Any]] = []
+    previous: int | None = None
+    placed: dict[int, int] = {}
+    for write in pool:
+        if previous is not None and write.remaining < previous:
+            seconds = clock.at(write.offset)
+            elapsed = clock.elapsed_action(write.offset)
+            still: list[tuple[float, int, dict[str, float]]] = []
+            if elapsed is not None:
+                for player in defenders:
+                    if player in deaths and deaths[player] < write.offset:
+                        continue
+                    if placed.get(player, 0) >= _REINFORCE_MAX_PER_PLAYER:
+                        continue
+                    for t_a, t_b, sample in gaps[player]:
+                        if t_a - _REINFORCE_TOLERANCE_S <= elapsed <= t_b + _REINFORCE_TOLERANCE_S:
+                            still.append((abs(elapsed - (t_a + t_b) / 2), player, {"x": round(sample.x, 2), "y": round(sample.y, 2), "z": round(sample.z, 2)}))
+                            break
+            still.sort(key=lambda item: item[0])
+            if len(still) == 1:
+                placed[still[0][1]] = placed.get(still[0][1], 0) + 1
+            out.append(
+                {
+                    "time": _clock(seconds) if seconds is not None else None,
+                    "timeInSeconds": seconds,
+                    "phase": clock.phase(write.offset),
+                    "remaining": write.remaining,
+                    "username": username_of(still[0][1]) if len(still) == 1 else None,
+                    "candidates": [username_of(p) for _, p, _ in still],
+                    "confidence": "estimated" if len(still) == 1 else ("ambiguous" if still else None),
+                    "position": still[0][2] if len(still) == 1 else None,
+                }
+            )
+        previous = write.remaining
+    return out
+
+
 def _xyz(position: tuple[float, float, float]) -> dict[str, float]:
     x, y, z = position
     return {"x": round(x, 2), "y": round(y, 2), "z": round(z, 2)}
@@ -1046,11 +1132,19 @@ def _movement(
         for pawn, player in mapping.items()
         if positions.get(pawn)
     }
+    death_offsets: dict[int, int] = {}
+    for snap in snapshots:
+        if snap.state == STATE_DEAD:
+            death_offsets.setdefault(snap.player_entity_id, snap.offset)
+    reinforcement_events = _reinforcement_events(
+        decode_reinforcement_pool(data), clock, estimate, positions, pawn_of, side_of, username_of, death_offsets
+    )
     return {
         "spawn_of_player": spawn_of_player,
         "first_position": first_position,
         "tracks": tracks,
         "destruction": destruction,
+        "reinforcement_events": reinforcement_events,
         "clock": {
             "kind": "estimated",
             "anchors": len(movement_clock.anchors),

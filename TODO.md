@@ -38,10 +38,10 @@ Legend: **[done]** proven by a test/gate · **[wip]** in progress · **[open]** 
 | Reinforcements per round (team) | [done] | pool starts at 10 in 27/27 + 36/36 rounds (`decoder/utility.py`) |
 | Gadget usage per player | [wip] | counts decoded (partial): type not decoded, Solis/Iana/Amaru missed |
 | Shots per player | [done] | magazine decreases on owned weapons, 27/27 rounds + Y11S3 (`decoder/weapons.py`, `decoder/ownership.py`) |
-| Damage source (who hit whom) | [wip] | not in the data; probable attribution by nearest enemy shot: 122/133 fatal hits agree, 683/1583 hits attributed (`damage_attribution` = partial) |
+| Damage source (who hit whom) | [done as far as the data allows] | no attacker field (REPLAY_FORMAT 16); nearest-shot rule 85% on 957 fatal hits; ambiguous hits carry every candidate |
 | Gadgets placed / removed per player | [done] | deployable arrays with owner, clock, room (`decoder/deployables.py`); removed = destroyed or picked up, destroyer unknown |
-| Who reinforced which wall | [open] | pool elements carry no wall/player; next rule: the defender standing still at a wall during the pool decrement (positions + estimated clock) |
-| Wall destruction (holes, rotations) | [wip] | who hit which panel where: 6993/7583 updates with player (`decoder/destruction.py`); hole size/kind (polygon rule) open, time estimated |
+| Who reinforced which wall | [wip, estimated] | packet-gap rule (`_reinforcement_events`): 43% unique, 34% ambiguous, 23% none on 16 rounds / 97 decrements, capped at 2 per defender; no ground truth; the wall itself stays unknown (position of the defender + room polygon instead) |
+| Wall destruction (holes, rotations) | [wip] | who hit which panel where: 6993/7583 updates with player (`decoder/destruction.py`); hole events with ESTIMATED kind from hit counts and rooms on both sides (`derive/holes.py`); real geometry (polygon rule) open |
 | Loadout names (weapons, gadgets) | [done] | from the spawn record + `config/game_items.toml` (external MIT table); ~97 % named except universal secondary gadgets |
 | Rooms on the current build | [done, manual] | not in the file; the web app lets the user draw room polygons per map on a calibrated blueprint (Settings -> Rooms, `web/rooms.py`); protocol, viewer, positioning and events then name rooms; without polygons the protocol uses site distance + floor |
 | Text protocol per round and player | [done] | `r6a protocol` (`io/protocol_report.py`): loadout, movement by zone/floor, shots, hits, kills with distance, gadgets, wall hits, defuser, DBNO; estimated/probable values marked |

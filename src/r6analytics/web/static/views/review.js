@@ -98,6 +98,7 @@ function RoundReview({ matchId, round, dataVersion }) {
   const match = useAsync(() => api.match(matchId), [matchId, dataVersion]);
   const proto = useAsync(() => api.roundProtocol(matchId, round), [matchId, round, dataVersion]);
   const keyEvents = useAsync(() => api.events({ match: matchId, round, types: "kill,death,downed,revived,plant_complete,disable_complete", limit: 500 }), [matchId, round, dataVersion]);
+  const holes = useAsync(() => api.roundHoles(matchId, round), [matchId, round, dataVersion]);
   const [notes, setNotes] = useState([]);
   const [filter, setFilter] = useState("");
   const [player, setPlayer] = useState("");
@@ -181,6 +182,14 @@ function RoundReview({ matchId, round, dataVersion }) {
             </div>
             <div>${n.text}</div>
           </div>`) : html`<div class="muted small">No notes for this round yet. Clicking an event below copies its time into the new note.</div>`}
+        </div>
+      </${Card}>
+      <${Card} title="Holes and rotates" hint="estimated from wall hits (2 m / 5 s clusters)">
+        <div class="event-list" style="max-height:220px">
+          ${holes.data ? (holes.data.items.length ? holes.data.items.map((h, i) => html`<div key=${i} class="ev" onClick=${() => { setEditing(null); setDraft({ ...draft, t: h.t, username: h.username }); }}>
+            <span class="t">~${clockLabel(h.t)}</span><span class="dot" style="background:#a2abb8;flex:none"></span>
+            <span>${h.username}: ${h.kind}${h.rooms && h.rooms.length >= 2 ? ` between ${h.rooms[0]} and ${h.rooms[1]}` : h.rooms && h.rooms.length ? ` in ${h.rooms[0]}` : ""}, ${h.hits} ${h.hits === 1 ? "hit" : "hits"}${h.tool ? ", " + h.tool : ""}</span>
+          </div>`) : html`<div class="muted small">no wall hits with a player in this round</div>`) : html`<${Loading} />`}
         </div>
       </${Card}>
       <${Card} title="Key events" hint="click = use the time">

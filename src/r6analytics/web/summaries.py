@@ -227,6 +227,7 @@ def player_round_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "revives": revives,
                 "sample_count": len(samples),
                 "has_track": 1 if samples else 0,
+                "reinforcements_est": sum(1 for r in payload.get("reinforcementEvents") or [] if r.get("username") == name),
             }
         )
     return rows
@@ -331,10 +332,19 @@ def event_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     for d in payload.get("destructionEvents") or []:
         t = d.get("t")
         rows.append(_row(float(t) if t is not None else None, None, "wall_hit", d.get("username"), None, pos=d.get("panel"), value=1.0, estimated=True, detail={"large": bool(d.get("large"))}))
-    pool = payload.get("reinforcements") or {}
-    for c in pool.get("changes") or []:
-        t = elapsed_of(c)
-        rows.append(_row(t, c, "reinforcement", None, None, value=float(c.get("remaining")), detail={"remaining": c.get("remaining")}))
+    reinforcement_events = payload.get("reinforcementEvents")
+    if reinforcement_events:
+        for r in reinforcement_events:
+            t = elapsed_of(r)
+            rows.append(
+                _row(t, r, "reinforcement", r.get("username"), None, pos=r.get("position"), value=float(r.get("remaining") or 0), estimated=bool(r.get("username")),
+                     detail={"remaining": r.get("remaining"), "confidence": r.get("confidence"), "candidates": r.get("candidates") or []})
+            )
+    else:
+        pool = payload.get("reinforcements") or {}
+        for c in pool.get("changes") or []:
+            t = elapsed_of(c)
+            rows.append(_row(t, c, "reinforcement", None, None, value=float(c.get("remaining")), detail={"remaining": c.get("remaining")}))
     end = payload.get("roundEnd") or {}
     if end:
         rows.append(_row(elapsed_of(end), end, "round_end", None, None))

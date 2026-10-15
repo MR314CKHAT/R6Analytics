@@ -13,9 +13,11 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Rounds, map, site, teams, scores, round end | implemented+tested | header + payload; winner from the score delta |
 | Win condition | partial | DERIVED from events (defuse, elimination, bomb, time); `None` when none applies |
 | Kills, headshots, killer-less deaths, DBNO, revives, health | implemented+tested | kill feed + health component |
-| Damage dealt per player | partial | "probable" attribution (nearest enemy shot): 85% of 957 fatal hits match the kill feed (95% with one shooter, 72% with several); alternatives measured and rejected (docs/WEBAPP.md); shown with its confidence |
+| Damage dealt per player | partial | "probable" attribution (nearest enemy shot): 85% of 957 fatal hits match the kill feed (95% with one shooter, 72% with several); alternatives measured and rejected, no attacker field in the file (REPLAY_FORMAT 16); ambiguous hits list every candidate shooter |
 | Shots per player | implemented+tested | total-ammo decreases |
 | Wall hits (holes) per player, large vs small | implemented+tested | destruction updates; position = panel, time estimated |
+| Hole events with estimated kind (small / medium / large-walkable) and the rooms on both sides | implemented+tested | `derive/holes.py`, `tests/test_holes_and_reinforcements.py`; kind = hit-count estimate, not geometry |
+| Who placed a reinforcement (estimated, packet-gap rule, max 2 per defender) | partial | `_reinforcement_events`; 43% unique, 34% ambiguous, 23% none on 97 decrements, no ground truth; needs re-decoded rounds |
 | Gadgets/drones placed and removed, per player | partial | counts + item name from the loadout; destroyed-by-whom not decoded |
 | Reinforcements | partial | team counter only (who reinforced which wall: not in the data) |
 | Operator, spawn, loadout (weapons, gadgets) | implemented+tested | spawn records; unknown new items stay `null` |
@@ -36,7 +38,7 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Player statistics table (K/D/A, +/−, K/R, HS%, KOST, survival, entry kills/deaths, traded deaths, plants, defuses, damage, shots, wall hits, paths, operators) + CSV | implemented+tested | derived in `player_totals`; definitions on the page |
 | Round Review scoreboard (K/D/A, HS, damage, score, shots, walls, gadgets, alive) | implemented+tested | assists and score from the in-game scoreboard |
 | Map images (blueprints) with calibration and preview | implemented, not fully tested | user-supplied images in `config/map_images`; calibration by edge coordinates and absolute z range; no images shipped (copyright) |
-| Room polygon editor (click vertices, z range, export/import JSON) and room names everywhere | implemented, not fully tested | `tests/test_rooms.py`, `tests/test_web.py` cover the backend; the editor was checked in the browser via the API |
+| Room polygon editor (click vertices, z range, export/import JSON, publish to config/rooms, coverage check) and room names everywhere | implemented, not fully tested | `tests/test_rooms.py`, `tests/test_web.py`; rooms from `config/rooms/*.json` ship with the project, the database adds/overrides |
 | English UI and text protocol | implemented+tested | protocol tests updated |
 | Import: folder browser under allowed roots, multi-select, dedupe (path+size+mtime), progress, cancel, errors per file | implemented+tested | background thread; 409 while running |
 | Import of folders outside the allowed roots | implemented+tested | refused (403), roots configurable under Einstellungen |

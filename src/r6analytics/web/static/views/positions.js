@@ -44,12 +44,12 @@ export function Positions({ matchId, round, dataVersion }) {
 
 function RoundPositions({ matchId, round, dataVersion }) {
   const data = useAsync(() => api.round(matchId, round), [matchId, round, dataVersion]);
-  const model = useMemo(() => (data.data ? roundModel(data.data) : null), [data.data]);
+  const mapNameEarly = data.data ? data.data.meta.map_name : null;
+  const roomsEarly = useAsync(() => (mapNameEarly ? api.rooms(mapNameEarly) : Promise.resolve({ items: [] })), [mapNameEarly]);
+  const model = useMemo(() => (data.data ? roundModel(data.data, roomsEarly.data ? roomsEarly.data.items : []) : null), [data.data, roomsEarly.data]);
   const [t, setT] = useState(0);
   const tMax = model ? Math.max(1, Math.ceil(model.tMax)) : 180;
-  const mapName = data.data ? data.data.meta.map_name : null;
-  const roomsQ = useAsync(() => (mapName ? api.rooms(mapName) : Promise.resolve({ items: [] })), [mapName]);
-  const rooms = roomsQ.data ? roomsQ.data.items : [];
+  const rooms = roomsEarly.data ? roomsEarly.data.items : [];
   const distSeries = useMemo(() => (model && model.site ? model.tracks.map((tr) => ({ label: tr.label, color: tr.color, points: tr.samples.filter((s) => s.t !== null && s.t !== undefined).map((s) => [s.t, model.distToSite(s)]) })).filter((s) => s.points.length > 1) : []), [model]);
   const spreadSeries = useMemo(() => {
     if (!model) return [];

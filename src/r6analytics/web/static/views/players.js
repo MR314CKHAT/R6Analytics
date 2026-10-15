@@ -51,6 +51,7 @@ const COLUMNS = [
   { key: "entry_deaths", label: "Entry D", num: true, title: "rounds with the first death of the round" },
   { key: "traded", label: "Traded", num: true, title: "deaths answered by a teammate within 5 s" },
   { key: "plants", label: "Plants", num: true }, { key: "defuses", label: "Defuses", num: true },
+  { key: "reinforcements_est", label: "Reinf (est.)", num: true, title: "reinforcements attributed by the packet-gap rule (estimated; needs re-decoded rounds)", format: (v) => (v === null || v === undefined ? "–" : v) },
   { key: "damage_dealt", label: "Dmg/R", num: true, title: "probable damage dealt per round", sortValue: (p) => p.damage_dealt / Math.max(1, p.rounds), format: (v, p) => fmt(v / Math.max(1, p.rounds), 0) },
   { key: "damage_taken", label: "Taken/R", num: true, sortValue: (p) => p.damage_taken / Math.max(1, p.rounds), format: (v, p) => fmt(v / Math.max(1, p.rounds), 0) },
   { key: "shots", label: "Shots/R", num: true, sortValue: (p) => p.shots / Math.max(1, p.rounds), format: (v, p) => fmt(v / Math.max(1, p.rounds), 1) },

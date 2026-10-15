@@ -53,7 +53,10 @@ ESTIMATED movement clock are flagged (`estimated = 1` in `events`, `~` in the UI
 | GET | `/api/events?match=&round=&types=&actor=&map=&rounds=&limit=&offset=` | global, paginated |
 | GET | `/api/players[?q=&scope=all&tracked=1]` · `/api/players/{name}` | totals in the statistics scope (K/D/A, KOST, entry kills/deaths, traded deaths, plants, defuses, …) / every player-round |
 | GET/PUT | `/api/mapimages` · `GET /mapimg/{file}` | blueprint images in `config/map_images` with their calibration / the image file (read-only, no traversal) |
-| GET/PUT | `/api/rooms[?map=]` | user-drawn room polygons (`{map, name, points, z_min?, z_max?}`); PUT `{map, rooms}` replaces the rooms of one map |
+| GET/PUT | `/api/rooms[?map=]` | room polygons from `config/rooms/*.json` plus the database (`source`); PUT `{map, rooms}` replaces the database rooms of one map |
+| POST | `/api/rooms/publish` | `{map}` writes `config/rooms/<map>.json` (team-shared baseline) |
+| GET | `/api/rooms/coverage[?map=]` | share of stored position samples inside a room, per map and the weakest rounds |
+| GET | `/api/matches/{id}/rounds/{n}/holes` · `/api/holes?rounds=` | hole events clustered from wall hits (`derive/holes.py`) with estimated kind and the rooms on both sides |
 | GET | `/api/maps` · `/api/rounds?map=` | maps with counts / rounds of one map (with players and site centre) |
 | GET | `/api/positions?rounds=1,2&players=a\|b&match=&t_min=&t_max=&limit=` | `[round_pk, username, t, x, y, z]` samples + sides |
 | GET/POST | `/api/notes` · PATCH/DELETE `/api/notes/{id}` | notes, markers, segments (`t`, `t_end`, `category`, `username`) |

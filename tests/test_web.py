@@ -185,3 +185,19 @@ def test_api_rooms_round_trip_and_room_names(app_server) -> None:
     assert status == 200 and b"Everywhere: " in body
     status, data = _json(f"{base}/api/rooms", "PUT", {"map": "Bank", "rooms": []})
     assert status == 200 and data["items"] == []
+
+
+def test_re_import_keeps_notes_of_the_round(app_server) -> None:
+    base, store, match_pk = app_server
+    status, note = _json(f"{base}/api/notes", "POST", {"match_pk": match_pk, "round_pk": store.round_pk(match_pk, 2), "t": 10.0, "category": "key", "text": "keep me"})
+    assert status == 201
+    payload = _payload()
+    summary = round_summary(payload)
+    with store.connect() as conn:
+        store.replace_round(
+            conn, match_pk, summary, payload, path="x", filename="R03.rec", file_size=1, file_mtime=2.0, quality=(),
+            player_rows=player_round_rows(payload), event_rows=event_rows(payload), position_rows=position_rows(payload),
+        )
+    new_pk = store.round_pk(match_pk, 2)  # SQLite may reuse the rowid; the note must follow either way
+    status, data = _json(f"{base}/api/notes?round_pk={new_pk}")
+    assert status == 200 and [n["text"] for n in data["items"]] == ["keep me"]

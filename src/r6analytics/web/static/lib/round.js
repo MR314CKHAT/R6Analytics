@@ -1,6 +1,7 @@
 // Round payload -> view model shared by viewer, review, positions, compare, teams.
 import { ACTION_CLOCK, PREP_CLOCK, SIDE_COLOR, clockLabel, floorBand, zoneLabel } from "./util.js";
 import { distance, positionAt } from "./geometry.js";
+import { holeKind, holeWhere, roomAt } from "./rooms.js";
 
 const ATTACK = ["#ff9d57", "#ffbe8a", "#ff7a45", "#f6c97f", "#ff8e75"];
 const DEFENSE = ["#4fa8ff", "#8ccbff", "#52b8ff", "#6f8fff", "#9fdcff"];
@@ -14,7 +15,7 @@ export function elapsedOf(e) {
   return null;
 }
 
-export function roundModel({ meta, payload, notes = [] }) {
+export function roundModel({ meta, payload, notes = [] }, rooms = []) {
   const roles = Object.fromEntries((payload.teams || []).map((t, i) => [i, t.role]));
   const counters = { Attack: 0, Defense: 0 };
   const players = (payload.players || []).map((p) => {
@@ -63,7 +64,8 @@ export function roundModel({ meta, payload, notes = [] }) {
     const t = elapsedOf(h);
     if (h.kind === "damage") {
       const conf = h.attribution === "probable" ? "probable" : h.attribution === "ambiguous" ? "ambiguous" : null;
-      const src = h.attacker ? ` from ${h.attacker} (${conf})` : " (source unknown)";
+      const cands = h.attackerCandidates && h.attackerCandidates.length > 1 ? h.attackerCandidates.join(" or ") : h.attacker;
+      const src = h.attacker ? ` from ${conf === "ambiguous" && cands ? cands : h.attacker} (${conf})` : " (source unknown)";
       push(t, "damage", h.attacker, h.username, `${h.username} takes ${h.amount} damage${src}, ${h.hpAfter} HP left`, { pos: posOf(h.username, t), amount: h.amount, attribution: h.attribution });
     } else if (h.kind === "heal" && (t === null || t >= 0)) push(t, "heal", h.username, null, `${h.username} heals ${h.amount} to ${h.hpAfter} HP`);
   }
@@ -91,20 +93,37 @@ export function roundModel({ meta, payload, notes = [] }) {
       n += rounds; last = t;
     }
   }
+  // wall hits -> hole events: same clustering as derive/holes.py (2 m, 5 s), kind ESTIMATED from the hit count
   const hitsBy = {};
-  for (const d of payload.destructionEvents || []) if (d.username && d.t !== null && d.t !== undefined) (hitsBy[d.username] ||= []).push([d.t, !!d.large, d.panel]);
+  for (const d of payload.destructionEvents || []) if (d.username && d.t !== null && d.t !== undefined && d.panel) (hitsBy[d.username] ||= []).push(d);
+  const holes = [];
   for (const [name, list] of Object.entries(hitsBy)) {
-    list.sort((a, b) => a[0] - b[0]);
-    let start = null, n = 0, large = 0, last = null, panel = null;
-    for (const [t, big, pnl] of [...list, [Infinity, false, null]]) {
-      if (start !== null && t - last > 5) { push(start, "wall_hit", name, null, `${name} makes ${n} wall hits${large ? " (breach / shotgun)" : ""}`, { estimated: true, count: n, large, pos: panel }); start = null; n = 0; large = 0; }
-      if (t === Infinity) break;
-      if (start === null) { start = t; panel = pnl; }
-      n += 1; large += big ? 1 : 0; last = t;
+    list.sort((a, b) => a.t - b.t);
+    const clusters = [];
+    for (const d of list) {
+      const c = clusters.find((k) => d.t - k.tLast <= 5 && Math.hypot(d.panel.x - k.x, d.panel.y - k.y) <= 2 && Math.abs(d.panel.z - k.z) <= 2.5);
+      if (c) { const n = c.hits; c.x = (c.x * n + d.panel.x) / (n + 1); c.y = (c.y * n + d.panel.y) / (n + 1); c.z = (c.z * n + d.panel.z) / (n + 1); c.hits = n + 1; c.large += d.large ? 1 : 0; c.tLast = d.t; }
+      else clusters.push({ username: name, t: d.t, tLast: d.t, x: d.panel.x, y: d.panel.y, z: d.panel.z, hits: 1, large: d.large ? 1 : 0 });
+    }
+    for (const c of clusters) {
+      c.kind = holeKind(c.hits);
+      const tool = c.large ? ", breach / shotgun" : "";
+      holes.push(c);
+      push(c.t, "wall_hit", name, null, `${name} makes ${c.kind}${holeWhere(rooms, c)}, ${c.hits} ${c.hits === 1 ? "hit" : "hits"}${tool}`, { estimated: true, count: c.hits, large: c.large, pos: { x: c.x, y: c.y, z: c.z }, hole: c });
     }
   }
-  const pool = payload.reinforcements || {};
-  for (const c of pool.changes || []) push(elapsedOf(c), "reinforcement", null, null, `reinforcement placed (team, ${c.remaining} left)`, { remaining: c.remaining });
+  const reinforcementEvents = payload.reinforcementEvents || null;
+  if (reinforcementEvents) {
+    for (const r of reinforcementEvents) {
+      const t = elapsedOf(r);
+      const room = r.position && rooms.length ? roomAt(rooms, r.position.x, r.position.y, r.position.z) : null;
+      if (r.username) push(t, "reinforcement", r.username, null, `${r.username} reinforces a wall${room ? " in " + room : ""} (estimated: packet gap at the pool drop, ${r.remaining} left)`, { estimated: true, remaining: r.remaining, pos: r.position });
+      else push(t, "reinforcement", null, null, `reinforcement placed (team, ${r.remaining} left${r.candidates && r.candidates.length ? "; candidates: " + r.candidates.join(", ") : "; nobody attributable"})`, { remaining: r.remaining });
+    }
+  } else {
+    const pool = payload.reinforcements || {};
+    for (const c of pool.changes || []) push(elapsedOf(c), "reinforcement", null, null, `reinforcement placed (team, ${c.remaining} left)`, { remaining: c.remaining });
+  }
   events.sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity));
   const end = payload.roundEnd ? elapsedOf(payload.roundEnd) : null;
   const maxSample = Math.max(0, ...tracks.flatMap((tr) => tr.samples.map((s) => s.t ?? 0)));
@@ -114,7 +133,7 @@ export function roundModel({ meta, payload, notes = [] }) {
   const teams = (payload.teams || []).map((t, i) => ({ ...t, index: i }));
   const winner = teams.find((t) => t.won) || null;
   return {
-    meta, payload, notes, players, byName, tracks, trackOf, events, deathT, tMax, end, site, floors, teams, winner,
+    meta, payload, notes, players, byName, tracks, trackOf, events, deathT, tMax, end, site, floors, teams, winner, holes, rooms,
     markers: events.filter((e) => ["kill", "death", "downed", "revived", "plant_complete", "disable_complete", "plant_start", "disable_start"].includes(e.type) && e.t !== null).map((e) => ({ t: e.t, type: e.type, label: e.text })),
     movementClock: payload.movementClock || {},
     zoneOf(sample) { return site ? zoneLabel(distance(sample, site)) : "?"; },

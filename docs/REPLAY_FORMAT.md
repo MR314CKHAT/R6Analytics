@@ -772,3 +772,20 @@ imported matches (`Match-2026-10-14_20-37-49`, `Match-2026-10-14_21-33-49`):
 Win conditions are not stored in the header on either build; since this date the
 adapter derives them from decoded events (defuse, elimination, bomb, time) and leaves
 the field absent otherwise (`derive_win_condition`, docs/KNOWN_LIMITATIONS.md).
+
+## 16. Attacker reference near health updates: negative result (2026-10-15)
+
+Question: does the health decrease of a victim reference the attacker? Method: for
+every fatal hit (the victim's last hp decrease before its kill record) count, per
+relative byte offset, how often (a) the killer's player entity id and (b) any entity
+owned by the killer (ownership map, weapons and gadgets) occur within ±1200 / ±1500
+bytes, versus the same ids of other players.
+
+| Probe | Fatal hits | Killer-id occurrences | Best relative offset |
+|---|---|---|---|
+| player entity id (u32/u64 LE) | 144 | 10 in total, scattered | 1 occurrence, 0 for others |
+| killer-owned entities (u32/u64 LE) | 190 | 2 602 vs 8 172 for other players (proportional to entity counts) | 4 vs 2 |
+
+No relative offset stands out: the health chain does not reference the attacker,
+its weapon or its gadget. Damage attribution therefore stays the shot-proximity
+rule of 11.13 (measured 85 % on fatal hits).
