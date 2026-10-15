@@ -574,8 +574,8 @@ reinforcements of the corpus:
 | weapon-slot `03994083` in hand (`3BD73FC1` = 1) at the decrement | 84 | 43 | 71 |
 | scoreboard score +10/+5 of a defender within 6000 bytes before | 77 | 88 | 33 |
 
-None is usable; `reinforcement_attribution` stays `unavailable`. The player's
-position next to the wall would settle it (section 14).
+None of these is usable. The interaction END right after the decrement is -
+section 17 (2026-10-15).
 
 ## 14. Movement section (first ~80 % of the payload): positions, pawns, destruction
 
@@ -789,3 +789,74 @@ bytes, versus the same ids of other players.
 No relative offset stands out: the health chain does not reference the attacker,
 its weapon or its gadget. Damage attribution therefore stays the shot-proximity
 rule of 11.13 (measured 85 % on fatal hits).
+
+## 17. Reinforcement attribution by the interaction end (2026-10-15)
+
+Question: the in-game replay shows who is reinforcing; where is that in the file?
+Everything was measured on the Y11S3 Steam folder (4 matches, 42 rounds, 352 pool
+decrements of 11.10), timing by BYTE distance inside the event section, which is
+the stream the pool write itself lives in (the estimated movement clock is too
+coarse for this).
+
+**Tried and rejected** (each on >= 150 decrements, baseline: a random preparation
+second is within 1.5 s of a decrement in 30 % of cases):
+
+| Candidate | Result |
+|---|---|
+| per-player state fields `6FD528EB` (phase 0-5) / `66AC7724` (kind 0-4) / `A4DC8DD4` as a STATE at the decrement | generic action states, hundreds of runs per round; every defender starts the round in kind 2/3; runs end at a decrement no more often than chance |
+| the per-player interaction entity of the defuser (`decoder/defuser.py`, class `B2216BF3`) | carries only plant (state 0, 7 s) and disable (state 1, 7 s) countdowns; 0 of 231 decrements have a countdown ending nearby |
+| ownership edges (new entities) within [-6, +1] s of a decrement | nothing above baseline |
+| world-object movement packets `C0 08` (pawn reference at body offset 39) | gadget attachments to wall panels by both sides, 117 vs 272 decrements, timing unrelated |
+| scoreboard `score` increases (+10 dominant) within +-6000 bytes | flat gap histogram, 4/11 agreement with other rules |
+| reinforcement slot (`0EAA2BE0` / `03994083`) in hand (`3BD73FC1 = 1`) at the decrement | 93 of 156 decrements have several defenders holding it |
+| packet gap in the position stream (the earlier rule, 43 % unique) | 27/32 agreement with the rule below where both pick; superseded |
+
+**Found.** The reinforcer's interaction component (link `E8D1E539`, class
+`579FB57B` under the player, the same component that owns the weapon and gadget
+slots) writes one reset chain shortly after the pool write:
+
+```
+23 [component] 66AC7724 04 00000000   (kind = 0)
+22             6FD528EB 04 00000000   (phase = 0)
+22             EBF61650 08 0..0       (target = none; absent in ~25 %)
+22             5118B327 01 01
+22             EA5F1410 01 01
+```
+
+| Measurement (352 decrements) | Result |
+|---|---|
+| gap pool write -> reinforcer's reset | 200-1400 bytes, peak 400-800 (2000-byte window) |
+| another defender's reset in the same window | ~1 % per defender and 250-byte bucket |
+| exactly one defender with a reset in the window (`probable`) | 267 (76 %) |
+| two defenders (`ambiguous`, nearest picked, both listed) | 72 (20 %) |
+| none | 13 (4 %); mostly two walls finishing within ~2 s, where the pool is written twice before either reset |
+| agreement with the independent in-hand signal (slot `03994083` field `3BD73FC1` 1 -> 0 within 1000 bytes after the decrement; exists in 45 % of the cases because players keep the next reinforcement in hand) | probable 143/143, ambiguous 25/33 |
+| reinforcements per defender per round | 1-6 (the pool is shared since the team-pool change; no per-player cap) |
+
+A wider window for bunched decrements (first write may take a reset after the
+second write) was tried: it only moved probable attributions to ambiguous and
+recovered one decrement, so the window stays fixed. The kind/phase values do not
+tell reinforcing from other interactions (the same reset chain closes every
+interaction), so the START of a reinforcement, cancelled reinforcements and
+"in cams" remain unknown. Decoder: `decoder/interactions.py`
+(`decode_interaction_ends`, `attribute_reinforcements`), payload
+`reinforcementEvents[].confidence` = `probable` / `ambiguous` / absent, player
+totals count `probable` only. No oracle names the reinforcer: capability
+`reinforcement_attribution` = **partial**.
+
+### 17.1 "In cams" / "in a drone": not found (2026-10-15)
+
+The in-game replay shows when an operator is in cameras or a drone. Probes on the
+Y11S3 Steam folder (2 rounds each, event section and movement section):
+
+| Candidate | Result |
+|---|---|
+| any 4/8-byte field value or `1b` link child equal to a player entity id | none, apart from the roster (numeric player id written once on the player's own component at round start) |
+| the same for pawn ids and numeric player ids | none |
+| the two drone deployable entities per attacker (11.14) | only the state field `FFFD5262` (1 / 0 / 2), written at deployment, nothing while driving |
+| the spawn record's companion entity (14.2) | writes no movement packets at all |
+| F0 entities with movement packets that are not pawns | spawn type `F8 1F` with the pawn id at body offset 44 = the player's **weapons** (packets `30 01` / `38 01` / `10 04` while in hand: a defender's two weapon entities have complementary packet episodes); `C0 1F` / `E0 1F` entities without an owner stream `40 04` packets continuously from spawn to round end (default cameras / world gadgets?) |
+
+So possession is not written as a reference, and a camera does not say who is
+looking through it. A defender in cams is at best "pawn standing still with no
+weapon in hand", which also describes reinforcing or being idle - not decoded.

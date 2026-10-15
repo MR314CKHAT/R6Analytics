@@ -17,9 +17,9 @@ and its numbers were compared with the API/protocol output; it is not a unit tes
 | Shots per player | implemented+tested | total-ammo decreases |
 | Wall hits (holes) per player, large vs small | implemented+tested | destruction updates; position = panel, time estimated |
 | Hole events with estimated kind (small / medium / large-walkable) and the rooms on both sides | implemented+tested | `derive/holes.py`, `tests/test_holes_and_reinforcements.py`; kind = hit-count estimate, not geometry |
-| Who placed a reinforcement (estimated, packet-gap rule, max 2 per defender) | partial | `_reinforcement_events`; 43% unique, 34% ambiguous, 23% none on 97 decrements, no ground truth; needs re-decoded rounds |
+| Who placed a reinforcement (interaction end after the pool drop) | implemented+tested | `decoder/interactions.py`, `tests/test_interactions.py`; 76% probable, 20% ambiguous (candidates listed, not counted), 4% none on 352 decrements; 143/143 probable ones agree with the independent in-hand signal; the wall itself is not in the data; needs re-decoded rounds |
 | Gadgets/drones placed and removed, per player | partial | counts + item name from the loadout; destroyed-by-whom not decoded |
-| Reinforcements | partial | team counter only (who reinforced which wall: not in the data) |
+| Reinforcements | partial | team counter plus the probable reinforcer (interaction end); which wall is not in the data |
 | Operator, spawn, loadout (weapons, gadgets) | implemented+tested | spawn records; unknown new items stay `null` |
 | Player positions (x/y/z) | implemented+tested | pawn spawn records, ~1 sample/s; 1 pawn per round may stay unmapped |
 | Movement clock | partial | ESTIMATED (anchors: spawns, deaths, round end; median 1.5 s, p90 18 s); flagged `~` |

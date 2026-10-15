@@ -15,7 +15,7 @@ export const EVENT_GROUPS = [
   { id: "gadgets", label: "Gadgets / drones", types: ["gadget_deployed", "gadget_removed", "drone_deployed", "drone_removed"] },
   { id: "walls", label: "Wall hits", types: ["wall_hit"] },
   { id: "damage", label: "Damage", types: ["damage"] },
-  { id: "shots", label: "Shots", types: ["shot"] },
+  { id: "shots", label: "Shots / reloads", types: ["shot", "reload"] },
   { id: "reinf", label: "Reinforcements", types: ["reinforcement"] },
   { id: "other", label: "Other", types: ["operator_swap", "heal"] },
 ];
@@ -191,7 +191,7 @@ function RoundViewer({ matchId, round, dataVersion, initialT, settings }) {
               return html`<div key=${p.username} class=${"player-row" + (selected === p.username ? " sel" : "") + (hiddenSet.has(p.username) ? " off" : "")} onClick=${() => setSelected(selected === p.username ? null : p.username)}>
                 <span class="dot" style=${`background:${p.color}`}></span>
                 <span class="name" title=${`${p.username} · ${Object.values(p.loadout).filter(Boolean).join(" / ") || "loadout unknown"}`}>${p.username}<div class="meta">${p.operator || "?"} · spawn ${p.spawn || "?"}${tr ? "" : " · no path"}</div></span>
-                <span class="meta right" style="min-width:70px">${dead ? html`<b style="color:var(--bad)">dead</b>` : st.state === "dbno" ? html`<b style="color:var(--warn)">DBNO</b>` : `${st.hp} HP`}${pos && !dead ? html`<div>${roomOf(pos) ? roomOf(pos) + " · " : ""}${model.zoneOf(pos)}</div>` : null}</span>
+                <span class="meta right" style="min-width:70px">${dead ? html`<b style="color:var(--bad)">dead</b>` : st.state === "dbno" ? html`<b style="color:var(--warn)">DBNO</b>` : `${st.hp} HP`}${!dead && model.magazineAt(p.username, t) ? html`<div title="rounds in the magazine of the weapon last written">mag ${model.magazineAt(p.username, t).rounds}</div>` : null}${pos && !dead ? html`<div>${roomOf(pos) ? roomOf(pos) + " · " : ""}${model.zoneOf(pos)}</div>` : null}</span>
                 <button class="btn sm" title="show / hide path" onClick=${(e) => { e.stopPropagation(); setHidden(hiddenSet.has(p.username) ? hidden.filter((x) => x !== p.username) : [...hidden, p.username]); }}>${hiddenSet.has(p.username) ? "○" : "●"}</button>
               </div>`;
             })}

@@ -111,7 +111,7 @@ note = "Breach/utility EFFECTS (wall opened, gadget hit) are not decoded; see re
 
 [capability.reinforcements]
 status = "verified"
-note = "Team reinforcement pool (defending team entity, field 67DE20F8): written 10 at round start in every measured round (27/27 Y10S1, 36/36 Y11S3 sample), counts down per reinforcement. Team level only - the reinforcer is not attributed."
+note = "Team reinforcement pool (defending team entity, field 67DE20F8): written 10 at round start in every measured round (27/27 Y10S1, 36/36 Y11S3 sample), counts down per reinforcement. The reinforcer: see reinforcement_attribution."
 
 [capability.gadget_usage]
 status = "partial"
@@ -154,8 +154,8 @@ status = "partial"
 note = "Deployable state 2 = removed, which is destroyed OR picked up; the data does not say which, nor by whom."
 
 [capability.reinforcement_attribution]
-status = "unavailable"
-note = "The pool elements (10 per round) switch to deployed exactly when the team pool counts down, but carry no wall and no player reference; interaction-state and score-delta rules were tested on 198 reinforcements and are not reliable (docs 11.14)."
+status = "partial"
+note = "The reinforcer's interaction component is reset 200-1400 bytes after the pool write (docs 17): nearest reset within 2000 bytes = probable (76 % of 352 decrements), a second defender's reset in the window = ambiguous (20 %, not counted), 4 % none; 143/143 probable agree with the independent in-hand signal. No oracle, and the wall is never referenced."
 
 [capability.aim_direction]
 status = "unavailable"

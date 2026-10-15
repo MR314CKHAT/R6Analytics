@@ -240,6 +240,23 @@ def render_round(payload: dict[str, Any], room_of: Callable[[dict[str, Any]], st
         verb = "places" if d.get("event") == "deployed" else "loses (destroyed or picked up)"
         add(user, t, f"{_fmt_t(t)} {verb} {what}")
 
+    # reloads (magazine refilled; shell-by-shell reloads within 3 s are one reload)
+    open_reloads: dict[tuple[str, int], list[Any]] = {}
+    for m in payload.get("magazineEvents") or []:
+        if not m.get("reload"):
+            continue
+        t = _elapsed_from_event(m)
+        key = (m.get("username"), m.get("weapon"))
+        current = open_reloads.get(key)
+        if current and t is not None and current[1] is not None and t - current[1] <= 3.0:
+            current[1], current[2] = t, m.get("rounds")
+        else:
+            open_reloads[key] = [t, t, m.get("rounds")]
+            add(m.get("username"), t, "")  # placeholder, replaced below
+    for (user, weapon), (t0, _, rounds) in open_reloads.items():
+        events[user] = [e for e in events[user] if e[2] != ""]
+        add(user, t0, f"{_fmt_t(t0)} reloads weapon {weapon} to {rounds} rounds")
+
     # shots: group bursts within 2 s
     by_user_shots: dict[str, list[tuple[float, int]]] = defaultdict(list)
     for s in payload.get("shotEvents") or []:
@@ -271,7 +288,7 @@ def render_round(payload: dict[str, Any], room_of: Callable[[dict[str, Any]], st
     for hole in cluster_holes(hits):
         add(hole["username"], hole["t"], f"{_fmt_t(hole['t'], True)} makes {describe_hole(hole, room_of)}")
 
-    # reinforcements attributed to a stationary defender (ESTIMATED, ingest/own_adapter.py)
+    # reinforcements attributed by the interaction end after the pool drop (decoder/interactions.py)
     for r in payload.get("reinforcementEvents") or []:
         if not r.get("username"):
             continue
@@ -279,14 +296,18 @@ def render_round(payload: dict[str, Any], room_of: Callable[[dict[str, Any]], st
         pos = r.get("position")
         room = room_of(pos) if room_of and pos else None
         where = f" in {room}" if room else (f" at {site.describe(pos).split(' (')[0]}" if pos and site.ok else "")
-        add(r["username"], t, f"{_fmt_t(t)} reinforces a wall{where} (estimated: stood still while the team pool dropped to {r.get('remaining')})")
+        others = [c for c in r.get("candidates") or [] if c != r["username"]]
+        how = f"{r.get('confidence') or 'probable'}: interaction ended as the team pool dropped to {r.get('remaining')}"
+        if others:
+            how += f"; also possible: {', '.join(others)}"
+        add(r["username"], t, f"{_fmt_t(t)} reinforces a wall{where} ({how})")
 
     # --- team block --------------------------------------------------------------
     pool = payload.get("reinforcements") or {}
     if pool.get("start") is not None:
         changes = [f"{_fmt_t(_elapsed_from_event(c))}" for c in pool.get("changes", []) if c.get("remaining") is not None]
         attributed = [r for r in payload.get("reinforcementEvents") or [] if r.get("username")]
-        who = f"; {len(attributed)} attributed to a stationary defender (estimated)" if attributed else "; who: not recorded"
+        who = f"; {len(attributed)} attributed by the interaction end (probable)" if attributed else "; who: not attributable"
         lines.append(f"  DEFENSE: {pool.get('used')} of {pool.get('start')} reinforcements (team{who}) at {', '.join(changes)}")
 
     # --- players ------------------------------------------------------------------

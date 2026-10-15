@@ -104,6 +104,70 @@ def decode_shots(
 
 
 @dataclass(frozen=True)
+class MagazineWrite:
+    """The magazine of a player's weapon after one write (rounds loaded)."""
+
+    offset: int
+    player_entity_id: int
+    weapon_entity_id: int
+    rounds: int
+    reload: bool  # the magazine grew (a reload) rather than shrank (shots)
+
+
+def decode_magazines(
+    payload: bytes,
+    player_entities: set[int] | frozenset[int],
+    ownership: Ownership | None = None,
+    start: int = 0,
+) -> tuple[MagazineWrite, ...]:
+    """Every write of a weapon's MAGAZINE (field 77CA96DE) for weapons that resolve
+    to a player, in payload order. The transient "1" that the game writes at the
+    start of a reload is dropped when the next write of the same weapon refills it.
+    """
+    owners = ownership or build_ownership(payload)
+    weapon_owner: dict[int, int | None] = {}
+    headers: set[int] = set()
+    for pos in find_all(payload, MAGAZINE_FIELD + b"\x04", start):
+        header = pos - 1 - ENTITY_SIZE
+        if header >= 0 and payload[header] == TAG_ENTITY_FIELD:
+            headers.add(header)
+    raw: list[tuple[int, int, int]] = []  # (offset, weapon, rounds)
+    for header in sorted(headers):
+        weapon = u64(payload, header + 1)
+        if not plausible_entity(weapon):
+            continue
+        rounds = None
+        for write in read_chain(payload, header):
+            if write.field == MAGAZINE_FIELD and len(write.value) == 4:
+                rounds = unpack("<i", write.value)[0]
+        if rounds is not None:
+            raw.append((header, weapon, rounds))
+    out: list[MagazineWrite] = []
+    last: dict[int, int] = {}
+    pending: dict[int, tuple[int, int]] = {}  # weapon -> (offset, 1) transient reload write
+    for offset, weapon, rounds in raw:
+        if weapon not in weapon_owner:
+            weapon_owner[weapon] = owners.owner(weapon, player_entities)[0]
+        player = weapon_owner[weapon]
+        if player is None:
+            continue
+        before = last.get(weapon)
+        if before is not None and rounds == 1 and before > 1:
+            pending[weapon] = (offset, rounds)  # reload in progress: wait for the refill
+            last[weapon] = rounds
+            continue
+        if weapon in pending:
+            pending.pop(weapon)
+            out.append(MagazineWrite(offset, player, weapon, rounds, True))
+        elif before is not None and rounds != before:
+            out.append(MagazineWrite(offset, player, weapon, rounds, rounds > before))
+        else:
+            out.append(MagazineWrite(offset, player, weapon, rounds, False))
+        last[weapon] = rounds
+    return tuple(out)
+
+
+@dataclass(frozen=True)
 class HitAttribution:
     attacker_entity_id: int | None
     confidence: str | None  # PROBABLE | AMBIGUOUS | None

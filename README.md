@@ -88,7 +88,7 @@ library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build 
 * **Limitations (shown in the UI as well):** movement times are ESTIMATED (median 1.5 s,
   p90 18 s), damage source is "probable" (nearest enemy shot), no room names on the
   current build (distance to the site centre + floor band instead), no map images (10 m
-  grid in world metres), reinforcements are a team counter. Details:
+  grid in world metres), the reinforcer is "probable" (interaction end), the wall unknown. Details:
   [FEATURE_STATUS.md](FEATURE_STATUS.md), [docs/WEBAPP.md](docs/WEBAPP.md).
 * **Troubleshooting:** page stays on "lädt …" -> open the browser console, reload with
   Ctrl+F5 (modules are served with `no-cache`); "Server nicht erreichbar" in the sidebar
@@ -129,7 +129,7 @@ library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build 
   JSON (`rounds[].rooms`).
 * **Health**: every hit taken (hp before/after), heals, downs (DBNO), revives and
   deaths without a killer - per event and summed per player (`rounds[].health`).
-* **Utility**: reinforcements used per round (team), and per-player gadget uses
+* **Utility**: reinforcements used per round (team) with the probable reinforcer, and per-player gadget uses
   (operator gadget, secondary gadget, drones - experimental, type not decoded).
 * **Shots and damage dealt**: every shot per player (magazine decreases), and
   each hit credited to the enemy whose shot is nearest before it (`probable`,

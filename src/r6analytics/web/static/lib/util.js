@@ -162,9 +162,9 @@ export const EVENT_LABEL = {
   kill: "Kill", death: "Death", downed: "DBNO", revived: "Revived", operator_swap: "Operator swap",
   plant_start: "Plant start", plant_complete: "Plant", disable_start: "Defuse start", disable_complete: "Defuse",
   damage: "Damage", heal: "Heal", shot: "Shot", gadget_deployed: "Gadget placed", gadget_removed: "Gadget removed",
-  drone_deployed: "Drone", drone_removed: "Drone lost", wall_hit: "Wall hit", reinforcement: "Reinforcement", round_end: "Round end", marker: "Marker",
+  drone_deployed: "Drone", drone_removed: "Drone lost", wall_hit: "Wall hit", reinforcement: "Reinforcement", round_end: "Round end", marker: "Marker", reload: "Reload",
 };
 export const EVENT_COLOR = {
   kill: "#ff5c5c", death: "#ff5c5c", downed: "#ffcc4d", revived: "#5fd38d", plant_complete: "#ff7a45", plant_start: "#ff7a45", disable_complete: "#52b8ff", disable_start: "#52b8ff",
-  damage: "#ff9d57", shot: "#6c7686", wall_hit: "#a2abb8", gadget_deployed: "#c792ea", gadget_removed: "#c792ea", drone_deployed: "#7fe3ff", drone_removed: "#7fe3ff", reinforcement: "#4fa8ff", operator_swap: "#9dd14d", heal: "#5fd38d", round_end: "#e8ebf0", marker: "#ffffff",
+  damage: "#ff9d57", shot: "#6c7686", wall_hit: "#a2abb8", gadget_deployed: "#c792ea", gadget_removed: "#c792ea", drone_deployed: "#7fe3ff", drone_removed: "#7fe3ff", reinforcement: "#4fa8ff", operator_swap: "#9dd14d", heal: "#5fd38d", round_end: "#e8ebf0", marker: "#ffffff", reload: "#8ab4ff",
 };

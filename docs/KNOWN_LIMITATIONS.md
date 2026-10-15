@@ -11,8 +11,9 @@ build Y10S1_Alpha02 (CodeVersion 9000883).
 | `hit_events` | bullet hits/misses not decoded; shots ARE (`shot_events`), hits on players only through `damage_attribution` |
 | `movement_rotation` | quaternion data not decoded |
 | `utility_events` | gadget/breach EFFECTS are not decoded (what a gadget hit, whether a wall opened). Reinforcement counts and gadget-use counts ARE decoded, see below |
-| `reinforcement_attribution` | the 10 pool elements carry no wall and no player; three attribution rules measured on 198 reinforcements, none reliable (REPLAY_FORMAT 11.14) |
+| `reinforcement_attribution` | the wall is not referenced anywhere; the reinforcer IS attributed (partial, see below and REPLAY_FORMAT 17) |
 | `aim_direction` | aim/bone data not decoded |
+| `camera_drone_possession` | who is in cams or in a drone is not written as a reference anywhere (REPLAY_FORMAT 17.1); drones only carry deployed/gone states |
 | message-based feedback (free text, objective_located, battleye, player_leave, death_events, plant_start) | upstream skips all message feedback for CodeVersion ≥ Y9S1 (verified: none appear on our corpus) |
 
 Consequences: everything breach-execution-related, spatial, economic
@@ -28,7 +29,7 @@ the metrics exist with definitions and reasons, not with numbers.
 | `wall_destruction` | partial | who hit which panel where (92 % of 7 583 updates carry the player); the hole geometry is not decoded. `derive/holes.py` groups hits (2 m, 5 s) into hole events and ESTIMATES the kind from the hit count (20+ hits = large / walkable, 8-19 = medium, less = small); with room polygons the hole is named by the rooms on both sides of the wall. Time estimated |
 | `loadout_items` | partial | weapon/gadget names from the spawn record via `config/game_items.toml` (external MIT table): primaries/secondaries/operator gadgets ~97 % named, universal secondary gadgets ~40 % |
 | `room_locations` on the current build | partial | the file carries no room labels; the web app lets the user draw room polygons per map (Settings -> Rooms) and labels every position with them (`web/rooms.py`). Accuracy = accuracy of the polygons and of the estimated path; nothing is inferred automatically |
-| `reinforcement_attribution` (2026-10-15) | partial, ESTIMATED | the pool is a team counter. `ingest/own_adapter._reinforcement_events`: a pawn writes no position packets while standing still, so the defender with a 3-10 s packet gap without displacement around the pool decrement (event clock, 2 s tolerance) is taken as the one who placed it, at most two per defender. Measured on 16 rounds / 97 decrements: 42 unique (43%), 33 ambiguous (several candidates), 22 none; no ground truth exists, the 2-per-player cap is the only consistency check (0 violations) |
+| `reinforcement_attribution` (2026-10-15) | partial | the pool is a team counter without a player or wall. `decoder/interactions.py`: the reinforcer's interaction component is reset (`66AC7724 = 0` chain) 200-1400 bytes after the pool write; the defender with the nearest reset within 2000 bytes is `probable` (76 % of 352 decrements on 42 rounds), a second defender's reset in the window makes it `ambiguous` (20 %, nearest picked, listed with the other candidate, NOT counted in player totals), 4 % have none. Checked against the independent signal "reinforcement slot leaves the hand": 143/143 of the probable ones agree, 25/33 of the ambiguous ones. No oracle names the reinforcer; the wall stays unknown (the defender's position on the estimated clock + room polygon instead). Earlier rules (packet gap in the position stream, interaction STATE, score deltas, slot in hand) are superseded or rejected |
 | `damage_attribution` (measured 2026-10-15) | partial | 957 fatal hits on 143 Y11S3 rounds: nearest enemy shot = killer in 85% (95% with one shooter in the window, 72% with several, 5% no shot in the window). Position-, weapon-damage-, shot-count- and order-based alternatives did not beat it beyond noise (docs/WEBAPP.md); the attacker stays `probable`/`ambiguous`, never a fact |
 | `win_condition` | partial | DERIVED, not read: `DisabledDefuser` (defuse completed), `KilledOpponents` (every opponent in the kill feed), `DefusedBomb` (plant never disabled), `Time` (defence, no plant, action clock at 0:00); anything else stays absent. The header has no win-condition field (`ingest/own_adapter.derive_win_condition`) |
 | `scoreboard kills` | — | the in-game scoreboard credits 2 of 199 kills to a different player than the kill feed; `kills` stays kill-feed based, the scoreboard value is reported separately |
@@ -57,7 +58,7 @@ decoder has none of these defects (docs/REPLAY_FORMAT.md section 12).
 
 ## Utility (`reinforcements` = verified, `gadget_usage` = partial)
 
-* Reinforcements are counted per team (pool 10 → n); who reinforced is unknown.
+* Reinforcements are counted per team (pool 10 → n); the reinforcer is attributed by the interaction end after the pool drop (`probable` / `ambiguous`, above), the wall is not.
 * Gadget uses are count decreases on a player's gadget slots. The gadget type is
   not decoded, a few operators (Solis, Iana, Amaru) count elsewhere and are
   missed, and a picked-up gadget (count rising) is not a use. Because of that the

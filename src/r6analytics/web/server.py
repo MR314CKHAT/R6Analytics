@@ -877,8 +877,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.write(response.body)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass  # the browser gave up on a long response (navigation); nothing to do
 
 
 def make_server(app: AppState, host: str = "127.0.0.1", port: int = 8766, *, verbose: bool = False) -> ThreadingHTTPServer:

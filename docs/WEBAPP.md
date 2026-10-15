@@ -110,8 +110,8 @@ Round numbers in URLs are 0-based (`roundNumber` of the payload); the UI shows R
 * **Reports** `exports.py`.
 
 Limitations that apply to every page: estimated movement clock (median 1.5 s, p90
-18 s), probable damage attribution, no room names on the current build, team-level
-reinforcement counter only. See `docs/KNOWN_LIMITATIONS.md` and `FEATURE_STATUS.md`.
+18 s), probable damage attribution, no room names on the current build, probable
+reinforcer (the wall is unknown). See `docs/KNOWN_LIMITATIONS.md` and `FEATURE_STATUS.md`.
 
 ## Statistics scope, tracked players, map images
 

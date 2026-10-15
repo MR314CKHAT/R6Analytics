@@ -227,7 +227,7 @@ def player_round_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "revives": revives,
                 "sample_count": len(samples),
                 "has_track": 1 if samples else 0,
-                "reinforcements_est": sum(1 for r in payload.get("reinforcementEvents") or [] if r.get("username") == name),
+                "reinforcements_est": sum(1 for r in payload.get("reinforcementEvents") or [] if r.get("username") == name and r.get("confidence") == "probable"),
             }
         )
     return rows
@@ -337,7 +337,7 @@ def event_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
         for r in reinforcement_events:
             t = elapsed_of(r)
             rows.append(
-                _row(t, r, "reinforcement", r.get("username"), None, pos=r.get("position"), value=float(r.get("remaining") or 0), estimated=bool(r.get("username")),
+                _row(t, r, "reinforcement", r.get("username"), None, pos=r.get("position"), value=float(r.get("remaining") or 0), estimated=r.get("confidence") == "ambiguous",
                      detail={"remaining": r.get("remaining"), "confidence": r.get("confidence"), "candidates": r.get("candidates") or []})
             )
     else:

@@ -17,6 +17,7 @@ from .defuser import DefuserAction, decode_defuser_actions
 from .deployables import Deployable, DeployableWrite, decode_deployable_entities, decode_deployables
 from .errors import DecoderUnavailableError, RecFormatError, RecIntegrityError
 from .header import HeaderPlayer, MatchHeader, decode_header
+from .interactions import InteractionEnd, ReinforcementAttribution, attribute_reinforcements, decode_interaction_ends
 from .ownership import Edge, Ownership, build_ownership
 from .pawns import PawnSpawn, PositionSample, decode_pawn_spawns, decode_positions, map_pawns_to_players
 from .movement_clock import Anchor, MovementClock
@@ -46,7 +47,11 @@ __all__ = [
     "PositionSample",
     "WorldObject",
     "HitAttribution",
+    "InteractionEnd",
     "Ownership",
+    "ReinforcementAttribution",
+    "attribute_reinforcements",
+    "decode_interaction_ends",
     "Shot",
     "Frame",
     "HeaderPlayer",

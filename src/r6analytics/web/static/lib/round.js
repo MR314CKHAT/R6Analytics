@@ -112,13 +112,29 @@ export function roundModel({ meta, payload, notes = [] }, rooms = []) {
       push(c.t, "wall_hit", name, null, `${name} makes ${c.kind}${holeWhere(rooms, c)}, ${c.hits} ${c.hits === 1 ? "hit" : "hits"}${tool}`, { estimated: true, count: c.hits, large: c.large, pos: { x: c.x, y: c.y, z: c.z }, hole: c });
     }
   }
+  const magazines = {};
+  const openReloads = {};
+  for (const m of payload.magazineEvents || []) {
+    const t = elapsedOf(m);
+    if (t === null) continue;
+    (magazines[m.username] ||= []).push({ t, weapon: m.weapon, rounds: m.rounds, reload: !!m.reload });
+    if (m.reload) {
+      const key = `${m.username}|${m.weapon}`;
+      const cur = openReloads[key];
+      if (cur && t - cur.last <= 3) { cur.last = t; cur.ev.rounds = m.rounds; cur.ev.text = `${m.username} reloads weapon ${m.weapon} to ${m.rounds} rounds`; }
+      else { const ev = { t, type: "reload", actor: m.username, target: null, text: `${m.username} reloads weapon ${m.weapon} to ${m.rounds} rounds`, estimated: false, rounds: m.rounds }; events.push(ev); openReloads[key] = { last: t, ev }; }
+    }
+  }
   const reinforcementEvents = payload.reinforcementEvents || null;
   if (reinforcementEvents) {
     for (const r of reinforcementEvents) {
       const t = elapsedOf(r);
       const room = r.position && rooms.length ? roomAt(rooms, r.position.x, r.position.y, r.position.z) : null;
-      if (r.username) push(t, "reinforcement", r.username, null, `${r.username} reinforces a wall${room ? " in " + room : ""} (estimated: packet gap at the pool drop, ${r.remaining} left)`, { estimated: true, remaining: r.remaining, pos: r.position });
-      else push(t, "reinforcement", null, null, `reinforcement placed (team, ${r.remaining} left${r.candidates && r.candidates.length ? "; candidates: " + r.candidates.join(", ") : "; nobody attributable"})`, { remaining: r.remaining });
+      if (r.username) {
+        const others = (r.candidates || []).filter((c) => c !== r.username);
+        const how = `${r.confidence || "probable"}: interaction ended at the pool drop, ${r.remaining} left${others.length ? "; also possible: " + others.join(", ") : ""}`;
+        push(t, "reinforcement", r.username, null, `${r.username} reinforces a wall${room ? " in " + room : ""} (${how})`, { estimated: r.confidence === "ambiguous", remaining: r.remaining, pos: r.position, confidence: r.confidence });
+      } else push(t, "reinforcement", null, null, `reinforcement placed (team, ${r.remaining} left; nobody attributable)`, { remaining: r.remaining });
     }
   } else {
     const pool = payload.reinforcements || {};
@@ -133,7 +149,8 @@ export function roundModel({ meta, payload, notes = [] }, rooms = []) {
   const teams = (payload.teams || []).map((t, i) => ({ ...t, index: i }));
   const winner = teams.find((t) => t.won) || null;
   return {
-    meta, payload, notes, players, byName, tracks, trackOf, events, deathT, tMax, end, site, floors, teams, winner, holes, rooms,
+    meta, payload, notes, players, byName, tracks, trackOf, events, deathT, tMax, end, site, floors, teams, winner, holes, rooms, magazines,
+    magazineAt(name, t) { const list = magazines[name]; if (!list) return null; let best = null; for (const m of list) { if (m.t <= t) best = m; else break; } return best; },
     markers: events.filter((e) => ["kill", "death", "downed", "revived", "plant_complete", "disable_complete", "plant_start", "disable_start"].includes(e.type) && e.t !== null).map((e) => ({ t: e.t, type: e.type, label: e.text })),
     movementClock: payload.movementClock || {},
     zoneOf(sample) { return site ? zoneLabel(distance(sample, site)) : "?"; },

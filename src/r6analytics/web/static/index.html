@@ -8,7 +8,18 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="app"><div class="boot">R6 Analytics lädt …</div></div>
+<div id="app"><div class="boot" id="boot">R6 Analytics is loading …</div></div>
+<script>
+  // Shown only when app.js could not start (old browser, blocked module, server restart mid-load).
+  window.addEventListener("error", function (e) {
+    var b = document.getElementById("boot");
+    if (b) b.innerHTML = "<b>R6 Analytics could not start.</b><br>" + (e.message || "script error") + (e.filename ? " (" + e.filename.split("/").slice(-2).join("/") + ":" + e.lineno + ")" : "") + "<br><br>Reload with Ctrl+F5. The app needs a current Chrome, Edge or Firefox (ES modules) and the server on 127.0.0.1:8766.";
+  });
+  setTimeout(function () {
+    var b = document.getElementById("boot");
+    if (b && b.textContent.indexOf("loading") >= 0) b.innerHTML = "R6 Analytics is still loading after 8 s.<br>Reload with Ctrl+F5; if it stays, open the browser console (F12) and check that the server in the terminal is running on 127.0.0.1:8766.";
+  }, 8000);
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -51,7 +51,7 @@ Anything that cannot be decoded is ``None``/absent plus a note in
 
 from __future__ import annotations
 
-import math
+import bisect
 
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
@@ -79,10 +79,11 @@ from ..decoder.site import decode_site_records, site_for_defending_team
 from ..decoder.utility import decode_gadget_counts, decode_reinforcement_pool
 from ..decoder.deployables import PLAYER_KINDS, STATE_DEPLOYED, STATE_REMOVED, decode_deployables
 from ..decoder.ownership import build_ownership
+from ..decoder.interactions import attribute_reinforcements, decode_interaction_ends
 from ..decoder.pawns import PawnSpawn, decode_pawn_spawns, decode_positions, map_pawns_to_players
 from ..decoder.movement_clock import Anchor, MovementClock
 from ..decoder.destruction import decode_destruction, decode_world_objects
-from ..decoder.weapons import HitAttribution, Shot, attribute_hits, decode_shots
+from ..decoder.weapons import HitAttribution, Shot, attribute_hits, decode_magazines, decode_shots
 from .base import ParserIdentity, RawRound
 from .game_ids import GameIds, load_game_ids
 
@@ -388,7 +389,11 @@ def build_round_payload(
         if clock.at(shot.offset) is not None and not clock.after_end(shot.offset)
     )
     snapshots = decode_health(data, frozenset(by_entity))
-    movement = _movement(data, clock, records, swaps, ids, side_of_entity, snapshots, username_of, notes)
+    magazines = tuple(
+        m for m in decode_magazines(data, frozenset(by_entity), ownership)
+        if clock.at(m.offset) is not None and not clock.after_end(m.offset)
+    )
+    movement = _movement(data, clock, records, swaps, ids, side_of_entity, snapshots, username_of, notes, ownership)
 
     # --- players (header order, joined on the numeric player id) -------------
     # Notes never carry usernames or player ids: publishable output pseudonymizes
@@ -544,6 +549,7 @@ def build_round_payload(
         "destructionEvents": movement["destruction"],
         "movementClock": movement["clock"],
         "reinforcementEvents": movement["reinforcement_events"],
+        "magazineEvents": _magazine_events(magazines, clock, username_of),
         "playerRooms": [
             {
                 "username": player.get("username"),
@@ -933,85 +939,100 @@ def derive_win_condition(
     return None
 
 
-_REINFORCE_GAP_MIN_S = 3.0    # a pawn that does not move writes no position packets: a gap this long ...
-_REINFORCE_GAP_MAX_S = 10.0   # ... (but not an AFK-length one) ...
-_REINFORCE_STILL_M = 0.6      # ... with no displacement across it is a player standing still
-_REINFORCE_TOLERANCE_S = 2.0  # event clock vs estimated movement clock
-_REINFORCE_MAX_PER_PLAYER = 2 # the game hands every defender two reinforcements
-
-
 def _reinforcement_events(
-    pool: tuple[Any, ...],
+    attributions: tuple[Any, ...],
     clock: _Clock,
-    estimate: Callable[[int], float | None],
-    positions: dict[int, list[Any]],
-    pawn_of: dict[int, int],
-    side_of: dict[int, str | None],
+    position_at: Callable[[int, float], dict[str, float] | None],
     username_of: Any,
-    death_offsets: dict[int, int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Who placed a reinforcement - ESTIMATED from the position stream.
+    """Who placed a reinforcement - by the interaction end after the pool drop.
 
-    The pool is a team counter without a player or a wall. A pawn only writes
-    position packets while it moves, so a defender placing a reinforcement
-    (~4.6 s animation) leaves a 3-14 s gap with no displacement in its packet
-    stream. The pool decrement (event clock) must fall into that gap, with 2.5 s
-    tolerance for the estimated movement clock. Exactly one such defender ->
-    ``estimated``; several -> ``ambiguous`` (candidates listed, no username);
-    none -> unattributed. The place is the packet before the gap.
+    `decoder/interactions.attribute_reinforcements` names the defender whose
+    interaction component was reset nearest after the team pool write
+    (``probable``; ``ambiguous`` when another defender's end is in the window
+    too, candidates listed nearest first). The place is the defender's position
+    at the decrement on the estimated movement clock.
     """
-    deaths = death_offsets or {}
-    defenders = [p for p, side in side_of.items() if side == "Defense" and positions.get(pawn_of.get(p, -1))]
-    gaps: dict[int, list[tuple[float, float, Any]]] = {}
-    for player in defenders:
-        samples = positions[pawn_of[player]]
-        out_gaps: list[tuple[float, float, Any]] = []
-        prev = None
-        prev_t = None
-        for sample in samples:
-            t = estimate(sample.offset)
-            if t is None:
-                continue
-            if prev is not None and prev_t is not None:
-                gap = t - prev_t
-                if _REINFORCE_GAP_MIN_S <= gap <= _REINFORCE_GAP_MAX_S and math.hypot(sample.x - prev.x, sample.y - prev.y) < _REINFORCE_STILL_M:
-                    out_gaps.append((prev_t, t, prev))
-            prev, prev_t = sample, t
-        gaps[player] = out_gaps
     out: list[dict[str, Any]] = []
-    previous: int | None = None
-    placed: dict[int, int] = {}
-    for write in pool:
-        if previous is not None and write.remaining < previous:
-            seconds = clock.at(write.offset)
-            elapsed = clock.elapsed_action(write.offset)
-            still: list[tuple[float, int, dict[str, float]]] = []
-            if elapsed is not None:
-                for player in defenders:
-                    if player in deaths and deaths[player] < write.offset:
-                        continue
-                    if placed.get(player, 0) >= _REINFORCE_MAX_PER_PLAYER:
-                        continue
-                    for t_a, t_b, sample in gaps[player]:
-                        if t_a - _REINFORCE_TOLERANCE_S <= elapsed <= t_b + _REINFORCE_TOLERANCE_S:
-                            still.append((abs(elapsed - (t_a + t_b) / 2), player, {"x": round(sample.x, 2), "y": round(sample.y, 2), "z": round(sample.z, 2)}))
-                            break
-            still.sort(key=lambda item: item[0])
-            if len(still) == 1:
-                placed[still[0][1]] = placed.get(still[0][1], 0) + 1
-            out.append(
-                {
-                    "time": _clock(seconds) if seconds is not None else None,
-                    "timeInSeconds": seconds,
-                    "phase": clock.phase(write.offset),
-                    "remaining": write.remaining,
-                    "username": username_of(still[0][1]) if len(still) == 1 else None,
-                    "candidates": [username_of(p) for _, p, _ in still],
-                    "confidence": "estimated" if len(still) == 1 else ("ambiguous" if still else None),
-                    "position": still[0][2] if len(still) == 1 else None,
-                }
-            )
-        previous = write.remaining
+    for item in attributions:
+        seconds = clock.at(item.offset)
+        elapsed = clock.elapsed_action(item.offset)
+        player = item.player_entity_id
+        out.append(
+            {
+                "time": _clock(seconds) if seconds is not None else None,
+                "timeInSeconds": seconds,
+                "phase": clock.phase(item.offset),
+                "remaining": item.remaining,
+                "username": username_of(player) if player is not None else None,
+                "candidates": [username_of(p) for p in item.candidates],
+                "confidence": item.confidence,
+                "position": position_at(player, elapsed) if player is not None and elapsed is not None else None,
+            }
+        )
+    return out
+
+
+def _position_lookup(
+    positions: dict[int, list[Any]], pawn_of: dict[int, int], estimate: Callable[[int], float | None]
+) -> Callable[[int, float], dict[str, float] | None]:
+    """player, elapsed seconds -> nearest position sample on the estimated clock."""
+    times: dict[int, tuple[list[float], list[Any]]] = {}
+
+    def lookup(player: int, elapsed: float) -> dict[str, float] | None:
+        pawn = pawn_of.get(player)
+        samples = positions.get(pawn) if pawn is not None else None
+        if not samples:
+            return None
+        if player not in times:
+            ts: list[float] = []
+            kept: list[Any] = []
+            for sample in samples:
+                t = estimate(sample.offset)
+                if t is not None and (not ts or t >= ts[-1]):
+                    ts.append(t)
+                    kept.append(sample)
+            times[player] = (ts, kept)
+        ts, kept = times[player]
+        if not ts:
+            return None
+        index = bisect.bisect_left(ts, elapsed)
+        best = None
+        for candidate in (index - 1, index):
+            if 0 <= candidate < len(ts) and (best is None or abs(ts[candidate] - elapsed) < abs(ts[best] - elapsed)):
+                best = candidate
+        if best is None or abs(ts[best] - elapsed) > 15.0:
+            return None
+        sample = kept[best]
+        return {"x": round(sample.x, 2), "y": round(sample.y, 2), "z": round(sample.z, 2)}
+
+    return lookup
+
+
+def _magazine_events(magazines: tuple[Any, ...], clock: _Clock, username_of: Any) -> list[dict[str, Any]]:
+    """Magazine writes per player: rounds loaded after each write, reloads marked.
+
+    Weapons are numbered per player in order of first appearance (the file does
+    not say which slot a weapon entity belongs to).
+    """
+    index: dict[tuple[int, int], int] = {}
+    out: list[dict[str, Any]] = []
+    for m in magazines:
+        key = (m.player_entity_id, m.weapon_entity_id)
+        if key not in index:
+            index[key] = 1 + sum(1 for k in index if k[0] == m.player_entity_id)
+        seconds = clock.at(m.offset)
+        out.append(
+            {
+                "username": username_of(m.player_entity_id),
+                "weapon": index[key],
+                "time": _clock(seconds) if seconds is not None else None,
+                "timeInSeconds": seconds,
+                "phase": clock.phase(m.offset),
+                "rounds": m.rounds,
+                "reload": m.reload,
+            }
+        )
     return out
 
 
@@ -1030,6 +1051,7 @@ def _movement(
     snapshots: tuple[HealthSnapshot, ...],
     username_of: Any,
     notes: list[str],
+    ownership: Any = None,
 ) -> dict[str, Any]:
     """Pawn -> player, position tracks, estimated movement clock, destruction (docs 14)."""
     end = clock.movement_end(len(data))
@@ -1132,12 +1154,13 @@ def _movement(
         for pawn, player in mapping.items()
         if positions.get(pawn)
     }
-    death_offsets: dict[int, int] = {}
-    for snap in snapshots:
-        if snap.state == STATE_DEAD:
-            death_offsets.setdefault(snap.player_entity_id, snap.offset)
+    defenders = frozenset(p for p, side in side_of.items() if side == "Defense")
+    ends = decode_interaction_ends(data, frozenset(side_of), ownership)
     reinforcement_events = _reinforcement_events(
-        decode_reinforcement_pool(data), clock, estimate, positions, pawn_of, side_of, username_of, death_offsets
+        attribute_reinforcements(decode_reinforcement_pool(data), ends, defenders),
+        clock,
+        _position_lookup(positions, pawn_of, estimate),
+        username_of,
     )
     return {
         "spawn_of_player": spawn_of_player,
