@@ -33,5 +33,3 @@ desktop.ini
 /config/map_images/*
 !/config/map_images/README.md
 
-# double-click launcher, built from launcher/R6Analytics.cs by launcher/build.ps1
-/R6Analytics.exe

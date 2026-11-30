@@ -59,9 +59,10 @@ tray (right-click: Open / Show log / Quit). It uses `.venv` if present, otherwis
 Python >= 3.14 from the `py` launcher or PATH (no install step needed: it sets
 `PYTHONPATH=src`). A second double-click only opens the browser. Quitting, or the
 launcher ending in any way, stops the server (Windows job object). Server output
-goes to `out/web/launcher.log`. The exe is not committed; build it with
+goes to `out/web/launcher.log`. The exe must stay in the project root (it needs
+`src/` next to it). Source: `launcher/R6Analytics.cs`; rebuild after changes with
 `powershell -ExecutionPolicy Bypass -File launcher\build.ps1` (uses the C# compiler
-that ships with Windows, nothing is downloaded). Source: `launcher/R6Analytics.cs`.
+that ships with Windows, nothing is downloaded).
 
 ```powershell
 .\.venv\Scripts\python -m r6analytics.web          # starts http://127.0.0.1:8766/ and opens the browser
