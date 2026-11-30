@@ -53,16 +53,25 @@ A local web app wraps the same decoder: import, match list, replay viewer, tacti
 heatmaps, player/team analytics, round review with notes, exports. Server = standard
 library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build step).
 
-**Double-click start (Windows):** `R6Analytics.exe` in the project root starts the
-server without a console window, opens the browser and puts an "R6" icon in the
-tray (right-click: Open / Show log / Quit). It uses `.venv` if present, otherwise
-Python >= 3.14 from the `py` launcher or PATH (no install step needed: it sets
-`PYTHONPATH=src`). A second double-click only opens the browser. Quitting, or the
-launcher ending in any way, stops the server (Windows job object). Server output
-goes to `out/web/launcher.log`. The exe must stay in the project root (it needs
-`src/` next to it). Source: `launcher/R6Analytics.cs`; rebuild after changes with
-`powershell -ExecutionPolicy Bypass -File launcher\build.ps1` (uses the C# compiler
-that ships with Windows, nothing is downloaded).
+**Just the exe (Windows):** download `R6Analytics.exe` (about 11 MB) and double-click
+it - nothing else to install, no console. It carries its own isolated Python 3.14
+runtime plus the app; the first start extracts them to
+`%LOCALAPPDATA%\R6Analytics\runtime-<hash>` (a few seconds; a newer exe replaces the
+old runtime). Database, log (`launcher.log`) and map images live in
+`%LOCALAPPDATA%\R6Analytics\data` and survive updates. It opens the browser and
+puts an "R6" icon in the tray (right-click: Open / Open data folder / Show log /
+Quit). A second double-click only opens the browser. Quitting, or the launcher
+ending in any way, stops the server (Windows job object). Replays are read locally
+from the game's MatchReplay folder; nothing is uploaded. Windows SmartScreen may
+warn on the first start because the exe is unsigned ("More info" -> "Run anyway").
+
+Inside the project folder (next to `src/`) with a Python >= 3.14 available
+(`.venv`, `py` launcher or PATH) the exe runs that checkout instead
+(`PYTHONPATH=src`, database `out/web`). Source: `launcher/R6Analytics.cs`,
+`launcher/make_payload.py` (packs the local Python 3.14 without tests/IDLE/Tk plus
+the git-tracked `src/` and `config/` - never replays, `out/` or map images);
+rebuild with `powershell -ExecutionPolicy Bypass -File launcher\build.ps1` (uses the
+C# compiler that ships with Windows, nothing is downloaded).
 
 ```powershell
 .\.venv\Scripts\python -m r6analytics.web          # starts http://127.0.0.1:8766/ and opens the browser

@@ -33,3 +33,6 @@ desktop.ini
 /config/map_images/*
 !/config/map_images/README.md
 
+
+# launcher build output (payload.zip is embedded into R6Analytics.exe)
+/launcher/build/

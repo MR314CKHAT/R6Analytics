@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import re
 import threading
 import tomllib
@@ -38,7 +39,9 @@ from ..io.protocol_report import render_round
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_BODY = 1_000_000
 #: Map images (blueprints) the user drops in; served read-only under /mapimg/<file>.
-MAP_IMAGE_DIR = Path(__file__).resolve().parents[3] / "config" / "map_images"
+#: R6A_MAP_IMAGE_DIR moves it out of the code folder (the single-file launcher sets it
+#: to its data folder so the images survive an update of the exe).
+MAP_IMAGE_DIR = Path(os.environ.get("R6A_MAP_IMAGE_DIR") or Path(__file__).resolve().parents[3] / "config" / "map_images")
 #: Room polygons shipped with the project (one JSON list per map); the database can add/override.
 ROOMS_DIR = Path(__file__).resolve().parents[3] / "config" / "rooms"
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".svg")

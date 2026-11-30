@@ -1,23 +1,35 @@
-// R6 Analytics launcher: double-click to start the local web app.
+// R6 Analytics launcher: double-click to start the local web app. Nothing else to install.
 //
-// What it does (no console, no typing):
-//   1. finds Python >= 3.14 (the project's .venv first, then the py launcher, then PATH),
-//   2. starts `python -m r6analytics.web --no-open` hidden, with PYTHONPATH=<root>\src,
-//   3. waits until http://127.0.0.1:8766/api/status answers and opens the browser,
-//   4. shows a tray icon: Open / Show log / Quit (Quit stops the server).
-// If the app already runs on the port, it only opens the browser.
+// Two modes, picked automatically:
+//   * Standalone (the normal case for people who only download R6Analytics.exe):
+//     the exe carries payload.zip (an isolated Python 3.14 runtime + the app's src/ and
+//     config/, see launcher/make_payload.py). On the first start of a build it extracts it
+//     to %LOCALAPPDATA%\R6Analytics\runtime-<hash> and removes older runtimes. The database,
+//     the log and map images live in %LOCALAPPDATA%\R6Analytics\data, so they survive an
+//     update of the exe.
+//   * Project folder (developer): if the exe sits next to src\r6analytics and a Python >= 3.14
+//     is found (.venv, py launcher, PATH), it runs that checkout with PYTHONPATH=src and the
+//     project's out\web database.
+// Then: start `python -m r6analytics.web --no-open` hidden, wait for /api/status, open the
+// browser, show a tray icon (Open / Open data folder / Show log / Quit).
+// A second start only opens the browser. The server tree is tied to a kill-on-close job
+// object, so it never outlives the launcher.
 //
-// The launcher never downloads anything and binds nothing itself; the server
-// stays on 127.0.0.1 (see src/r6analytics/web/__main__.py).
+// The launcher never downloads anything; the server stays on 127.0.0.1
+// (see src/r6analytics/web/__main__.py).
 //
-// Build: launcher\build.ps1 (uses the C# compiler that ships with Windows / .NET Framework 4).
+// Build: launcher\build.ps1 (C# compiler that ships with Windows / .NET Framework 4).
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -25,10 +37,16 @@ using System.Windows.Forms;
 internal static class Launcher
 {
     private const int Port = 8766;
+    private const string PayloadName = "payload.zip";
     private static readonly string Url = "http://127.0.0.1:" + Port + "/";
 
-    private static string root;
+    private static string pythonExe;
+    private static string pythonArgs = "";
+    private static string workDir;
+    private static string dataDir;
     private static string logPath;
+    private static readonly Dictionary<string, string> extraEnv = new Dictionary<string, string>();
+
     private static Process server;
     private static NotifyIcon tray;
     private static StreamWriter log;
@@ -44,31 +62,21 @@ internal static class Launcher
         bool created;
         using (Mutex mutex = new Mutex(true, "R6AnalyticsLauncher", out created))
         {
-            if (!created || ServerAnswers())
+            if (!created)
             {
-                // another launcher (or a manually started server) already serves the app
+                // another launcher is starting or running: wait for its server, then open it
+                for (int i = 0; i < 180 && !ServerAnswers(); i++) Thread.Sleep(500);
                 OpenBrowser();
                 return 0;
             }
-
-            root = FindRoot();
-            if (root == null)
+            if (ServerAnswers())
             {
-                Fail("R6Analytics.exe must sit in the R6Analytics project folder (next to the 'src' folder).");
-                return 1;
+                OpenBrowser(); // a manually started server already serves the app
+                return 0;
             }
 
-            string python = FindPython();
-            if (python == null)
-            {
-                DialogResult answer = MessageBox.Show(
-                    "Python 3.14 or newer was not found.\n\nInstall it from python.org (tick \"Add python.exe to PATH\"), then start R6 Analytics again.\n\nOpen the download page now?",
-                    "R6 Analytics", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                if (answer == DialogResult.Yes) Process.Start("https://www.python.org/downloads/windows/");
-                return 1;
-            }
-
-            if (!StartServer(python)) return 1;
+            if (!Prepare()) return 1;
+            if (!StartServer()) return 1;
             if (!WaitForServer())
             {
                 StopServer();
@@ -83,21 +91,124 @@ internal static class Launcher
         }
     }
 
-    // ---------------------------------------------------------------- setup
+    // ---------------------------------------------------------------- modes
 
-    private static string FindRoot()
+    private static bool Prepare()
     {
-        string dir = AppDomain.CurrentDomain.BaseDirectory;
-        for (int i = 0; i < 3 && dir != null; i++)
+        string root = FindProjectRoot();
+        if (root != null)
         {
-            if (Directory.Exists(Path.Combine(dir, "src", "r6analytics"))) return dir.TrimEnd('\\');
-            DirectoryInfo parent = Directory.GetParent(dir.TrimEnd('\\'));
-            dir = parent == null ? null : parent.FullName;
+            string[] python = FindPython(root);
+            if (python != null)
+            {
+                pythonExe = python[0];
+                pythonArgs = python[1];
+                workDir = root;
+                dataDir = Path.Combine(root, "out", "web");
+                string src = Path.Combine(root, "src");
+                string existing = Environment.GetEnvironmentVariable("PYTHONPATH");
+                extraEnv["PYTHONPATH"] = string.IsNullOrEmpty(existing) ? src : src + ";" + existing;
+                return true;
+            }
         }
+        if (HasPayload()) return PrepareStandalone();
+        Fail(root != null
+            ? "Python 3.14 or newer was not found, and this build of R6Analytics.exe has no embedded runtime."
+            : "This build of R6Analytics.exe has no embedded runtime. Rebuild it with launcher\\build.ps1.");
+        return false;
+    }
+
+    private static bool PrepareStandalone()
+    {
+        string baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "R6Analytics");
+        dataDir = Path.Combine(baseDir, "data");
+        string mapImages = Path.Combine(dataDir, "map_images");
+        try
+        {
+            Directory.CreateDirectory(mapImages);
+            string runtime = Path.Combine(baseDir, "runtime-" + PayloadId());
+            if (!File.Exists(Path.Combine(runtime, ".complete")))
+            {
+                using (NotifyIcon busy = new NotifyIcon())
+                {
+                    busy.Icon = MakeIcon();
+                    busy.Text = "R6 Analytics - preparing";
+                    busy.Visible = true;
+                    busy.ShowBalloonTip(5000, "R6 Analytics", "Preparing the first start (a few seconds) ...", ToolTipIcon.Info);
+                    Extract(runtime);
+                    busy.Visible = false;
+                }
+            }
+            RemoveOldRuntimes(baseDir, runtime);
+            pythonExe = Path.Combine(runtime, "python", "python.exe");
+            workDir = Path.Combine(runtime, "app");
+            pythonArgs = "";
+            extraEnv["R6A_MAP_IMAGE_DIR"] = mapImages;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Fail("Could not prepare R6 Analytics in " + baseDir + ":\n" + ex.Message);
+            return false;
+        }
+    }
+
+    private static bool HasPayload()
+    {
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName)) return s != null;
+    }
+
+    private static string PayloadId()
+    {
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName))
+        using (SHA256 sha = SHA256.Create())
+        {
+            byte[] hash = sha.ComputeHash(s);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 8; i++) sb.Append(hash[i].ToString("x2"));
+            return sb.ToString();
+        }
+    }
+
+    private static void Extract(string runtime)
+    {
+        string tmp = runtime + ".tmp";
+        if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+        if (Directory.Exists(runtime)) Directory.Delete(runtime, true); // incomplete earlier attempt
+        string tmpFull = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName))
+        using (ZipArchive zip = new ZipArchive(s, ZipArchiveMode.Read))
+        {
+            foreach (ZipArchiveEntry entry in zip.Entries)
+            {
+                string target = Path.GetFullPath(Path.Combine(tmp, entry.FullName));
+                if (!target.StartsWith(tmpFull, StringComparison.OrdinalIgnoreCase)) continue; // never write outside
+                if (entry.FullName.EndsWith("/")) { Directory.CreateDirectory(target); continue; }
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                entry.ExtractToFile(target, true);
+            }
+        }
+        Directory.Move(tmp, runtime);
+        File.WriteAllText(Path.Combine(runtime, ".complete"), DateTime.Now.ToString("o"));
+    }
+
+    private static void RemoveOldRuntimes(string baseDir, string keep)
+    {
+        foreach (string dir in Directory.GetDirectories(baseDir, "runtime-*"))
+        {
+            if (string.Equals(dir.TrimEnd('\\'), keep.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
+            try { Directory.Delete(dir, true); } catch (Exception) { } // in use or locked: next start
+        }
+    }
+
+    private static string FindProjectRoot()
+    {
+        string dir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+        if (Directory.Exists(Path.Combine(dir, "src", "r6analytics"))) return dir;
         return null;
     }
 
-    private static string FindPython()
+    private static string[] FindPython(string root)
     {
         string venv = Path.Combine(root, ".venv", "Scripts", "python.exe");
         string[][] candidates = new string[][]
@@ -110,7 +221,7 @@ internal static class Launcher
         foreach (string[] c in candidates)
         {
             if (c[0] == venv && !File.Exists(venv)) continue;
-            if (IsPython314(c[0], c[1])) return c[0] + "\u0000" + c[1];
+            if (IsPython314(c[0], c[1])) return c;
         }
         return null;
     }
@@ -137,25 +248,24 @@ internal static class Launcher
         }
     }
 
-    private static bool StartServer(string python)
-    {
-        string[] parts = python.Split('\u0000');
-        string logDir = Path.Combine(root, "out", "web");
-        Directory.CreateDirectory(logDir);
-        logPath = Path.Combine(logDir, "launcher.log");
-        log = new StreamWriter(logPath, false, new UTF8Encoding(false));
-        log.AutoFlush = true;
-        log.WriteLine("[launcher] " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  python: " + parts[0] + " " + parts[1]);
+    // ---------------------------------------------------------------- server
 
-        ProcessStartInfo info = new ProcessStartInfo(parts[0], parts[1] + "-m r6analytics.web --no-open --port " + Port);
+    private static bool StartServer()
+    {
+        Directory.CreateDirectory(dataDir);
+        logPath = Path.Combine(dataDir, "launcher.log");
+        log = new StreamWriter(new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false));
+        log.AutoFlush = true;
+        log.WriteLine("[launcher] " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  python: " + pythonExe + " " + pythonArgs);
+
+        ProcessStartInfo info = new ProcessStartInfo(pythonExe,
+            pythonArgs + "-m r6analytics.web --no-open --port " + Port + " --data-dir \"" + dataDir + "\"");
         info.UseShellExecute = false;
         info.CreateNoWindow = true;
-        info.WorkingDirectory = root;
+        info.WorkingDirectory = workDir;
         info.RedirectStandardOutput = true;
         info.RedirectStandardError = true;
-        string src = Path.Combine(root, "src");
-        string existing = Environment.GetEnvironmentVariable("PYTHONPATH");
-        info.EnvironmentVariables["PYTHONPATH"] = string.IsNullOrEmpty(existing) ? src : src + ";" + existing;
+        foreach (KeyValuePair<string, string> kv in extraEnv) info.EnvironmentVariables[kv.Key] = kv.Value;
         info.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
         info.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
 
@@ -182,7 +292,7 @@ internal static class Launcher
 
     private static bool WaitForServer()
     {
-        for (int i = 0; i < 120; i++) // up to 60 s (first start compiles the modules)
+        for (int i = 0; i < 180; i++) // up to 90 s (the first start compiles the modules)
         {
             if (server.HasExited) return false;
             if (ServerAnswers()) return true;
@@ -216,6 +326,7 @@ internal static class Launcher
         ContextMenuStrip menu = new ContextMenuStrip();
         ToolStripItem open = menu.Items.Add("Open R6 Analytics", null, delegate { OpenBrowser(); });
         open.Font = new Font(open.Font, FontStyle.Bold);
+        menu.Items.Add("Open data folder", null, delegate { Process.Start("explorer.exe", "\"" + dataDir + "\""); });
         menu.Items.Add("Show log", null, delegate { Process.Start("notepad.exe", "\"" + logPath + "\""); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit (stop the server)", null, delegate { Quit(); });
@@ -280,7 +391,7 @@ internal static class Launcher
         {
             if (server != null && !server.HasExited)
             {
-                // whole tree: the venv python.exe starts the real python as a child
+                // whole tree: in project mode the venv python.exe starts the real python as a child
                 ProcessStartInfo kill = new ProcessStartInfo("taskkill.exe", "/T /F /PID " + server.Id);
                 kill.UseShellExecute = false;
                 kill.CreateNoWindow = true;
@@ -352,8 +463,10 @@ internal static class Launcher
                 job = handle; // never closed explicitly: when the launcher exits (even killed), Windows closes it and ends the server tree
             }
         }
-        catch (Exception) { } // without a job, Quit still kills the direct child
+        catch (Exception) { } // without a job, Quit still kills the server tree
     }
+
+    // ---------------------------------------------------------------- log
 
     private static readonly object logLock = new object();
 
