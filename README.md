@@ -53,6 +53,16 @@ A local web app wraps the same decoder: import, match list, replay viewer, tacti
 heatmaps, player/team analytics, round review with notes, exports. Server = standard
 library only (`http.server` + `sqlite3`), frontend = plain ES modules (no build step).
 
+**Double-click start (Windows):** `R6Analytics.exe` in the project root starts the
+server without a console window, opens the browser and puts an "R6" icon in the
+tray (right-click: Open / Show log / Quit). It uses `.venv` if present, otherwise
+Python >= 3.14 from the `py` launcher or PATH (no install step needed: it sets
+`PYTHONPATH=src`). A second double-click only opens the browser. Quitting, or the
+launcher ending in any way, stops the server (Windows job object). Server output
+goes to `out/web/launcher.log`. The exe is not committed; build it with
+`powershell -ExecutionPolicy Bypass -File launcher\build.ps1` (uses the C# compiler
+that ships with Windows, nothing is downloaded). Source: `launcher/R6Analytics.cs`.
+
 ```powershell
 .\.venv\Scripts\python -m r6analytics.web          # starts http://127.0.0.1:8766/ and opens the browser
 .\.venv\Scripts\python -m r6analytics.web --port 9000 --no-open
